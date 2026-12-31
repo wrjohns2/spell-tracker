@@ -1,5 +1,5 @@
 // Keeps a full copy of the app on the device, so it opens with no connection.
-const V='spell-tracker-fce7eb0d',FILES=["./", "app.css", "app.js", "cond.js", "fonts/400.woff2", "fonts/400i.woff2", "fonts/700.woff2", "icon-180.png", "icon-192.png", "icon-512.png", "import.js", "items.json", "manifest.webmanifest", "paste.js", "pdf.min.js", "pdf.worker.min.js", "rules.js", "sheet.js", "shot.js", "spells.json"];
+const V='spell-tracker-b3931bf8',FILES=["./", "app.css", "app.js", "cond.js", "fonts/400.woff2", "fonts/400i.woff2", "fonts/700.woff2", "icon-180.png", "icon-192.png", "icon-512.png", "import.js", "items.json", "manifest.webmanifest", "paste.js", "pdf.min.js", "pdf.worker.min.js", "rules.js", "sheet.js", "shot.js", "spells.json"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'}))))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('spell-tracker-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('message',e=>{if(e.data==='go')self.skipWaiting()});
