@@ -66,7 +66,8 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
   if(!c.sub)check.push(`The ${c.id} subclass is not one of the free-rules ones. Its extra spells are taken from the sheet. You can name it on the Character tab.`)}
  // species and lineage
  const race=F.race||'',sid=Object.keys(SPECIES).find(s=>s!=='Other species'&&new RegExp('(^|[^a-z])'+s+'([^a-z]|$)','i').test(race.replace(/half-?\s?(elf|orc)/i,'')));
- if(sid){ch.species={id:sid,lin:'',ab:top};const L=SPECIES[sid].lins;
+ if(race.trim()&&(!sid||race.trim().toLowerCase()!==sid.toLowerCase()))ch.species.nm=race.trim().slice(0,40);
+ if(sid){ch.species={id:sid,lin:'',ab:top,...(ch.species.nm?{nm:ch.species.nm}:{})};const L=SPECIES[sid].lins;
   if(L){const score=l=>(has(l.replace(/ (Elf|Gnome)$/,'')+'( (elf|elven|gnome|legacy|lineage))?')&&new RegExp(l,'i').test(race+'\n'+text)?10:0)+Object.values(L[l]).flat().filter(n=>names.has(n)).length;
    const best=Object.keys(L).map(l=>[l,score(l)]).sort((a,b)=>b[1]-a[1]);ch.species.lin=best[0][0];
    check.push(`${sid}: ${best[0][1]?'read as':'no lineage found, set to'} ${best[0][0]}, casting with ${top}. The sheet does not say which ability it uses.`)}}
