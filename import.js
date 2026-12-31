@@ -39,8 +39,7 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
  const check=[],classes=[];let other=0;
  for(const m of cl.matchAll(/([A-Za-z][A-Za-z ]*?)\s+(\d+)/g)){const id=m[1].trim().toLowerCase(),lv=+m[2];
   if(CLASSES[id]&&id!=='non-caster')classes.push({id,lv,sub:''});
-  else{other+=lv;check.push(`${m[1].trim()} is not supported yet, so it counts as a non-caster with d8 hit dice.`)}
-  if(/fighter|rogue/.test(id)&&lv>=3&&/eldritch knight|arcane trickster/i.test(fields.map(x=>x[1]).join(' ')))check.push('Eldritch Knight and Arcane Trickster slots are not supported yet.')}
+  else{other+=lv;check.push(`${m[1].trim()} is not supported yet, so it counts as a non-caster with d8 hit dice.`)}}
  if(!classes.length&&!other)throw oops('No class and level were found in this sheet.');
  if(other)classes.push({id:'non-caster',lv:other,sub:''});
  const abil={};for(const[A,k]of[['Intelligence','int'],['Wisdom','wis'],['Charisma','cha']]){
@@ -59,11 +58,11 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
  ch.name=(F.charactername||'').slice(0,40)||'Imported';
  const top=INT_WIS_CHA.reduce((a,b)=>abil[b]>abil[a]?b:a);
  // subclass
- const SUB={'Life Domain':/life domain/i,'Oath of Devotion':/oath of devotion/i,Draconic:/draconic (sorcery|bloodline)/i,Fiend:/(^|[^a-z])(the )?fiend( patron)?([^a-z]|$)/i};
+ const SUB={'Life Domain':/life domain/i,'Oath of Devotion':/oath of devotion/i,Draconic:/draconic (sorcery|bloodline)/i,'Eldritch Knight':/eldritch knight/i,'Arcane Trickster':/arcane trickster/i,Fiend:/(^|[^a-z])(the )?fiend( patron)?([^a-z]|$)/i};
  for(const c of classes){const subs=Object.keys(CLASSES[c.id].subs);if(c.lv<3||!subs.length)continue;
   if(c.id==='druid'){if(/circle of the land/i.test(text)){c.sub=subs.map(s=>[s,Object.values(CLASSES.druid.subs[s]).flat().filter(n=>names.has(n)).length]).sort((a,b)=>b[1]-a[1])[0][0];check.push(`Circle of the Land: set to ${c.sub.slice(6)}. Change it on the Character tab if your land differs.`)}}
   else c.sub=subs.find(s=>SUB[s].test(text))||'';
-  if(!c.sub)check.push(`The ${c.id} subclass is not one of the free-rules ones. Its extra spells are taken from the sheet. You can name it on the Character tab.`)}
+  if(!c.sub&&!/fighter|rogue/.test(c.id))check.push(`The ${c.id} subclass is not one of the free-rules ones. Its extra spells are taken from the sheet. You can name it on the Character tab.`)}
  // species and lineage
  const race=F.race||'',sid=Object.keys(SPECIES).find(s=>s!=='Other species'&&new RegExp('(^|[^a-z])'+s+'([^a-z]|$)','i').test(race.replace(/half-?\s?(elf|orc)/i,'')));
  if(race.trim()&&(!sid||race.trim().toLowerCase()!==sid.toLowerCase()))ch.species.nm=race.trim().slice(0,40);
@@ -82,23 +81,25 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
  const pickAb=ch.feats.filter(f=>!FEATS[f.id].ab&&!FEATS[f.id].none);if(pickAb.length)check.push(`${pickAb.map(f=>f.id).join(', ')}: set to cast with ${top}. Change it if you chose another ability.`);
  const tk=readTracker(fields,F,ch,check);readSheetStats(fields,F,ch);
  // spells
- const put=(id,n)=>{const a=ch.prep[id]??=[];if(!a.includes(n))a.push(n)},cs=classes.filter(c=>CLASSES[c.id].prep);
- const mine=[],unready=[];let count=0;
+ const put=(id,n)=>{const a=ch.prep[id]??=[];if(!a.includes(n))a.push(n)},cs=classes.filter(c=>castAs(c).prep);
+ const third=classes.filter(isThird),mine=[],unready=[],shelf=[],wiz=classes.find(c=>c.id==='wizard');if(wiz)wiz.book=[];let count=0;
  const other1=()=>{if(!ch.feats.some(f=>f.id==='Other feat or trait'))ch.feats.push({id:'Other feat or trait',ab:top});return'feat:Other feat or trait'};
  const seen=new Set(),letters=t=>plain(t).replace(/[^a-z]/g,''),held=fields.filter(([k])=>/^(eq|attuned) name ?\d+$/.test(k)).map(x=>x[1]);
  const itemOf=src=>{const a=letters(src);return a.length>3&&!classes.some(c=>c.id===a)?held.find(h=>{const b=letters(h);return b===a||b.length>5&&a.length>5&&(b.startsWith(a)||a.startsWith(b))}):null};
  for(const r of rows){let s=r.s;const item=itemOf(r.src);const key=(s?.n||r.name)+'|'+r.src;if(seen.has(key))continue;seen.add(key);
   const l=s?s.l:r.l??1;
-  if(l&&!item&&!r.mark&&rows.some(x=>x.mark)){unready.push(r.name);continue}
+  const from=r.src.toLowerCase().trim(),of=id=>from===id||from.startsWith(id+' ')||third.some(c=>c.id===id&&from===c.sub.toLowerCase())||!from&&cs.length===1&&cs[0].id===id,known=['bard','sorcerer','warlock',...third.map(c=>c.id)].some(of),inBook=!!wiz&&l>0&&!item&&of('wizard'),idle=l&&!item&&!r.mark&&!known&&rows.some(x=>x.mark);
+  if(idle&&!inBook){unready.push(r.name);continue}
   if(!s){s=ch.own.find(o=>o.n===r.name);if(!s){const T={A:'Action',BA:'Bonus Action',R:'Reaction'}[(/^1?\s*(BA|A|R)$/i.exec(r.t)||[])[1]?.toUpperCase()]||r.t||'Not in the sheet',sv=/(STR|DEX|CON|INT|WIS|CHA)/i.exec(r.a);
     s={n:r.name,own:1,l,s:'Your own',c:[],t:T,rit:0,r:r.r||'Not in the sheet',k:r.k||'Not in the sheet',d:r.d||'Not in the sheet',con:/concentration/i.test(r.d)?1:0,a:sv?sv[1].toUpperCase()+' save':/^[+\-]\d/.test(r.a)?'Spell attack':'',x:'<p>The PDF does not include what this spell does. </p>',up:'',blank:1};ch.own.push(s)}}
   if(s.blank||/^<p>The PDF does not include/.test(s.x))mine.push(s.n);
+  if(inBook){if(s.own&&!s.c.includes('wizard'))s.c.push('wizard');if(!wiz.book.includes(s.n))wiz.book.push(s.n);if(idle){shelf.push(s.n);continue}}
   count++;
   const group=(k,slots)=>{let g=ch.gear.find(g=>g.k===k);if(!g)ch.gear.push(g={k,n:k,ab:top,slots,uses:1,spells:[]});if(!g.spells.includes(s.n))g.spells.push(s.n);put('gear:'+k,s.n)};
   if(item){group(item,0);continue}
   const ex=extraSources(ch),src=r.src.toLowerCase().replace(/[’‘]/g,"'");
-  const c=cs.find(c=>src===c.id)||cs.find(c=>src.startsWith(c.id+' '));
-  if(c||(!src&&cs.length)){const k=c||cs.find(c=>s.c.some(x=>listsFor(c).includes(x)))||cs[0];if(s.own&&!s.c.includes(k.id))s.c.push(k.id);
+  const c=cs.find(c=>src===c.id)||cs.find(c=>src.startsWith(c.id+' '))||third.find(c=>src===c.sub.toLowerCase());
+  if(c||(!src&&cs.length)){const k=c||cs.find(c=>s.c.some(x=>listsFor(c).includes(x)))||cs[0];if(s.own&&!s.c.includes(listId(k)))s.c.push(listId(k));
    if(!alwaysPrepared(k).includes(s.n))put(k.id,s.n);continue}
   const e=ex.find(x=>x.id!=='species'&&src.includes(x.name.toLowerCase().replace(/^.*: /,'')))||ex.find(x=>x.name.startsWith('Magic Initiate')&&src.includes('magic initiate')&&groupFor(x,s))||(ex.find(x=>x.id==='species'&&(s.n in x.fixed||x.groups.length&&!s.l&&/elf|elven|lineage/.test(src))));
   if(e&&s.n in e.fixed)continue;
@@ -109,6 +110,8 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
  if(ch.prep['feat:Other feat or trait'])check.push(`${ch.prep['feat:Other feat or trait'].join(', ')}: from a subclass, feat or item not modelled yet, so filed under “Other feat or trait” with one use a day. Change that on Track.`);
  const loose=ch.gear.filter(g=>g.slots);if(loose.length)check.push(`${loose.map(g=>`${g.n} (${g.spells.join(', ')})`).join('; ')}: set to one use a day without a slot, or your own slots. Tap the source under a spell's name to change that.`);
  for(const g of ch.gear.filter(g=>!g.slots))check.push(`${g.n} brought ${g.spells.length} spell${g.spells.length>1?'s':''}, each cast once a day from the item: ${g.spells.join(', ')}. If yours has fewer, open the ones it lacks on the Spells tab and tap “Remove from”. The next import remembers.`);
+ if(shelf.length)check.push(`In the spellbook, not prepared: ${shelf.join(', ')}.`);
+ {const so=classes.find(c=>c.id==='sorcerer'&&c.lv>1);if(so){const all=fields.filter(([k])=>/^(featurestraits|actions)/.test(k)).map(x=>x[1]).join('\n'),L=['Careful','Distant','Empowered','Extended','Heightened','Quickened','Seeking','Subtle','Transmuted','Twinned'].map(n=>n+' Spell').filter(n=>new RegExp('(^|\\n)[*|\\s]*(metamagic\\W+)?'+n+'\\s*(•|\\||:|\\n|$)','i').test(all));if(L.length&&L.length<=(so.lv>=17?6:so.lv>=10?4:2)){so.mm=L;check.push(`Metamagic read from the sheet: ${L.join(', ')}.`)}else check.push('Choose your Metamagic options under Sorcery Points on Track.')}}
  if(unready.length)check.push(`Skipped because the sheet does not mark them as prepared: ${unready.join(', ')}.`);
  if(!rows.length)check.push('The sheet lists no spells.');
  return{lib,char:ch,mine:[...new Set(mine)],name:ch.name,check:[...new Set(check)],found:`${cl}, ${race||'unknown species'}, ${count} spells${ch.feats.length?`, ${ch.feats.map(f=>f.id).join(', ')}`:''}. ${tk} Everything starts full.`}}

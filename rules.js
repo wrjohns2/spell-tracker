@@ -17,24 +17,29 @@ const CLASSES={
  wizard:{ab:'Intelligence',type:'full',cant:from(3,4,5),prep:[4,5,6,7,9,10,11,12,14,15,16,16,17,18,19,21,22,23,24,25],always:{},subs:{}},
  ...Object.fromEntries(['barbarian','fighter','monk','rogue'].map(id=>[id,{type:'none',cant:()=>0,prep:null,always:{},subs:{}}])),
  'non-caster':{type:'none',cant:()=>0,prep:null,always:{},subs:{}}};
+// Eldritch Knights and Arcane Tricksters cast like a wizard, at a third of their level. Alone they round up, as their own tables do; with another caster they round down.
+CLASSES.fighter.subs={'Eldritch Knight':{}};CLASSES.rogue.subs={'Arcane Trickster':{3:['Mage Hand']}};
+const THIRD={ab:'Intelligence',type:'third',cant:l=>l>=10?3:2,prep:[0,0,3,4,4,4,5,6,6,7,8,8,9,10,10,11,11,11,12,13]};
+const isThird=c=>!c.ex&&c.lv>=3&&(c.id==='fighter'&&/eldritch knight/i.test(c.sub||c.subn||'')||c.id==='rogue'&&/arcane trickster/i.test(c.sub||c.subn||''));
+const castAs=c=>isThird(c)?THIRD:CLASSES[c.id],listId=c=>isThird(c)?'wizard':c.id;
 const SLOTS=['2','3','42','43','432','433','4331','4332','43331','43332','433321','433321','4333211','4333211','43332111','43332111','433321111','433331111','433332111','433332211'];
 const half=n=>Math.ceil(n/2);
 const totalLevel=ch=>ch.classes.reduce((t,c)=>t+c.lv,0);
 const profBonus=ch=>2+Math.floor((totalLevel(ch)-1)/4);
 // Slots for spell levels 1 to 9. A lone half caster comes out the same as its own class table.
 function spellSlots(ch){
- let f=0,h=0;for(const c of ch.classes){const t=CLASSES[c.id].type;if(t==='full')f+=c.lv;if(t==='half')h+=c.lv}
- const n=Math.min(20,f+half(h));return [...(n?SLOTS[n-1]:'').padEnd(9,'0')].map(Number)}
+ let f=0,h=0,o=0;for(const c of ch.classes){const t=castAs(c).type;if(t==='full')f+=c.lv;if(t==='half')h+=c.lv;if(t==='third')o+=c.lv}
+ const n=Math.min(20,f+half(h)+(f||h?Math.floor(o/3):Math.ceil(o/3)));return [...(n?SLOTS[n-1]:'').padEnd(9,'0')].map((x,i)=>+x+(ch.xs?.[i]||0))}
 function pact(ch){const w=ch.classes.find(c=>c.id==='warlock');if(!w)return{n:0,lv:0};
  const l=w.lv;return{n:l>=17?4:l>=11?3:l>=2?2:1,lv:Math.min(5,half(l))}}
 // Highest spell level each class can prepare, worked out as if single-classed.
-const maxSpell=c=>({full:Math.min(9,half(c.lv)),half:half(half(c.lv)),pact:Math.min(5,half(c.lv)),none:0})[CLASSES[c.id].type];
+const maxSpell=c=>({full:Math.min(9,half(c.lv)),half:half(half(c.lv)),third:half(Math.ceil(c.lv/3)),pact:Math.min(5,half(c.lv)),none:0})[castAs(c).type];
 const arcana=c=>c.id==='warlock'?[6,7,8,9].filter(l=>c.lv>=2*l-1):[];
 function alwaysPrepared(c){if(c.ex)return Object.keys(c.fixed);const k=CLASSES[c.id],out=[];
  for(const t of[k.always,k.subs[c.sub]||{}])for(const l in t)if(c.lv>=l)out.push(...t[l]);
  // What the player lists for a subclass that is not in the free rules.
  for(const n of!c.sub&&c.alw||[])if(!out.includes(n))out.push(n);return out}
-const listsFor=c=>c.id==='bard'&&c.lv>=10?['bard','cleric','druid','wizard']:[c.id];
+const listsFor=c=>c.id==='bard'&&c.lv>=10?['bard','cleric','druid','wizard']:[listId(c)];
 // Species, feats and features that give spells. Free casts come back on a long rest.
 const INT_WIS_CHA=['Intelligence','Wisdom','Charisma'];
 const SPECIES={
@@ -46,7 +51,7 @@ const SPECIES={
  'Other species':{}};
 const inList=l=>s=>s.c.includes(l),school=(...a)=>s=>a.includes(s.s);
 const has=(id,lv)=>ch=>ch.classes.some(c=>c.id===id&&c.lv>=lv),lvl=n=>ch=>totalLevel(ch)>=n;
-const caster=ch=>ch.classes.some(c=>['full','half'].includes(CLASSES[c.id].type));
+const caster=ch=>ch.classes.some(c=>['full','half','third'].includes(castAs(c).type));
 const initiate=l=>({need:()=>true,groups:[{lv:[0],n:2,ok:inList(l)},{lv:[1],n:1,ok:inList(l),free:1}]});
 // groups: spells the player chooses. fixed: spells it always gives. free: casts without a slot.
 const FEATS={
@@ -56,7 +61,7 @@ const FEATS={
  'Telekinetic':{req:'Level 4',need:lvl(4),fixed:{'Mage Hand':0}},
  'Telepathic':{req:'Level 4',need:lvl(4),fixed:{'Detect Thoughts':1}},
  'Ritual Caster':{req:'Level 4',need:lvl(4),groups:[{lv:[1],n:'pb',ok:s=>!!s.rit,free:0}],note:'One quick ritual per long rest.'},
- 'Spell Sniper':{req:'Level 4, spellcaster',need:ch=>totalLevel(ch)>=4&&ch.classes.some(c=>CLASSES[c.id].prep),none:1,note:'Attack spells reach 60 feet farther.'},
+ 'Spell Sniper':{req:'Level 4, spellcaster',need:ch=>totalLevel(ch)>=4&&ch.classes.some(c=>castAs(c).prep),none:1,note:'Attack spells reach 60 feet farther.'},
  'Boon of Spell Recall':{req:'Level 19, Spellcasting',need:ch=>totalLevel(ch)>=19&&caster(ch),none:1,note:'After casting with a level 1 to 4 slot you can keep it if the d4 matches.'},
  'Divine Order: Thaumaturge':{req:'Cleric',need:has('cleric',1),ab:'Wisdom',groups:[{lv:[0],n:1,ok:inList('cleric')}]},
  'Primal Order: Magician':{req:'Druid',need:has('druid',1),ab:'Wisdom',groups:[{lv:[0],n:1,ok:inList('druid')}]},
@@ -152,4 +157,4 @@ function usesOf(text,ch){
  const v=Math.floor(sum());return i>=T.length&&Number.isFinite(v)?v:null}
 const cantripTier=ch=>{const t=totalLevel(ch);return t>=17?3:t>=11?2:t>=5?1:0};
 const needsConc=(s,k)=>!!s.con&&!(s.n==='Bestow Curse'&&k>=5)&&!(s.n==='Major Image'&&k>=4);
-if(typeof module!=='undefined')module.exports={INT_WIS_CHA,listsFor,SPECIES,FEATS,extraSources,freeCasts,groupFor,CLASSES,spellSlots,pact,maxSpell,arcana,alwaysPrepared,castOptions,defaultOption,effect,cantripTier,needsConc,profBonus,totalLevel,hitDice,guessHp,features,hurt,usesOf,freeBack};
+if(typeof module!=='undefined')module.exports={INT_WIS_CHA,listsFor,SPECIES,FEATS,extraSources,freeCasts,groupFor,CLASSES,castAs,isThird,listId,spellSlots,pact,maxSpell,arcana,alwaysPrepared,castOptions,defaultOption,effect,cantripTier,needsConc,profBonus,totalLevel,hitDice,guessHp,features,hurt,usesOf,freeBack};

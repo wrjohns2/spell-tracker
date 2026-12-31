@@ -177,7 +177,7 @@ function readSheetStats(fields,F,ch){
  const t={Defenses:F.defenses,'Save notes':F.savemodifiers,Senses:F.additionalsenses};for(const h of headings(F.proficiencieslang))t[title(h.h)||'Proficiencies']=h.l.join(' ').replace(/\s+/g,' ').trim();
  for(const k in t)if(t[k]?.trim())s.text[k]=t[k].trim();
  // Item bonuses to spells: how far the printed numbers are from the plain ones.
- for(const[k,v]of fields){const m=/^spellcastingclass(\d+)$/.exec(k);if(!m)continue;const c=ch.classes.find(c=>v.toLowerCase().includes(c.id));if(!c||!CLASSES[c.id].ab)continue;
-  const at=profBonus(ch)+(ch.abil[CLASSES[c.id].ab]||0),dc=signed(F['spellsavedc'+m[1]]),hit=signed(F['spellatkbonus'+m[1]]);
+ for(const[k,v]of fields){const m=/^spellcastingclass(\d+)$/.exec(k);if(!m)continue;const c=ch.classes.find(c=>v.toLowerCase().includes(c.id));if(!c||!castAs(c).ab)continue;
+  const at=profBonus(ch)+(ch.abil[castAs(c).ab]||0),dc=signed(F['spellsavedc'+m[1]]),hit=signed(F['spellatkbonus'+m[1]]);
   if(dc&&Math.abs(dc-8-at)<=5&&dc!==8+at)s.val['sdc:'+c.id]=dc-8-at;if(hit!==undefined&&Math.abs(hit-at)<=5&&hit!==at)s.val['satk:'+c.id]=hit-at}}
 if(typeof module!=='undefined')module.exports={itemText,srdItem,findItems,pickedItem,setItems:x=>{ITEMS=x},rollOfText,readCharges,chargeText,abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
