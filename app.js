@@ -620,10 +620,10 @@ async function readShots(v,files){
   const w=await SHOT.reader();if(!on())return;
   for(let i=0;i<files.length;i++){const t=files.length>1?`Reading picture ${i+1} of ${files.length}`:'Reading the picture';say1(t+'…');SHOT.tell(m=>{if(m.status==='recognizing text')say1(`${t}, ${Math.round(m.progress*100)}%`)});
    const r=await SHOT.shotWords(w,files[i]);if(!on())return;pages.push(SHOT.readPage(r.words,r.H))}
-  const want=v.pfor,known=[...st.lib,...SP].map(s=>s.n),{lost,spells}=SHOT.shotSpells(pages,known),good=[],c=chooseState(v).c;v.pfor='';
+  const want=v.pfor,known=[...st.lib,...SP].map(s=>s.n),{lost,spells}=SHOT.shotSpells(pages,known,n=>(findSpell(n,st.lib)||findSpell(n,SP))?.l),good=[],c=chooseState(v).c;v.pfor='';
   for(const s of spells){const q=s.q,name=s.name||'A spell';
    if(q.err){no.push(`${name} could not be read. Try a picture that shows its name, level and casting time.`);continue}
-   if(want&&!q.draft.n)q.draft.n=want;
+   const cut=/…$/.test(q.draft.n||''),stem=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');if(want&&(!q.draft.n||cut&&stem(want).startsWith(stem(q.draft.n))))q.draft.n=want;else if(cut)q.note.unshift('D&D Beyond cut the name off in this picture. Type the rest of it.');
    const f=q.draft.n&&findSpell(q.draft.n,SP);if(f){no.push(`${f.n} is already in the app, with its full text.`);continue}
    const old=q.draft.n&&findSpell(q.draft.n,st.lib);
    if(!q.draft.c.length&&!old?.c.length&&c&&!c.ex){q.draft.c=[c.id];q.note=q.note.map(x=>/^No class/.test(x)?`No class was found, so it is set to ${nameOf(c)}.`:x)}
@@ -786,7 +786,7 @@ const act={...pass,
  saveAll(v){let n=0;for(;;){const more=v.queue?.length;v.err='';act.saveSpell(v);if(v.err)break;n++;if(!more)break}
   say(`${n} spell${n===1?'':'s'} saved`,v.err?'<p>The one on the screen needs a fix before it can be saved.</p>':'<p>Open any of them to check it, or tap “Edit this spell” to fix it.</p>')},
  saveSpell(v){const d=v.draft,n=d.n.trim(),l=+d.l,bad=t=>{v.err=t;v.pg.add=0};undo=null;
-  if(!n)return bad('Give the spell a name.');
+  if(!n)return bad('Give the spell a name.');if(/(…|\.\.\.)$/.test(n))return bad('The name is cut off. Type the rest of it, then save.');
   if(n!==d.old&&[...st.lib,...SP].some(s=>s.n.toLowerCase()===n.toLowerCase()&&s.n!==d.old))return bad('There is already a spell with that name.');
   if(!d.c.length)return bad('Pick at least one class that can use it.');
   const E=[];let cu;

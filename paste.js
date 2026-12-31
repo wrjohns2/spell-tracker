@@ -51,11 +51,13 @@ function readSpell(raw){
  if(!text)note.push('No description was found.');
  return{note,draft:{n:name,l:l??1,c,t:clean(ct.replace(/\s*(or|\()?\s*ritual\)?/i,'').replace(/^1 (?=(bonus )?action|reaction)/i,'')),r:clean(F.range),d,k,con:con?1:0,rit,a,s:upper((F.school||'').toLowerCase()),rows:[...rows],x:text,up}}}
 // Every dice roll in the description, with what it is for.
-function rolls(t){const out=[];
+// Older texts write damage types and hit points in small letters.
+const caps=t=>t.replace(/\b(acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)(?=(?:,? (?:or|and) \w+)? damage\b)/g,x=>upper(x)).replace(/\b(temporary )?hit points\b/g,x=>upper(x));
+function rolls(t){const out=[];t=caps(t);
  for(const m of t.matchAll(/(\d+d\d+)(\s*\+\s*\d+)?(?:\s+(?:extra\s+)?([A-Z][a-z]+(?:,? (?:or|and) [A-Z][a-z]+)?))?\s+(damage|Temporary Hit Points|Hit Points)/g))out.push({b:m[1]+(m[2]||'').replace(/\s*\+\s*/,' + '),lab:m[3]&&m[4]==='damage'?m[3]:m[4]==='damage'?'Damage':m[4]});
  for(const m of t.matchAll(/([A-Z][a-z]+)? ?(damage|Hit Points) equal to (\d+d\d+)( plus your spellcasting ability modifier)?/g))out.push({b:m[3]+(m[4]?' + mod':''),lab:m[2]==='damage'?m[1]||'Damage':/Temporary/.test(m[1]||'')?'Temporary Hit Points':'Healing'});
  const seen=new Set();return out.filter(r=>{const k=r.b+r.lab;return!seen.has(k)&&seen.add(k)})}
-function upcastRows(t,h,l){
+function upcastRows(t,h,l){t=caps(t);h=caps(h);
  const rs=rolls(t);let m,out=[];
  if(m=/increases? by (\d+d\d+) for (?:each|every) (?:spell )?slot level above/i.exec(h)){const before=h.slice(0,m.index);
   if(/ or /i.test(before)&&/your choice/i.test(before))out=[...rs.map(r=>[r.lab,r.b,'']),['Extra dice, your choice','',m[1]]];

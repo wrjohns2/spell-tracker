@@ -13,7 +13,7 @@ function linesOf(words,H){
  const W=words.filter(w=>w.t.trim()&&w.y1-w.y0>4),h=med(W.map(w=>w.y1-w.y0))||20,L=[];
  for(const w of W.sort((a,b)=>a.y0+a.y1-b.y0-b.y1)){const c=(w.y0+w.y1)/2,l=L.findLast(l=>Math.abs(l.c-c)<h*.5);if(l){l.w.push(w);l.c=l.w.reduce((s,x)=>s+(x.y0+x.y1)/2,0)/l.w.length}else L.push({c,w:[w]})}
  return L.sort((a,b)=>a.c-b.c).map(l=>{l.w.sort((a,b)=>a.x0-b.x0);l.h=med(l.w.map(w=>w.y1-w.y0));l.x0=l.w[0].x0;l.top=l.c/H;l.p=[];
-  for(const w of l.w){const q=l.p.at(-1),e=q?.at(-1);if(e&&w.x0-e.x1<h*1.6)q.push(w);else l.p.push([w])}
+  for(const w of l.w){const q=l.p.at(-1),e=q?.at(-1);if(e&&w.x0-Math.max(...q.map(x=>x.x1))<h*1.6)q.push(w);else l.p.push([w])}
   l.t=l.p.map(p=>p.map(w=>w.t).join(' ')).join('   ');return l})}
 // The clock at the top of the phone and the address bar at the bottom.
 const phoneBar=l=>l.top<.07&&/^\W*\d{1,2}[:.]\d\d\b/.test(l.t)||/^\W*(?:www\.)?(?:dndbeyond\.com|D&D ?BEYOND)\W*$/i.test(l.t);
@@ -24,7 +24,7 @@ function field(k,v,gap){v=v.replace(/\s+/g,' ').trim();let m;
  if(k==='Duration'){if(m=DUR.exec(v)){const con=/conc/i.test(v)||m.index>0||gap;return(con?'Concentration, up to ':'')+m[0].replace(/^up to /i,'')}return v}
  if(k==='Level')return(m=/\b(\d)\s?(?:st|nd|rd|th)/i.exec(v))?m[0].replace(' ',''):/cantrip/i.test(v)?'Cantrip':v;
  if(k==='Range/Area'){m=/^\W*(self|touch|sight|unlimited|special|[\d,]+ ?(?:ft|feet|miles?)\.?)/i.exec(v);if(!m)return v;const a=/\(([\d,]+)[ -]?(ft|feet|foot|miles?)/i.exec(v);return m[1]+(a?` (${a[1]} ${/^mile/i.test(a[2])?a[2]:'ft.'} area)`:'')}
- if(k==='Components')return(m=/^\W*([VSM](?:\s*[,.]?\s*[VSM]\b)*)(.*)$/.exec(v))?m[1].match(/[VSM]/g).join(', ')+(/\(.*\)/.exec(m[2])?' '+/\(.*\)/.exec(m[2])[0]:''):v;
+ if(k==='Components')return(m=/^\W*([VSM](?:\s*[,.]?\s*[VSM]\b)*)(.*)$/.exec(v))?m[1].match(/[VSM]/g).join(', ')+(/\(.*\)/.exec(m[2])?' '+/\(.*\)/.exec(m[2])[0]:''):/^\W{1,3}$/.test(v)?'V':v;
  if(k==='Attack/Save')return(m=/\b(STR|DEX|CON|INT|WIS|CHA)\b.*/i.exec(v))?m[0]:v;
  if(k==='School')return SCHOOLS.split('|').find(x=>v.split(' ').some(w=>alike(w,x)))||v;
  return v}
@@ -55,12 +55,12 @@ function readPage(words,H){
  return{F,head,name,L:L.filter((l,i)=>head?i>last:true)}}
 // Every phrase above the heading that could be the name, likeliest first.
 function nameAt(L,first){const out=[];
- L.slice(0,first).forEach((l,i,A)=>{l.p.forEach((p,pi)=>{let w=[...p];const clean=()=>{const x=w.map(q=>q.t);while(x.length>1&&!/[A-Za-z]{2}|^[A-Za-z]'/.test(x.at(-1)))x.pop();while(x.length>1&&!/[A-Za-z]{2}/.test(x[0]))x.shift();return x.join(' ').replace(/[^A-Za-z)]+$/,'').replace(/\s*\(?legacy\)?$/i,'')};
+ L.slice(0,first).forEach((l,i,A)=>{l.p.forEach((p,pi)=>{let w=[...p];const clean=()=>{const x=w.map(q=>q.t),cut=/(?:\.\s?\.|…)\s*\W*$/.test(x.join(' '));while(x.length>1&&!/[A-Za-z]{2}|^[A-Za-z]'/.test(x.at(-1))&&!(cut&&/^[A-Za-z]/.test(x.at(-1))))x.pop();while(x.length>1&&!/[A-Za-z]{2}/.test(x[0]))x.shift();return x.filter(t=>/[A-Za-z0-9&]/.test(t)).join(' ').replace(/[^A-Za-z)]+$/,'').replace(/\s*\(?legacy\)?$/i,'')+(cut?'…':'')};
    let t=clean();const h=med(p.map(q=>q.y1-q.y0));
-   if(!/[A-Za-z]{3}/.test(t)||t.length>60||/^\W*\d|\b(ft|save|attack|action|minute|hour)\b\.?|\(\W*\)?$|\.\.\.|[,:]\s*$/i.test(t)||SCH.test(t)||labelOf(t))return;
-   out.push({t,h,y:l.c,x:p[0].x0});
+   if(!/[A-Za-z]{3}/.test(t)||t.length>60||/^\W*\d|\b(ft|save|attack|action|minute|hour)\b\.?|\(\W*\)?$|\.\.\.|[,:]\s*$|^\W*(?:d ?& ?d\W*)?beyond\W*…?$/i.test(t)||SCH.test(t)||labelOf(t))return;
+   const b=A[i+1],on=b&&pi<2&&b.c-l.c<h*2.6&&!labelOf(b.t)&&SCH.test(b.t)?1:0;out.push({t,h,y:l.c,x:p[0].x0,on});
    const n=A[i+1];if(n&&pi===0&&n.c-l.c<h*2.4&&Math.abs(n.p[0][0].x0-p[0].x0)<h&&Math.abs(med(n.p[0].map(q=>q.y1-q.y0))-h)<h*.3){w=[...p,...n.p[0]];t=clean();if(t.length<60&&!SCH.test(t))out.push({t,h:h*1.01,y:n.c,x:p[0].x0})}})});
- const top=Math.max(0,...out.map(o=>o.h));return out.sort((a,b)=>(b.h>top*.82)-(a.h>top*.82)||b.h-a.h>top*.18&&1||b.y-a.y>top&&1||a.x-b.x).map(o=>o.t)}
+ const top=Math.max(0,...out.map(o=>o.h));for(const o of out)if(/…$/.test(o.t))o.on=o.h>top*.82&&lets(o.t).length>4?1:0;return out.sort((a,b)=>(b.on||0)-(a.on||0)||(b.h>top*.82)-(a.h>top*.82)||b.h-a.h>top*.18&&1||b.y-a.y>top&&1||a.x-b.x).map(o=>o.t)}
 // Where the second picture carries on from the first: the longest run of lines that both show.
 function overlap(A,B){let best=null;for(let i=0;i<A.length;i++)for(let j=0;j<B.length;j++){let n=0,s=0;while(A[i+n]&&B[j+n]&&alike(A[i+n].t,B[j+n].t)){s+=lets(A[i+n].t).length;n++}if(s>=14&&(!best||s>best.s))best={i:i+n,j:j+n,s,n}}return best}
 function bodyOf(L){
@@ -69,8 +69,10 @@ function bodyOf(L){
   if(!P.length||b||i&&step(l,i)>pitch*1.25)P.push(t);else P[P.length-1]+=(/[a-z]-$/.test(P.at(-1))?'':' ')+t});
  return[...P.map(p=>{const m=/^\W{0,4}\((.{3,200})\)\W*$/.exec(p);return m?`* - (${m[1]})`:dice(p)}),...(end<L.length?['Tags: '+L.slice(end).map(l=>l.t.replace(/\s+/g,' ')).join(' ')]:[])]}
 // All the pictures: a heading starts a spell, and a picture with no heading carries one on. Known names repair a misread one.
-function shotSpells(pages,known=[]){
- const G=[],lost=[],nameFor=p=>p.name.map(n=>known.find(k=>alike(k,n))).find(Boolean)||p.name[0]||'';
+function shotSpells(pages,known=[],level=()=>undefined){
+ const G=[],lost=[],nameFor=p=>p.name.map(n=>/…$/.test(n)?whole(n,p):known.find(k=>alike(k,n))).find(Boolean)||p.name[0]||'';
+ // A name cut off with dots is completed when just one known spell starts that way, at that level if several do.
+ const whole=(n,p)=>{const a=lets(n);if(a.length<4)return;let L=[...new Set(known.filter(k=>lets(k).length>=a.length&&(lets(k).startsWith(a)||a.length>7&&alike(lets(k).slice(0,a.length),a,.12))))];const l=+(/\d/.exec(p.F.Level||p.F.rank||'')?.[0]||0);if(L.length>1)L=L.filter(k=>level(k)===l);return L.length===1?L[0]:undefined};
  const full=p=>(p.F.Level||p.F.rank)&&p.F['Casting Time']&&nameFor(p);
  const join=(g,p,o)=>{g.L=[...g.L.slice(0,o.i),...p.L.slice(o.j).map((l,i)=>i?l:{...l,first:0,from:p.L[o.j-1]})];g.F={...p.F,...g.F}};
  const start=(p,at)=>G.push({name:nameFor(p),F:p.F,L:p.L,at,note:[]});
