@@ -90,7 +90,7 @@ function vDetail(v){
  const facts=`<dl><dt>Time</dt><dd>${esc(s.t)}${s.rit?', or ritual':''}</dd><dt>Range</dt><dd>${esc(s.r)}${/attack/.test(s.a)&&/^\d{2,}/.test(s.r)&&hasFeat(ch(),'Spell Sniper')?', plus 60 feet':''}</dd><dt>Lasts</dt><dd>${esc(s.d)}</dd><dt>Needs</dt><dd>${esc(s.k)}</dd>${m?`<dt>Roll</dt><dd>${esc(m)}</dd>`:''}</dl>`;
  h+=fx+facts+rich(s.x)+(s.up?`<h4>${s.l?'Using a higher-level slot':'Cantrip upgrade'}</h4>${rich(s.up)}`:'')+rich(s.x2||'');
  if(isIn&&!alwaysPrepared(c).includes(s.n))h+=`<div class="act"><button data-a="unpick">${c.gear?`Remove from ${esc(c.name)}`:c.ex?'Remove from this character':s.l?'Stop preparing this spell':'Remove this cantrip'}</button></div>`;
- if(s.own)h+=`<div class="act">${isBlank(s)?'<button class="go" data-a="pasteFor">Paste its description</button>':''}<button data-a="edit">Edit this spell</button><button data-a="del">Delete for every character</button></div>`;
+ if(s.own)h+=`<div class="act">${isBlank(s)?`${APP?'<button class="go" data-a="shot">Add from a screenshot</button>':''}<button${APP?'':' class="go"'} data-a="pasteFor">Paste its description</button>`:''}<button data-a="edit">Edit this spell</button><button data-a="del">Delete for every character</button></div>`;
  return h}
 const choosers=()=>sources().filter(c=>!c.ex||c.groups.length);
 function chooseState(v){const cs=choosers(),c=cs.find(k=>k.id===v.cc)||cs[0];if(!c)return{};
@@ -100,7 +100,7 @@ function vChooseTop(v){const{c,lv,cl}=chooseState(v);if(!c)return'<p>Add a spell
  const k=kind(c,{l:cl}),[a,b]=count(c,k);
  return(choosers().length>1?`<label>Choosing for<select data-a="src" aria-label="Choosing for">${choosers().map(x=>`<option value="${esc(x.id)}" ${x.id===c.id?'selected':''}>${esc(nameOf(x))}</option>`).join('')}</select></label>`:'')+
  `<div class="seg">${lv.map(l=>`<button data-a="cl" data-v="${l}" aria-pressed="${l===cl}" aria-label="${l?'Level '+l:'Cantrips'}">${l||'C'}</button>`).join('')}</div>
- <div style="padding-top:5px"><b>${a} of ${b}</b> ${c.ex?(cl?'spells':'cantrips')+' chosen':k==='cant'?'cantrips':k==='prep'?'spells prepared':`level ${k} arcanum chosen`}</div>`}
+ <div style="padding-top:5px"><b>${a} of ${b}</b> ${c.ex?(cl?'spells':'cantrips')+' chosen':k==='cant'?'cantrips':k==='prep'?'spells prepared':`level ${k} arcanum chosen`}</div>${APP?'<div class="act" style="margin:6px 0 0"><button data-a="shot">Add spells from screenshots</button></div>':''}`}
 function vChoose(v){const{c,cl}=chooseState(v);if(!c)return'';
  const al=alwaysPrepared(c),pick=ch().prep[c.id]||[],[a,b]=count(c,kind(c,{l:cl})),L=cl?listsFor(c):[c.id],fits=s=>c.ex?!!groupFor(c,s):s.c.some(x=>L.includes(x));
  const all=[...st.lib,...SP].filter(s=>s.l===cl&&(fits(s)||al.includes(s.n))).sort((x,y)=>x.n.localeCompare(y.n));
@@ -207,7 +207,7 @@ function vPaste(v){return `<h2>Paste ${v.pfor?esc(v.pfor):'a spell'}</h2><p>Copy
 function vAdd(v){const d=v.draft,f=(k,ph)=>`<label>${FIELDS[k]}<input id="${v.id}-${k}" data-f="${k}" value="${esc(d[k])}" placeholder="${ph||''}"></label>`,cant=+d.l===0;
  const opt=(k,o)=>o.map(([x,y])=>`<option value="${x}" ${String(d[k])===String(x)?'selected':''}>${y}</option>`).join(''),yn=[[0,'No'],[1,'Yes']];
  const er=i=>`<div class="tri"><label>Effect<input id="${v.id}-fl${i}" data-f="fl${i}" value="${esc(d['fl'+i])}" placeholder="${i?'':'Fire'}"></label><label>${cant?'Dice':'Amount'}<input id="${v.id}-fb${i}" data-f="fb${i}" value="${esc(d['fb'+i])}" placeholder="${i?'':cant?'1d10':'3d6'}"></label><label>${cant?'At 5, 11, 17':'Per slot level'}<input id="${v.id}-fi${i}" data-f="fi${i}" value="${esc(d['fi'+i])}" placeholder="${i?'':cant?'2d10, 3d10, 4d10':'1d6'}"></label></div>`;
- return `<h2>${v.read?'Check this, then save':d.old?'Edit spell':'Type in a spell'}</h2>${v.err?`<p class="con" role="alert">${esc(v.err)}</p>`:''}${v.read?.length?`<div class="box">${v.read.map(x=>`<div>${esc(x)}</div>`).join('')}</div>`:''}${f('n')}
+ return `<h2>${v.queue?.length?`Check this, then save (${v.queue.length} more to go)`:v.read?'Check this, then save':d.old?'Edit spell':'Type in a spell'}</h2>${v.err?`<p class="con" role="alert">${esc(v.err)}</p>`:''}${v.read?.length?`<div class="box">${v.read.map(x=>`<div>${esc(x)}</div>`).join('')}</div>`:''}${f('n')}
  <div class="half"><label>Level<select id="${v.id}-l" data-f="l">${opt('l',Array.from({length:10},(_,i)=>[i,i||'Cantrip']))}</select></label>${f('a','DEX save')}</div>
  <div class="own"><small>Who can use it</small><div class="seg">${OWNERS.map(k=>`<button data-a="dc" data-v="${k}" aria-pressed="${d.c.includes(k)}">${cap(k)}</button>`).join('')}</div></div>
  <div class="half">${f('t')}${f('r')}</div>${f('k')}${f('d')}
@@ -215,7 +215,7 @@ function vAdd(v){const d=v.draft,f=(k,ph)=>`<label>${FIELDS[k]}<input id="${v.id
  ${(cant?[0]:[0,1,2]).map(er).join('')}
  <label>What it does<textarea id="${v.id}-x" data-f="x" rows="5">${esc(d.x)}</textarea></label>
  <label>${cant?'Cantrip upgrade':'Using a higher-level slot'}<textarea id="${v.id}-up" data-f="up" rows="3">${esc(d.up)}</textarea></label>
- <div class="act"><button class="go" data-a="saveSpell">Save spell</button><button data-a="back">Cancel</button></div>`}
+ <div class="act"><button class="go" data-a="saveSpell">${v.queue?.length?'Save, then next':'Save spell'}</button><button data-a="${v.queue?.length?'skip':'back'}">${v.queue?.length?'Skip this one':'Cancel'}</button></div>`}
 const untag=t=>String(t||'').replace(/<\/p>/g,'\n').replace(/<[^>]*>/g,'').trim();
 const paras=t=>String(t||'').split(/\n+/).map(p=>p.trim()).filter(Boolean).map(p=>`<p>${p.replace(/[<>]/g,'')}</p>`).join('');
 const toDraft=s=>{const d={old:s.n,n:s.n,l:s.l,c:[...s.c],t:s.t,r:s.r,d:s.d,k:s.k,con:s.con,rit:s.rit||0,a:s.a,x:isBlank(s)?'':untag(s.x),up:untag(s.up)};
@@ -236,7 +236,7 @@ function vMenu(v){
  <h3>Backup</h3><p style="padding-top:6px">Everything is kept only on this device. Save a backup now and then, or to move to another device.</p>
  ${st.saved?`<p>Last backup: ${esc(new Date(st.saved).toLocaleDateString())}</p>`:''}<div class="act half"><button data-a="bsave" ${st.chars.length?'':'disabled'}>Save a backup</button><label class="btn" for="bak">Restore a backup</label></div>
  <h3>This app</h3><div class="slots"><span><b>Concentration spells at once</b><small>The 2024 rules allow 1. Set it to your table's rule.</small></span><div>${[1,2,3].map(n=>`<button data-a="cmax" data-v="${n}" aria-pressed="${n===conMax()}" aria-label="${n} at once">${n}</button>`).join('')}</div></div><div class="slots"><span><b>Keep the screen on</b><small>While the app is open. Uses more battery.</small></span><div><button data-a="awake" aria-pressed="${!!st.awake}" aria-label="Keep the screen on">${st.awake?'On':'Off'}</button></div></div>
- <p style="padding-top:8px"><small>Version ${esc(document.body.dataset.v||'preview')}. This work includes material from the System Reference Document 5.2 (“SRD 5.2”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd" target="_blank" rel="noopener">dndbeyond.com/srd</a>. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0/legalcode</a>. Spell text has been reformatted and the upcast figures were worked out from it.</small></p>`}
+ <p style="padding-top:8px"><small>Version ${esc(document.body.dataset.v||'preview')}. This work includes material from the System Reference Document 5.2 (“SRD 5.2”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd" target="_blank" rel="noopener">dndbeyond.com/srd</a>. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0/legalcode</a>. Spell text has been reformatted and the upcast figures were worked out from it. Pictures are read with <a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">Tesseract</a> (Apache License 2.0).</small></p>`}
 // A backup is a file, so everything in it is checked before it is used.
 const mine5=o=>({...(o?.me?{me:1}:{}),...(typeof o?.o==='string'?{o:o.o.slice(0,200)}:{})});
 function cleanSheet(x){
@@ -390,6 +390,37 @@ const conMax=()=>st.conMax||3;
 const running=(s,k,drop)=>{const c=ch(),on=c.tk.on;if(needsConc(s,k)){c.con=c.con.filter(x=>x.n!==s.n);while(c.con.length>=conMax()){const i=c.con.findIndex(x=>x.n===drop);c.con.splice(Math.max(0,i),1)}c.con.push({n:s.n,lv:k})}else if(!/^inst/i.test(s.d)&&!on.some(o=>o.n===s.n))on.push({n:s.n,d:s.d})};
 const edit=(v,d)=>{v.ret=v.tab;if(v.tab!=='stat')v.from=v.tab;v.draft=d;v.err='';v.pg.edit=0;v.tab='edit'};
 const slotOf=(c,d)=>d.t==='own'?[c.tk.own[d.k],'used']:d.t==='free'?[c.freeUsed,d.k]:[c.tk[d.t],d.k];
+// Puts a spell that was read into the form to check. Returns what is wrong, if anything.
+function takeRead(v,q){
+ const d=q.draft,same=n=>findSpell(n,st.lib),was=v.pfor?spell(v.pfor):d.n&&same(d.n),no=r=>q.note=q.note.filter(x=>!r.test(x));
+ if(!v.pfor&&d.n&&findSpell(d.n,SP))return`${findSpell(d.n,SP).n} is already in the free rules, with its full text.`;
+ if(v.pfor&&d.n&&same(d.n)!==was)return`This text is for ${d.n}, not ${v.pfor}.`;
+ if(was){d.old=was.n;d.n=was.n;d.c=[...new Set([...was.c,...d.c])];if(d.c.length)no(/^No class/);if(q.note.some(x=>/^The level was/.test(x))){d.l=was.l;no(/^The level was/)}for(const k of['t','r','d','k'])d[k]||=was[k];if(was.con&&!d.con){d.con=1;no(/^Check Conc/)}
+  if(!isBlank(was))q.note.unshift(`This replaces the ${was.n} you already have.`)}
+ if(!d.n)q.note.unshift('The name was not found, so type it in.');
+ rowsIn(d,d.rows);v.draft=d;v.read=q.note;v.err='';v.pg.add=0;v.tab='add'}
+const nextRead=v=>{v.pfor='';v.err='';v.read=null;const q=v.queue?.shift();if(q){takeRead(v,q);return true}v.tab='choose'};
+let shots=0;
+async function readShots(v,files){
+ const R=$('report'),me=++shots,on=()=>me===shots,say1=t=>{if(on()){$('rep-t').textContent=t}},no=[],pages=[];
+ R.innerHTML='<p id="rep-t" style="font-weight:700">Getting the text reader. The first time, this is a 7 MB download.</p><p>Your pictures are read on this device. They are not sent anywhere.</p><button id="rep-x">Cancel</button>';R.hidden=false;
+ try{
+  const w=await SHOT.reader();if(!on())return;
+  for(let i=0;i<files.length;i++){const t=files.length>1?`Reading picture ${i+1} of ${files.length}`:'Reading the picture';say1(t+'…');SHOT.tell(m=>{if(m.status==='recognizing text')say1(`${t}, ${Math.round(m.progress*100)}%`)});
+   const r=await SHOT.shotWords(w,files[i]);if(!on())return;pages.push(SHOT.readPage(r.words,r.H))}
+  const want=v.pfor,known=[...st.lib,...SP].map(s=>s.n),{lost,spells}=SHOT.shotSpells(pages,known),good=[],c=chooseState(v).c;v.pfor='';
+  for(const s of spells){const q=s.q,name=s.name||'A spell';
+   if(q.err){no.push(`${name} could not be read. Try a picture that shows its name, level and casting time.`);continue}
+   if(want&&!q.draft.n)q.draft.n=want;
+   const f=q.draft.n&&findSpell(q.draft.n,SP);if(f){no.push(`${f.n} is already in the app, with its full text.`);continue}
+   const old=q.draft.n&&findSpell(q.draft.n,st.lib);
+   if(!q.draft.c.length&&!old?.c.length&&c&&!c.ex){q.draft.c=[c.id];q.note=q.note.map(x=>/^No class/.test(x)?`No class was found, so it is set to ${nameOf(c)}.`:x)}
+   good.push(q)}
+  for(const i of lost)no.push(`${files.length>1?`Picture ${i+1} does`:'This picture does'} not look like a spell. The top of the spell, with its name and casting time, has to be in one of the pictures.`);
+  const G=good.length;v.queue=good;if(G)nextRead(v);all();
+  if(no.length)say(G?`${G} spell${G>1?'s':''} ready to check`:'Nothing to add',`<ul>${no.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`);else R.hidden=true}
+ catch(x){if(on())say(x?.friendly||(navigator.onLine===false?'The text reader needs a connection the first time.':'The pictures could not be read.'),'<p>Nothing was changed. You can still paste the text or type it in.</p>')}
+ finally{if(on())SHOT.stop()}}
 const pass={cdrop(v,d){v.drop=d.v},menu(v){v.tab='menu';v.rmv=0;v.pg.menu=0},crm(v){v.rmv=!v.rmv},pad(v,d){v.pad={k:d.v,n:''}},key(v,d){v.pad.n=String(+(v.pad.n+d.v)).slice(0,3)},padx(v){v.pad=null},
  cset(v,d){v.draft[d.k]=d.v},vstep(v,d){v.draft.q=(+v.draft.q||0)+ +d.d},mto(v,d){const a=v.draft.to,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
  hero(v){Object.assign(v.draft,{q:HERO.q,back:HERO.back},v.draft.k===undefined?{n:HERO.n}:{})},
@@ -406,19 +437,14 @@ const pass={cdrop(v,d){v.drop=d.v},menu(v){v.tab='menu';v.rmv=0;v.pg.menu=0},crm
  open(v,d){v.sel={n:d.n,c:d.c};v.open=true},
  lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.tab=d.v;v.open=false;v.pad=null;v.ft=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='stat')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else v.open=false},
  cc(v,d){v.cc=d.v},cl(v,d){v.cl=+d.v},
- add(v){const{c,cl}=chooseState(v);v.draft=rowsIn({n:'',l:cl??1,c:c&&!c.ex?[c.id]:[],t:'Action',r:'60 feet',d:'Instantaneous',k:'V, S',con:0,rit:0,a:'',x:'',up:''},[]);v.err='';v.read=null;v.pg.add=0;v.tab='add'},
+ add(v){v.queue=[];const{c,cl}=chooseState(v);v.draft=rowsIn({n:'',l:cl??1,c:c&&!c.ex?[c.id]:[],t:'Action',r:'60 feet',d:'Instantaneous',k:'V, S',con:0,rit:0,a:'',x:'',up:''},[]);v.err='';v.read=null;v.pg.add=0;v.tab='add'},
  dc(v,d){const a=v.draft.c,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
- paste(v){v.draft={raw:''};v.pfor='';v.err='';v.pg.paste=0;v.tab='paste'},
+ paste(v){v.queue=[];v.draft={raw:''};v.pfor='';v.err='';v.pg.paste=0;v.tab='paste'},
  pasteFor(v){pass.paste(v);v.pfor=v.sel.n},
- read(v){const raw=v.draft.raw||'',q=readSpell(raw);if(q.err)return v.err=q.err;
-  const d=q.draft,same=n=>findSpell(n,st.lib),was=v.pfor?spell(v.pfor):d.n&&same(d.n);
-  if(!v.pfor&&d.n&&findSpell(d.n,SP))return v.err=`${findSpell(d.n,SP).n} is already in the free rules, with its full text.`;
-  if(v.pfor&&d.n&&same(d.n)!==was)return v.err=`This text is for ${d.n}, not ${v.pfor}.`;
-  if(was){d.old=was.n;d.n=was.n;d.c=[...new Set([...was.c,...d.c])];if(d.c.length)q.note=q.note.filter(x=>!/^No class/.test(x));for(const k of['t','r','d','k'])d[k]||=was[k];if(was.con&&!d.con){d.con=1;q.note=q.note.filter(x=>!/^Check Conc/.test(x))}
-   if(!isBlank(was))q.note.unshift(`This replaces the ${was.n} you already have.`)}
-  if(!d.n)q.note.unshift('The name was not found, so type it in.');
-  rowsIn(d,d.rows);v.draft=d;v.read=q.note;v.err='';v.pg.add=0;v.tab='add'},
- edit(v){v.draft=toDraft(spell(v.sel.n));v.err='';v.read=null;v.pg.add=0;v.tab='add'}};
+ read(v){const q=readSpell(v.draft.raw||''),e=q.err||takeRead(v,q);v.err=e||''},
+ shot(v,d){v.pfor=v.open&&v.sel&&isBlank(spell(v.sel.n)||{x:''})?v.sel.n:'';$('shot').click()},
+ skip(v){nextRead(v)},
+ edit(v){v.queue=[];v.draft=toDraft(spell(v.sel.n));v.err='';v.read=null;v.pg.add=0;v.tab='add'}};
 const act={...pass,
  who(v,d){st.cur=+d.i;undo=null;fresh1()},
  cadd(v){undo=null;st.chars.push(blankChar());st.cur=st.chars.length-1;fresh1();v.tab='char'},
@@ -512,11 +538,12 @@ const act={...pass,
   if(was&&was.n!==n)for(const c of st.chars){for(const k in c.prep)c.prep[k]=c.prep[k].map(x=>x===was.n?n:x);for(const x of c.con)if(x.n===was.n)x.n=n}
   const c=ch(),at=ready().find(q=>q.s===s)?.c,k=at||casters().find(x=>d.c.includes(x.id));
   if(k&&!at&&!was&&can(k,s)){const[a,b]=count(k,kind(k,s));if(a<b)(c.prep[k.id]??=[]).push(n)}
+  if(v.queue?.length){nextRead(v);return}
   v.read=null;v.tab='choose';if(k){v.cc=k.id;v.cl=l;v.sel={n,c:k.id};v.open=true}}};
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!SP.length)return;const d=b.dataset;
  if(d.char){st.cur=+d.char;undo=null;fresh1();return all()}
- if(b.id==='rep-x'){$('report').hidden=true;return}
+ if(b.id==='rep-x'){if($('rep-t')){shots++;SHOT.stop()}$('report').hidden=true;return}
  if(b.id==='drop'){if(b.dataset.sure){st.chars.splice(st.cur,1);st.cur=0;undo=null;fresh1();$('report').hidden=true;delete b.dataset.sure;b.textContent='Remove imported character';all()}else{b.dataset.sure=1;b.textContent='Tap again to remove'}return}
  if(d.size){st.size=d.size;if(/[ai]/.test(d.size))st.look='lcd';return all()}
  if(d.look){st.look=d.look;return all()}
@@ -532,6 +559,7 @@ document.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedT
 document.addEventListener('scroll',e=>{const f=e.target;if(f.classList?.contains('flow')&&f.closest('.scrolls'))V[f.closest('[data-dev]').dataset.dev].pg[f.closest('.pane').dataset.p]=f.scrollTop},true);
 addEventListener('resize',fit);
 if(APP){
+ $('shot').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length&&SP.length)readShots(V.m,f)});
  $('bak').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{if(f.size>2e7)throw oops('This file is too large to be a backup.');const b=readBackup(await f.text());mark('Backup restored.');undo.cur=st.cur;Object.assign(st,b);fresh1();V.m.tab='menu';say('Backup restored',`<p>${b.chars.length} character${b.chars.length>1?'s':''} and ${b.lib.length} added spell${b.lib.length===1?'':'s'}. They replaced what was here. Tap Undo to go back.</p>`);all()}
   catch(x){say(x.friendly||'This file could not be read.','<p>Nothing was changed.</p>')}});
