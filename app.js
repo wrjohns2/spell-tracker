@@ -56,7 +56,7 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));unsaved=false}c
 const DEV=APP?{m:{w:0,scroll:1,size:'app'}}:{i:{w:428,h:845,scroll:1,frame:24,size:'i'},p:{w:428,h:717,scroll:1,frame:42,size:'a'},w:{w:717,h:428,two:1,scroll:1,frame:80,size:'a'},s:{w:404,h:538,frame:40,size:'s'},l:{w:680,h:906,two:1,frame:40,size:'l'}};
 /* The tablet layout. Used by app.js when the screen is wide enough, so the phone never sees it.
    Vitals stay in view on every tab, and whatever is tapped opens beside the list instead of over it. */
-const TNAV=[['track','Track'],['spells','Spells'],['choose','Prepare'],['atk','Attacks'],['stats','Stats'],['gear','Gear'],['feat','Features'],['cond','Conditions'],['char','Character']];
+const TNAV=[['track','Track'],['spells','Spells'],['choose','Prepare'],['atk','Attacks'],['stats','Stats'],['gear','Gear'],['feat','Features'],['cond','Reference'],['char','Character']];
 // Pages of the phone's sheet that share a tab here.
 const TWITH={bonus:'atk',skills:'stats',about:'char'};
 let wide='',flat=0;
@@ -358,7 +358,10 @@ function vThings(v){
  <label style="margin-top:10px">Notes<textarea rows="3" data-note="1">${esc(t.notes)}</textarea></label><p><small>Tap a name to read what it does or change it.${APP?' Swipe a row '+LEFT:''}</small></p>`}
 const vRest=()=>'<div class="act half rests"><button data-a="short">Short rest</button><button data-a="long">Long rest</button><button data-a="daybreak">Dawn</button></div>'+vDue();
 // The rules text of every condition. Each opens on its own, and nothing is tracked.
-const vCond=()=>`${COND.map(([n,x])=>`<details class="cd"><summary>${n}</summary>${x}</details>`).join('')}`;
+// Rules to look up, from the SRD. Each group starts folded, and so does everything in it.
+const REFS=[['c','Conditions',COND,''],['m','Weapon masteries',MASTERY,'You can use these only with a feature that unlocks them, such as Weapon Mastery.']];
+const vRefs=(v,one)=>REFS.map(([k,t,L,p])=>{const on=(v.rf||'').includes(k);return`<div class="rfg"><button class="rfb" data-a="rfold" data-k="${k}" aria-expanded="${on}"><b>${t}</b><span>${L.length} <i aria-hidden="true">${on?'−':'+'}</i></span></button>${on?(p?`<p><small>${p}</small></p>`:'')+L.map((o,i)=>one(k,o,i)).join(''):''}</div>`}).join('');
+const vCond=v=>vRefs(v,(k,[n,x])=>`<details class="cd"><summary>${n}</summary>${x}</details>`);
 const segs=(k,o,d,f='cset',C='')=>`<div class="seg ${C}" style="margin-bottom:10px">${o.map(([x,t])=>`<button data-a="${f}" data-k="${k}" data-v="${x}" aria-pressed="${String(d[k])===String(x)}">${t}</button>`).join('')}</div>`;
 const oops1=v=>v.err?`<p class="con" role="alert">${esc(v.err)}</p>`:'';
 const field=(d,k,l,x='')=>`<label>${l}<input data-f="${k}" ${x} value="${esc(d[k]??'')}"></label>`;
@@ -401,9 +404,9 @@ function vEdit(v){const d=v.draft,K=d.kind,N='inputmode="numeric"';
   (d.dest?'':field(d,'n',d.move?'Name of the new source':'Name','placeholder="Dragon-Touched Focus"')+'<div class="cap">Uses of each spell, without a slot</div>'+segs('uses',[[0,'None'],[1,1],[2,2],[3,3],['w','At will']],d)+'<p><small>To give one spell a different number, tap it on Track.</small></p><div class="cap">Comes back on</div>'+segs('back',BACKSEG,d)+'<div class="cap">Can also use your own slots</div>'+segs('slots',[[0,'No, only this'],[1,'Yes']],d)+'<div class="cap">Casts with</div>'+segs('ab',INT_WIS_CHA.map(x=>[x,x]),d))+ends(!d.move&&'Delete this item and its spells');
  return''}
 /* the Sheet tab */
-const SUBS=[['stats','Stats'],['atk','Attacks'],['skills','Skills'],['cond','Conditions'],['bonus','Bonuses'],['gear','Gear'],['feat','Features'],['about','About']];
+const SUBS=[['stats','Stats'],['atk','Attacks'],['skills','Skills'],['cond','Reference'],['bonus','Bonuses'],['gear','Gear'],['feat','Features'],['about','About']];
 // The app's two rows: what is used in play, then the rest of the sheet. A name in SUBS is a page of the sheet.
-const NAV=[['Play',[['track','Track'],['spells','Spells'],['choose','Prepare'],['atk','Attacks'],['skills','Skills'],['cond','Conditions']]],['Character sheet',[['stats','Stats'],['bonus','Bonuses'],['gear','Gear'],['feat','Features'],['about','About'],['char','Character']]]];
+const NAV=[['Play',[['track','Track'],['spells','Spells'],['choose','Prepare'],['atk','Attacks'],['skills','Skills'],['cond','Reference']]],['Character sheet',[['stats','Stats'],['bonus','Bonuses'],['gear','Gear'],['feat','Features'],['about','About'],['char','Character']]]];
 const vSheetTop=v=>`<div class="seg">${SUBS.map(([k,t])=>`<button data-a="sub" data-v="${k}" aria-pressed="${(v.sub||'stats')===k}">${t}</button>`).join('')}</div>`;
 const LEFT='left a little for Hide and Delete, or all the way to delete it.';
 const hint=(t,on)=>APP&&on?`<p style="padding-top:8px"><small>${t}</small></p>`:'';
@@ -489,7 +492,7 @@ function vSheet(v){const c=ch(),s=c.sh,S=v.sub||'stats',val=k=>statOf(c,k),mk1=k
  if(S==='skills')return`<h3>Skills</h3><div class="sk">${Object.keys(SKILL).map(n=>`<button data-a="stat" data-v="skill:${n}"><span>${n} <span class="nw"><i class="ab3">(${SKILL[n].slice(0,3).toUpperCase()})</i>${pl('skill:'+n)}</span></span><b>${mk1('skill:'+n)}${badge(c,'skill:'+n)} ${sg(val('skill:'+n))}</b></button>`).join('')}</div>
   <h3>Passive senses</h3><div class="tiles three">${['Perception','Insight','Investigation'].map(n=>big('pass:'+n,n)).join('')}</div>`;
  if(S==='bonus')return`${head('Bonuses','mnew','Add')}${fxRows(c)}${c.mods.map((m,i)=>`<div class="slots" ${APP?`data-h="mod" data-hn="${esc(m.n)}" data-l="mdel" data-li="${i}" data-ll="Delete"`:''}><button class="nmb" data-a="medit" data-i="${i}" aria-label="Edit ${esc(m.n)}"><b>${esc(m.n)}</b><small>${esc(modText(m))}</small>${m.on&&why(c,m)?`<small class="bad">Not counted: ${why(c,m)}</small>`:''}</button><button class="x" data-a="mon" data-i="${i}" aria-pressed="${!!m.on}" aria-label="${esc(m.n)}, ${m.on?'on':'off'}">${m.on?'On':'Off'}</button></div>`).join('')||'<p>Add anything the sheet does not know about, such as a boon from your DM or disadvantage from armor.</p>'}${hint('Swipe a bonus left to delete it.',c.mods.length)}`;
- if(S==='cond')return vCond();
+ if(S==='cond')return vCond(v);
  if(S==='atk')return head('Attacks','anew','Add')+(s.atk.map((a,i)=>{if(isHid('atk:'+idOf(a)))return'';const n=attackNow(c,a);return`<div class="slots"${swp('atk:'+idOf(a),a.n,i)}><button class="nmb" data-a="aedit" data-i="${i}" aria-label="Edit ${esc(a.n)}"><b>${esc(a.n)}</b><small>${esc(a.x)}</small></button><span class="hit"><b>${badge(c,'hit')} ${esc(n.hit)}</b><small>${esc(n.dmg)}</small></span></div>`}).join('')||'<p>None yet.</p>')+hidBtn('atk')+hint('Swipe an attack '+LEFT,s.atk.length)+(vDc()?`<h3>Spells</h3><div style="padding-top:6px">${vDc()}</div>`:'');
  if(S==='gear')return`<h3>Money</h3><div class="coins">${COINS.map(k=>`<label>${k}<input data-coin="${k}" inputmode="numeric" value="${s.coin[k]||0}"></label>`).join('')}</div>${head2(`Gear <small class="${s.eq.filter(o=>o.at).length>attMax(c)?'bad':'att'}">${s.eq.filter(o=>o.at).length} of ${attMax(c)} attuned</small>`,[['srd','Add from SRD'],['enew','Add my own']])}${vBags(v,s.eq)}${hidBtn('eq')}<p style="padding-top:8px"><small>Potions, scrolls and ammunition are on Track. ${APP?'Swipe an item right a little to see both Equip and Attune, or all the way to equip it or put it away. Swipe '+LEFT+' Hold an item to drag it to another container. Items give their bonuses only while equipped, and attuned if they need it.':''}</small></p>`;
  if(S==='feat'){let g=null;return head('Features','fnew','Add')+(s.feat.map((f,i)=>{if(isHid('feat:'+idOf(f)))return'';const t=f.g!==g?`<h4>${esc(g=f.g)}</h4>`:'';return t+`<div class="ft"${swp('feat:'+idOf(f),f.n,i)}><button data-a="ftog5" data-i="${i}" ${wide?`aria-pressed="${v.fi===i}"`:`aria-expanded="${v.ft===i}"`}><b>${esc(f.n)}</b>${wide?'':`<span aria-hidden="true">${v.ft===i?'−':'+'}</span>`}</button>${v.ft===i?`<div>${f.x?textOf(f.x,featRoll(c,f)):'<p>The sheet has no text for this.</p>'}<button data-a="fedit" data-i="${i}">Edit this feature</button></div>`:''}</div>`}).join('')||'<p>None yet.</p>')+hidBtn('feat')+hint('Swipe a feature '+LEFT,s.feat.length)}
@@ -722,7 +725,7 @@ function drawWide(v,el,c,sub){const b=baseOf(v),land=wide==='land',S=v.sub||'sta
   const o=E[v.gi];L=pane('sh:gear',sh('gear'));R=()=>pane('w:eq'+v.gi,o?`<h2>${esc(o.n)}</h2>${gearBody(v,o,v.gi)}`:none('Add an item, and its text shows here.'))}
  else if(key==='feat'){const F=c.sh.feat,ok=i=>F[i]&&!isHid('feat:'+idOf(F[i]));if(!ok(v.fi))v.fi=F.findIndex((f,i)=>ok(i));const f=F[v.fi];
   L=pane('sh:feat',sh('feat'));R=()=>pane('w:ft'+v.fi,f?`<h2>${esc(f.n)}</h2>${f.x?textOf(f.x,featRoll(c,f)):'<p>The sheet has no text for this.</p>'}<div class="act"><button data-a="fedit" data-i="${v.fi}">Edit this feature</button></div>`:none('Add a feature, and its text shows here.'))}
- else if(key==='cond'){const i=v.ci||0;L=pane('w:cond','<h3>Conditions</h3>'+COND.map(([n],j)=>`<div class="ft"><button data-a="cnd" data-i="${j}" aria-pressed="${i===j}"><b>${n}</b></button></div>`).join(''));R=()=>pane('w:cd'+i,`<h2>${COND[i][0]}</h2>${COND[i][1]}`)}
+ else if(key==='cond'){const g=REFS.find(g=>g[0]===(v.ci||'')[0]),o=g?.[2][+v.ci.slice(1)];L=pane('w:cond',vRefs(v,(k,[n],i)=>`<div class="ft"><button data-a="cnd" data-i="${k+i}" aria-pressed="${v.ci===k+i}"><b>${n}</b></button></div>`));R=()=>pane('w:cd'+(v.ci||''),o?`<h2>${o[0]}</h2>${o[1]}`:none('Open a group and tap a name, and the rule shows here.'))}
  else if(key==='char'){L=pane('char',vChar());R=()=>pane('sh:about','<h3>About</h3>'+sh('about'))}
  else if(key==='menu'){const h=vMenu(v),i=h.indexOf('<h3>Backup');L=pane('menu',h.slice(0,i));R=()=>pane('menu2',h.slice(i))}
  const right=sub?sub.replace('class="pane"','class="pane sub"'):R();
@@ -959,7 +962,7 @@ async function readShots(v,files){
   if(no.length)say(G?`${G} spell${G>1?'s':''} ready to check`:'Nothing to add',`<ul>${no.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`);else R.hidden=true}
  catch(x){if(on())say(x?.friendly||(navigator.onLine===false?'The text reader needs a connection the first time.':'The pictures could not be read.'),'<p>Nothing was changed. You can still paste the text or type it in.</p>')}
  finally{if(on())SHOT.stop()}}
-const pass={checkup(v){const say=t=>{newer=t;if(v.tab==='menu')draw(v.id)};newer='Looking for a new version…';(checkNew?checkNew():Promise.resolve('Updates are not available here.')).then(say)},res(v,d){v.rk=null;v.rs={t:d.t,k:d.t==='own'||d.t==='item'?+d.k:d.k};v.tab='res';v.pg['res'+d.t+d.k]=0},rlask(v,d){const k=d.k+'|'+d.i;v.rk=v.rk===k?null:k},cnd(v,d){v.ci=+d.i},hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.drop=d.v},menu(v){v.scf=null;v.tab='menu';v.pg.menu=0},pad(v,d){v.pad={k:d.v,n:''}},key(v,d){v.pad.n=String(+(v.pad.n+d.v)).slice(0,3)},padx(v){v.pad=null},
+const pass={checkup(v){const say=t=>{newer=t;if(v.tab==='menu')draw(v.id)};newer='Looking for a new version…';(checkNew?checkNew():Promise.resolve('Updates are not available here.')).then(say)},res(v,d){v.rk=null;v.rs={t:d.t,k:d.t==='own'||d.t==='item'?+d.k:d.k};v.tab='res';v.pg['res'+d.t+d.k]=0},rlask(v,d){const k=d.k+'|'+d.i;v.rk=v.rk===k?null:k},cnd(v,d){v.ci=d.i},rfold(v,d){const f=v.rf||'';v.rf=f.includes(d.k)?f.replace(d.k,''):f+d.k},hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.drop=d.v},menu(v){v.scf=null;v.tab='menu';v.pg.menu=0},pad(v,d){v.pad={k:d.v,n:''}},key(v,d){v.pad.n=String(+(v.pad.n+d.v)).slice(0,3)},padx(v){v.pad=null},
  cset(v,d){const D=v.draft,was=D[d.k];D[d.k]=d.v;if(d.k==='at'&&d.v==='1')D.w='1';
   if(d.k==='act'&&d.v!==was){if(d.v){const g=armorOf(D.n||'');D.acv=g?.t===d.v?g.v:{light:11,medium:14,heavy:18,shield:2,plus:1}[d.v]}
    // Another suit is already on: this one is a spare until the player says otherwise.
