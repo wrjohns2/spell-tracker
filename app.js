@@ -138,23 +138,25 @@ function vDetail(v){
 const TIMES=[['a','Action'],['b','Bonus'],['r','Reaction'],['l','Longer']],TNAME={a:'action',b:'bonus action',r:'reaction',l:'longer casting time'};
 const timeOf=s=>{const t=String(s.t||'').trim().toLowerCase(),o=/^(1 |one )?bonus/.test(t)?'b':/^(1 |one )?reaction/.test(t)?'r':/^(1 |one )?(magic )?action/.test(t)?'a':'';return o+(o!=='b'&&o!=='r'&&/minute|hour/.test(t)?'l':'')};
 const inTime=(s,f)=>!f||timeOf(s).includes(f);
-const timeBar=(k,f)=>`<div class="seg tb" role="group" aria-label="Casting time">${[['','All'],...TIMES].map(([x,t])=>`<button data-a="tf" data-k="${k}" data-v="${x}" aria-pressed="${(f||'')===x}">${t}</button>`).join('')}</div>`;
+const timeBar=(k,f)=>`<div class="seg tb" role="group" aria-label="Casting time">${[['','Any'],...TIMES].map(([x,t])=>`<button data-a="tf" data-k="${k}" data-v="${x}" aria-pressed="${(f||'')===x}">${t}</button>`).join('')}</div>`;
 const choosers=()=>sources().filter(c=>!c.ex||c.groups.length);
 function chooseState(v){const cs=choosers(),c=cs.find(k=>k.id===v.cc)||cs[0];if(!c)return{};
  const lv=c.ex?c.groups.flatMap(g=>g.lv):[...(CLASSES[c.id].cant(c.lv)?[0]:[]),...Array.from({length:maxSpell(c)},(_,i)=>i+1),...arcana(c)];
- return{c,lv,cl:lv.includes(v.cl)?v.cl:Math.min(...(lv.some(x=>x)?lv.filter(x=>x):lv))}}
-function vChooseTop(v){const{c,lv,cl}=chooseState(v);if(!c)return'<p>Add a spellcasting class on the Character screen.</p>';
- const k=kind(c,{l:cl}),[a,b]=count(c,k);
+ // Any number of levels can be shown. Until one is picked, that is the lowest spell level.
+ const low=Math.min(...(lv.some(x=>x)?lv.filter(x=>x):lv)),had=(v.cls||[]).filter(l=>lv.includes(l)),ls=v.cls&&(had.length||!v.cls.length)?lv.filter(l=>had.includes(l)):[low];
+ return{c,lv,ls,cl:ls[0]??low}}
+function vChooseTop(v){const{c,lv,ls}=chooseState(v);if(!c)return'<p>Add a spellcasting class on the Character screen.</p>';
+ const kinds=[...new Set(ls.map(l=>kind(c,{l})))];
  return(choosers().length>1?`<label>Choosing for<select data-a="src" aria-label="Choosing for">${choosers().map(x=>`<option value="${esc(x.id)}" ${x.id===c.id?'selected':''}>${esc(nameOf(x))}</option>`).join('')}</select></label>`:'')+
- `<div class="seg lvs">${lv.map(l=>`<button data-a="cl" data-v="${l}" aria-pressed="${l===cl}" ${v.tp&&l!==cl&&!choices(c,l).some(s=>inTime(s,v.tp))?'class="fade"':''} aria-label="${l?'Level '+l:'Cantrips'}">${l||'C'}</button>`).join('')}</div>${timeBar('tp',v.tp)}
- <div class="cnt1"><span><b>${a} of ${b}</b> ${c.ex?(cl?'spells':'cantrips')+' chosen':k==='cant'?'cantrips':k==='prep'?'spells prepared':`level ${k} arcanum chosen`}</span><button data-a="clear" ${a?'':'disabled'}>Unselect all</button></div>${APP?'<div class="act" style="margin:6px 0 0"><button data-a="shot">Add spells from screenshots</button></div>':''}`}
+ `<div class="seg lvs">${lv.map(l=>`<button data-a="cl" data-v="${l}" aria-pressed="${ls.includes(l)}" ${v.tp&&!ls.includes(l)&&!choices(c,l).some(s=>inTime(s,v.tp))?'class="fade"':''} aria-label="${l?'Level '+l:'Cantrips'}">${l||'C'}</button>`).join('')}<span><button data-a="cls" data-v="all" aria-pressed="${ls.length===lv.length}">All</button><button data-a="cls" data-v="" aria-pressed="${!ls.length}">None</button></span></div>${timeBar('tp',v.tp)}
+ ${kinds.map(k=>{const[a,b]=count(c,k),cant=c.ex?c.groups[k].lv.every(l=>!l):k==='cant';return`<div class="cnt1"><span><b>${a} of ${b}</b> ${c.ex?(cant?'cantrips':'spells')+' chosen':cant?'cantrips':k==='prep'?'spells prepared':`level ${k} arcanum chosen`}</span><button data-a="clear" data-k="${k}" aria-label="Unselect all ${cant?'cantrips':'spells'}" ${a?'':'disabled'}>Unselect all</button></div>`}).join('')}${APP?'<div class="act" style="margin:6px 0 0"><button data-a="shot">Add spells from screenshots</button></div>':''}`}
 // Everything a source can prepare at one level.
 function choices(c,l){const al=alwaysPrepared(c),L=l?listsFor(c):[c.id];return[...st.lib,...SP].filter(s=>s.l===l&&((c.ex?!!groupFor(c,s):s.c.some(x=>L.includes(x)))||al.includes(s.n)))}
-function vChoose(v){const{c,cl,lv}=chooseState(v);if(!c)return'';
- const al=alwaysPrepared(c),pick=ch().prep[c.id]||[],[a,b]=count(c,kind(c,{l:cl}));
- const all=choices(c,cl).filter(s=>inTime(s,v.tp)).sort((x,y)=>x.n.localeCompare(y.n));
- return all.map(s=>{const A=al.includes(s.n),on=A||pick.includes(s.n);
-  return row(v,c,s,`<button class="bx" role="checkbox" aria-checked="${on}" aria-label="Prepare ${esc(s.n)}" data-a="pick" data-n="${esc(s.n)}" data-c="${esc(c.id)}" ${A||(!on&&a>=b)?'disabled':''}><i>${on?'✓':''}</i></button>`,A?{lv:0}:null).replace('</small></span>',`${A?', always ready':''}${s.own?', yours':''}${on&&isHid(spKey(c,s))?', hidden':''}</small></span>`)}).join('')+(v.tp&&!all.length?`<p>${lv.some(l=>choices(c,l).some(s=>inTime(s,v.tp)))?`No spell at this level has a ${TNAME[v.tp]}. The levels that do are not faded.`:`No spell for ${esc(nameOf(c))} has a ${TNAME[v.tp]}.`}</p>`:'')+
+function vChoose(v){const{c,ls,lv}=chooseState(v);if(!c)return'';if(!ls.length)return'<p>Pick one or more levels above.</p>';
+ const al=alwaysPrepared(c),pick=ch().prep[c.id]||[];
+ const all=ls.flatMap(l=>choices(c,l).filter(s=>inTime(s,v.tp)).sort((x,y)=>x.n.localeCompare(y.n))),full=new Map(ls.map(l=>{const[a,b]=count(c,kind(c,{l}));return[l,a>=b]}));let last=-1;
+ return all.map(s=>{const h=ls.length>1&&s.l!==last?`<h3>${s.l?'Level '+s.l:'Cantrips'}</h3>`:'';last=s.l;const A=al.includes(s.n),on=A||pick.includes(s.n);
+  return h+row(v,c,s,`<button class="bx" role="checkbox" aria-checked="${on}" aria-label="Prepare ${esc(s.n)}" data-a="pick" data-n="${esc(s.n)}" data-c="${esc(c.id)}" ${A||(!on&&full.get(s.l))?'disabled':''}><i>${on?'✓':''}</i></button>`,A?{lv:0}:null).replace('</small></span>',`${A?', always ready':''}${s.own?', yours':''}${on&&isHid(spKey(c,s))?', hidden':''}</small></span>`)}).join('')+(v.tp&&!all.length?`<p>${lv.some(l=>choices(c,l).some(s=>inTime(s,v.tp)))?`No spell at ${ls.length>1?'these levels':'this level'} has a ${TNAME[v.tp]}. The levels that do are not faded.`:`No spell for ${esc(nameOf(c))} has a ${TNAME[v.tp]}.`}</p>`:'')+
  `<div class="act"><button data-a="paste">Paste a spell</button><button data-a="add">Type one in</button></div>`}
 const ORD=['1st','2nd','3rd','4th','5th','6th','7th','8th','9th'];
 const ownHp=c=>c.tk.max||guessHp(c,c.sh.at||c.abil.Constitution?c.abil.Constitution:2),maxHp=c=>Math.max(1,stat5(c,'hp',ownHp(c)).v),curHp=c=>Math.min(maxHp(c),c.tk.cur??maxHp(c));
@@ -397,7 +399,7 @@ function draw(id){
  else if(v.tab==='track')m=big?pane('tr1',vHealth(v)+vSlots()+vRest())+pane('tr2',vUses(v)+vThings(v)):pane('track',vHealth(v)+vSlots()+vUses(v)+vRest()+vThings(v));
  else if(v.tab==='char')m=pane('char',vChar())+(big?pane('chs',vHealth(v)+vSlots()):'');
  else{const d=()=>pane('d:'+(v.sel?.n||''),vDetail(v));
-  const list=()=>v.tab==='choose'?pane('ch:'+chooseState(v).c?.id+chooseState(v).cl+(v.tp||''),vChoose(v),vChooseTop(v)):pane('sp'+(v.tf||''),vSpells(v),ready().length?timeBar('tf',v.tf):'');
+  const list=()=>v.tab==='choose'?pane('ch:'+chooseState(v).c?.id+(chooseState(v).ls||[]).join('')+(v.tp||''),vChoose(v),vChooseTop(v)):pane('sp'+(v.tf||''),vSpells(v),ready().length?timeBar('tf',v.tf):'');
   m=big?list()+d():v.open?d():list()}
  const at=/^(edit|stat|hidden)$/.test(v.tab)?v.from:v.tab;
  el.innerHTML=`<div class="top">${!big&&v.open&&/spells|choose/.test(v.tab)?`<button data-a="back">‹ Back</button>`:APP?`<button class="who" data-a="menu" aria-label="Characters and settings"><b>${esc(c.name||label(c))}</b> ▾</button>`:`<b>${esc(c.name||label(c))}</b>`}<span>${sum}</span></div>`+(unsaved?'<div class="msg con" role="alert">Changes are not being saved. Storage on this device is full or blocked.</div>':'')+
@@ -466,7 +468,7 @@ function addImported(res){
  if(APP&&!old)undo=null;if(old)st.chars[i]=c;else st.chars.push(c);st.cur=old?i:st.chars.length-1;fresh1();
  const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
  $('report').innerHTML=`<h2>${esc(res.name)} ${old?'is updated':'is imported'}</h2><p>${esc(res.found)}</p>${res.check.length?`<p><b>Please check</b></p><ul>${li(res.check)}</ul>`:''}<button id="rep-x">Close</button>`;$('report').hidden=false;all()}
-const fresh1=()=>{for(const v of Object.values(V))Object.assign(v,{sel:null,open:false,pg:{},lvl:{},tab:'track',pad:null,ft:null,cc:0,cl:0,tf:'',tp:''})};
+const fresh1=()=>{for(const v of Object.values(V))Object.assign(v,{sel:null,open:false,pg:{},lvl:{},tab:'track',pad:null,ft:null,cc:0,cls:null,tf:'',tp:''})};
 $('pdf').addEventListener('change',async e=>{const f=e.target.files[0],R=$('report');e.target.value='';if(!f||!SP.length)return;
  R.hidden=false;R.innerHTML='<p>Reading the sheet…</p>';
  try{addImported(sheetToCharacter(await readSheet(f),SP,tidy,st.lib))}
@@ -562,7 +564,7 @@ const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.dr
  gtog(v,d){v.ft=v.ft==='eq'+d.i?null:'eq'+d.i},ishot(v){v.shotFor='item';$('shot').click()},sub(v,d){v.sub=d.v;v.ft=null},ftog5(v,d){v.ft=v.ft===+d.i?null:+d.i},stat(v,d){v.from=v.tab;v.key=d.v;v.tab='stat';v.pg['stat:'+d.v]=0},
  open(v,d){v.sel={n:d.n,c:d.c};v.open=true},
  lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.pad=null;v.ft=null},featlist(v){v.tab='feat'},cond(v){v.from=v.tab;v.tab='cond'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='stat'||v.tab==='hidden'||v.tab==='cond')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else v.open=false},
- cc(v,d){v.cc=d.v},cl(v,d){v.cl=+d.v},tf(v,d){v[d.k]=v[d.k]===d.v?'':d.v},
+ cc(v,d){v.cc=d.v},cl(v,d){const{ls}=chooseState(v),l=+d.v;v.cls=ls.includes(l)?ls.filter(x=>x!==l):[...ls,l]},cls(v,d){v.cls=d.v?[...chooseState(v).lv]:[]},tf(v,d){v[d.k]=v[d.k]===d.v?'':d.v},
  add(v){v.queue=[];const{c,cl}=chooseState(v);v.draft=rowsIn({n:'',l:cl??1,c:c&&!c.ex?[c.id]:[],t:'Action',r:'60 feet',d:'Instantaneous',k:'V, S',con:0,rit:0,a:'',x:'',up:''},[]);v.err='';v.read=null;v.pg.add=0;v.tab='add'},
  dc(v,d){const a=v.draft.c,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
  paste(v){v.queue=[];v.draft={raw:''};v.pfor='';v.err='';v.pg.paste=0;v.tab='paste'},
@@ -642,7 +644,7 @@ const act={...pass,
  grm(v,d){const c=ch(),g=c.gear[d.i];mark(`${g.n} removed.`);c.gear.splice(d.i,1);delete c.prep['gear:'+g.k];c.hid.push('gear:'+g.k)},
  gab(v,d){const g=ch().gear[d.i];undo=null;g.ab=cyc(INT_WIS_CHA,g.ab,d.d)},
  pick(v,d){const a=ch().prep[d.c]??=[],i=a.indexOf(d.n);undo=null;i<0?a.push(d.n):a.splice(i,1)},
- clear(v){const{c,cl}=chooseState(v),k=kind(c,{l:cl}),al=alwaysPrepared(c),P=ch().prep,n=P[c.id].length;mark('');P[c.id]=P[c.id].filter(x=>{const s=spell(x);return!s||al.includes(x)||kind(c,s)!==k});undo.t=`${n-P[c.id].length} ${k==='cant'?'cantrips':'spells'} unselected.`},
+ clear(v,d){const{c}=chooseState(v),k=/^\d+$/.test(d.k)?+d.k:d.k,al=alwaysPrepared(c),P=ch().prep,n=P[c.id].length;mark('');P[c.id]=P[c.id].filter(x=>{const s=spell(x);return!s||al.includes(x)||kind(c,s)!==k});undo.t=`${n-P[c.id].length} ${k==='cant'?'cantrips':'spells'} unselected.`},
  tog(v,d){const c=ch(),p=d.t==='p',n=p?pact(c).n:spellSlots(c)[d.t],i=+d.i;undo=null;
   const u=Math.min(p?c.pactUsed:c.used[d.t],n),nu=i<n-u?u+1:u-1;if(p)c.pactUsed=nu;else c.used[d.t]=nu},
  arc(v,d){ch().arcUsed[d.v]=ch().arcUsed[d.v]?0:1},
@@ -685,7 +687,7 @@ const act={...pass,
   const c=ch(),at=readyAll().find(q=>q.s===s)?.c,k=at||casters().find(x=>d.c.includes(x.id));
   if(k&&!at&&!was&&can(k,s)){const[a,b]=count(k,kind(k,s));if(a<b)(c.prep[k.id]??=[]).push(n)}
   if(v.queue?.length){nextRead(v);return}
-  v.read=null;v.tab='choose';if(k){v.cc=k.id;v.cl=l;v.sel={n,c:k.id};v.open=true}}};
+  v.read=null;v.tab='choose';if(k){v.cc=k.id;v.cls=[l];v.sel={n,c:k.id};v.open=true}}};
 // Anything called Delete asks first.
 let yes=null;
 function ask(n,why,go){yes=go;$('report').innerHTML=`<div role="alertdialog" aria-label="Delete ${esc(n)}?"><h2>Delete ${esc(n)}?</h2><p>${esc(why)}</p><button id="rep-y">Delete</button><button id="rep-x">Keep it</button></div>`;$('report').hidden=false;$('rep-x').focus({preventScroll:true})}
@@ -710,7 +712,7 @@ document.addEventListener('click',e=>{
  if(d.a==='pg')return page(v,b.closest('.pane'),+d.d);
  if(pass[d.a]){if(undo&&d.a!=='lvl')undo=null;pass[d.a](v,d);draw(v.id);return}
  act[d.a]?.(v,d);all()});
-document.addEventListener('change',e=>{if(e.target.dataset.a!=='src')return;const v=V[e.target.closest('[data-dev]').dataset.dev];v.cc=e.target.value;v.cl=0;v.cl=-1;draw(v.id)});
+document.addEventListener('change',e=>{if(e.target.dataset.a!=='src')return;const v=V[e.target.closest('[data-dev]').dataset.dev];v.cc=e.target.value;v.cls=null;draw(v.id)});
 document.addEventListener('input',e=>{const D=e.target.dataset;if(D.spn){const s=ch().species,n=e.target.value.trim();if(n)s.nm=n.slice(0,40);else delete s.nm;save();return}if(D.coin){ch().sh.coin[D.coin]=Math.max(0,parseInt(e.target.value.replace(/\D/g,''))||0);save();return}if(D.about){ch().sh.about[D.about]=e.target.value;save();return}if(e.target.dataset.name){const c=ch(),n=e.target.value,b=document.querySelector('.who b');c.name=n;if(b)b.textContent=n.trim()||label(c);save();return}if(e.target.dataset.note){ch().tk.notes=e.target.value;save();return}const f=e.target.dataset.f,el=e.target.closest('[data-dev]');if(f&&el)V[el.dataset.dev].draft[f]=e.target.value});
 // Swipe a row left to hide it: a short swipe or a long press shows the button, a long swipe hides it at once.
 if(APP){
