@@ -19,7 +19,7 @@ function findSpell(name,SP){const p=plain(name),k=t=>t.replace(/[^a-z]/g,'');
  return SP.find(s=>k(plain(s.n))===k(p))||SP.find(s=>alt&&k(plain(s.n))===k(alt))}
 // Hit points, limited uses ("Name • 2 / Long Rest") and things that run out.
 function readTracker(fields,F,ch,check){
- const t=ch.tk,hp=parseInt(F.maxhp);if(hp>0)t.max=hp;else check.push('Maximum HP was not found, so it is an estimate. Set it on the Character screen.');
+ const t=ch.tk,hp=parseInt(F.maxhp);if(hp>0)t.max=hp;else check.push('Maximum HP was not found, so it is an estimate. Set it on the Character tab.');
  const key=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z]/g,''),known=features(ch).map(f=>key(f.n).replace(/(cleric|paladin)$/,''));known.push('focuspoints','monksfocus','fontofmagic','layonhands','bardicinspiration');
  const seen=new Set();let name='';
  const add=(n,max,back)=>{n=n.replace(/^[*|\s]+/,'').trim();const k=key(n);if(!k||!max||max>99||seen.has(k)||known.some(x=>k.includes(x)))return;if(findSpellName(n))return;seen.add(k);t.own.push({n:n.slice(0,40),max,back,used:0})};
@@ -30,7 +30,7 @@ function readTracker(fields,F,ch,check){
   else if(/^\s*\*/.test(L)&&head)name=head[1]}
  for(const[k,v]of fields){const m=/^eq name ?(\d+)$/.exec(k);if(!m)continue;const q=parseInt(F['eq qty'+m[1]]??F['eq qty '+m[1]])||1;
   if(/potion|scroll|elixir|philter|\boil\b|ammunition|arrow|bolts?\b|bullet|needle|\bdarts?\b|javelin|\bacid\b|alchemist's fire|holy water|antitoxin|poison|ration/i.test(v)&&!/case|quiver|kit|supplies/i.test(v)){const o=t.items.find(x=>x.n===v);if(o)o.q+=q;else t.items.push({n:v.slice(0,40),q})}}
- if(t.own.length)check.push(`Counters read from the sheet: ${t.own.map(o=>`${o.n} (${o.max})`).join(', ')}. Remove any you do not need on the Track screen.`);
+ if(t.own.length)check.push(`Resources read from the sheet: ${t.own.map(o=>`${o.n} (${o.max})`).join(', ')}. Hide any you do not need on the Track tab.`);
  return`${t.max?`${t.max} HP, `:''}${t.items.length} consumables.`}
 function sheetToCharacter(fields,SP,tidy,lib=[]){
  lib=JSON.parse(JSON.stringify(lib));
@@ -61,7 +61,7 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
  // subclass
  const SUB={'Life Domain':/life domain/i,'Oath of Devotion':/oath of devotion/i,Draconic:/draconic (sorcery|bloodline)/i,Fiend:/(^|[^a-z])(the )?fiend( patron)?([^a-z]|$)/i};
  for(const c of classes){const subs=Object.keys(CLASSES[c.id].subs);if(c.lv<3||!subs.length)continue;
-  if(c.id==='druid'){if(/circle of the land/i.test(text)){c.sub=subs.map(s=>[s,Object.values(CLASSES.druid.subs[s]).flat().filter(n=>names.has(n)).length]).sort((a,b)=>b[1]-a[1])[0][0];check.push(`Circle of the Land: set to ${c.sub.slice(6)}. Change it on the Character screen if your land differs.`)}}
+  if(c.id==='druid'){if(/circle of the land/i.test(text)){c.sub=subs.map(s=>[s,Object.values(CLASSES.druid.subs[s]).flat().filter(n=>names.has(n)).length]).sort((a,b)=>b[1]-a[1])[0][0];check.push(`Circle of the Land: set to ${c.sub.slice(6)}. Change it on the Character tab if your land differs.`)}}
   else c.sub=subs.find(s=>SUB[s].test(text))||'';
   if(!c.sub)check.push(`The ${c.id} subclass is not one of the free-rules ones. Its extra spells are taken from the sheet. You can name it on the Character tab.`)}
  // species and lineage
@@ -78,7 +78,7 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
   if(mi)yes=new RegExp('magic initiate[^\\n]{0,4}\\(?'+mi[1],'i').test(text)||rows.some(r=>new RegExp('magic initiate.*'+mi[1],'i').test(r.src));
   else{const n=id.replace(/^.*: /,'');yes=new RegExp('(^|\\n)[*| ]*(primal order: |divine order: )?'+n.replace('-','[- ]?')+'\\s*(•|\\n|$)','i').test(text)}
   if(yes&&FEATS[id].need(ch))ch.feats.push({id,ab:top})}
- if(/magic initiate/i.test(text)&&!ch.feats.some(f=>/^Magic/.test(f.id)))check.push('Magic Initiate was found without its spell list. Add it on the Character screen.');
+ if(/magic initiate/i.test(text)&&!ch.feats.some(f=>/^Magic/.test(f.id)))check.push('Magic Initiate was found without its spell list. Add it on the Character tab.');
  const pickAb=ch.feats.filter(f=>!FEATS[f.id].ab&&!FEATS[f.id].none);if(pickAb.length)check.push(`${pickAb.map(f=>f.id).join(', ')}: set to cast with ${top}. Change it if you chose another ability.`);
  const tk=readTracker(fields,F,ch,check);readSheetStats(fields,F,ch);
  // spells
@@ -108,7 +108,7 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
   if(r.src)group(r.src.slice(0,80),1);else put(other1(),s.n)}
  if(ch.prep['feat:Other feat or trait'])check.push(`${ch.prep['feat:Other feat or trait'].join(', ')}: from a subclass, feat or item not modelled yet, so filed under “Other feat or trait” with one use a day. Change that on Track.`);
  const loose=ch.gear.filter(g=>g.slots);if(loose.length)check.push(`${loose.map(g=>`${g.n} (${g.spells.join(', ')})`).join('; ')}: set to one use a day without a slot, or your own slots. Tap the source under a spell's name to change that.`);
- for(const g of ch.gear.filter(g=>!g.slots))check.push(`${g.n} brought ${g.spells.length} spell${g.spells.length>1?'s':''}, each cast once a day from the item: ${g.spells.join(', ')}. If yours has fewer, open the ones it lacks on the Spells screen and tap Remove. The next import remembers.`);
+ for(const g of ch.gear.filter(g=>!g.slots))check.push(`${g.n} brought ${g.spells.length} spell${g.spells.length>1?'s':''}, each cast once a day from the item: ${g.spells.join(', ')}. If yours has fewer, open the ones it lacks on the Spells tab and tap “Remove from”. The next import remembers.`);
  if(unready.length)check.push(`Skipped because the sheet does not mark them as prepared: ${unready.join(', ')}.`);
  if(!rows.length)check.push('The sheet lists no spells.');
  return{lib,char:ch,mine:[...new Set(mine)],name:ch.name,check:[...new Set(check)],found:`${cl}, ${race||'unknown species'}, ${count} spells${ch.feats.length?`, ${ch.feats.map(f=>f.id).join(', ')}`:''}. ${tk} Everything starts full.`}}
