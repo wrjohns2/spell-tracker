@@ -169,4 +169,7 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 /* filters that fold away */
 .scr:not(.flat) .fold,.scr:not(.flat) .fold *{touch-action:none}.scr .foldb{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:4px 12px;text-align:left;font-size:15px;line-height:1.2}.foldb span{flex:1}.foldb b{white-space:nowrap;font-size:14px}.foldb i{font-style:normal;font-size:20px;line-height:1}
 .scr .foldb.up{min-height:32px;margin-top:4px;padding:0;border:0;background:none;justify-content:center;font-size:13px;gap:6px}.foldb.up span{flex:none}.foldb.up i{font-size:16px;transform:translateY(3px)}.foldb:not(.up) i{transform:translateY(-4px)}
+/* color choices on Home */
+.sws{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.scr .sws button{min-height:44px;padding:0;border:1.5px solid var(--line);border-radius:8px}.scr .sws button[aria-pressed=true],.scr .sws .cus.on{border-color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink),inset 0 0 0 4px var(--bg)}
+.scr .sws .cus{grid-column:span 2;position:relative;min-height:44px;margin:0;display:flex;align-items:center;justify-content:center}.cus input{position:absolute;inset:0;width:100%;height:100%;opacity:0;padding:0;margin:0;cursor:pointer}
 [hidden]{display:none!important}
