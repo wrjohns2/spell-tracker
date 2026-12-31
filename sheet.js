@@ -36,12 +36,24 @@ const itemWhy=o=>!o?'not in your gear':!o.w?'not equipped':o.ra===1&&!o.at?'not 
 const why=(c,m)=>!m.on?'off':m.it?itemWhy(itemBy(c,m.it)):'';
 const live=(c,m)=>!why(c,m);
 // AC from what is worn, line by line. Without armor it is 10 + Dexterity.
-function gearAc(c){const W=c.sh.eq.filter(o=>o.w&&o.ac),top=L=>L.sort((a,b)=>b.ac.v-a.ac.v)[0],dex=c.abil.Dexterity||0,A=top(W.filter(isArmor)),H=top(W.filter(o=>o.ac.t==='shield')),L=[];
+function gearAc(c,ab=abilNow(c)){const W=c.sh.eq.filter(o=>o.w&&o.ac),top=L=>L.sort((a,b)=>b.ac.v-a.ac.v)[0],dex=ab.Dexterity||0,A=top(W.filter(isArmor)),H=top(W.filter(o=>o.ac.t==='shield')),L=[];
  if(A){L.push([A.n,A.ac.v]);const m=A.ac.t==='light'?dex:A.ac.t==='medium'?Math.min(2,dex):0;if(m)L.push(['Dexterity'+(A.ac.t==='medium'&&dex>2?', at most 2 in medium armor':''),m])}
  else{L.push(['No armor',10]);if(dex)L.push(['Dexterity',dex])}
  if(H){const off=itemWhy(H);L.push([H.n+(off?`, ${off}`:''),off?Math.min(2,H.ac.v):H.ac.v])}
  for(const o of W)if(o.ac.t==='plus'){const off=itemWhy(o);L.push([o.n+(off?`, ${off}`:''),off?0:o.ac.v])}
  return{v:L.reduce((t,x)=>t+x[1],0),L}}
+// Items in the free rules that raise every save. The sheet's own numbers count the ones it lists as attuned (svg).
+const saveItem=n=>{const s=n.toLowerCase();return/^(potion|spell scroll|scroll)\b/.test(s)?0:/\b(ring|cloak) of protection\b|\bstone of good luck\b|\bluckstone\b|\brobe of stars\b/.test(s)?1:/\bstaff of power\b/.test(s)?2:0};
+// A bonus the player wrote for the same item takes its place.
+const saveMine=(c,id,n)=>c.mods.some(m=>(m.it===id||m.n===n||m.n===id)&&m.op==='add'&&m.to.some(k=>k.startsWith('save')));
+const gearSaves=c=>c.sh.eq.filter(o=>saveItem(o.n)&&!saveMine(c,gearId(o),o.n)).map(o=>[o.n,saveItem(o.n),itemWhy(o.ra===undefined?{...o,ra:1}:o)]).filter(x=>x[2]!=='not equipped');
+const inSheet=eq=>eq.filter(o=>o.at&&saveItem(o.n)).map(gearId);
+const saveGear=c=>gearSaves(c).reduce((t,x)=>t+(x[2]?0:x[1]),0)-(c.sh.svg||[]).reduce((t,id)=>t+(saveMine(c,id,id)?0:saveItem(id)),0);
+// The parts of a save, skill, passive score or initiative, before the player's own bonuses.
+function partsOf(c,k){const a=abilOf(k),p=c.sh.prof[profKey(k)]||0,L=[];if(k.startsWith('pass:'))L.push(['Base',10]);L.push([a,abMod(c,a),1]);
+ if(p)L.push([{.5:'Half proficiency',1:'Proficiency',2:'Expertise, twice your proficiency'}[p]||'Proficiency',Math.floor(profBonus(c)*p),1]);
+ if(k.startsWith('save:'))for(const[n,v,off]of gearSaves(c))L.push([n+(off?`, ${off}`:''),off?0:v,1]);
+ return{L,v:L.reduce((t,x)=>t+x[1],0)}}
 // One suit of armor and one shield at a time.
 function wear(c,o){o.w=1;for(const x of c.sh.eq)if(x!==o&&x.w&&(isArmor(o)&&isArmor(x)||o.ac?.t==='shield'&&x.ac?.t==='shield'))x.w=0}
 // First look at items that have no equipped mark yet: attuned ones, weapons on the attack list, and the best armor and shield the sheet's AC allows.
@@ -51,21 +63,25 @@ function setGear(c){const s=c.sh,E=s.eq,N=E.filter(o=>o.w===undefined),low=t=>t.
   o.w=o.at||!isArmor(o)&&o.ac?.t!=='shield'&&([...c.mods,...c.defs].some(m=>m.it===gearId(o))||s.atk.some(a=>like(a.n,o.n))||c.gear.some(g=>like(g.k,o.n)))?1:0}
  for(const f of[isArmor,o=>o.ac?.t==='shield']){const L=N.filter(f).sort((a,b)=>(b.at||0)-(a.at||0)||b.ac.v-a.ac.v);for(const o of L)o.w=0;if(E.some(o=>o.w&&f(o)))continue;
   for(const o of L){o.w=1;if(o.at||s.val.ac===undefined||gearAc(c).v<=s.val.ac)break;o.w=0}}
- if(s.val.ac!==undefined&&s.acg===undefined)s.acg=gearAc(c).v}
+ if(s.val.ac!==undefined&&s.acg===undefined)s.acg=gearAc(c,c.abil).v;
+ if(s.at&&!s.svg){let e=s.eq;try{if(c.imp)e=JSON.parse(c.imp).sh.eq}catch{}s.svg=inSheet(e)}}
 const blankSheet=()=>({score:{},prof:{},val:{},at:null,atk:[],eq:[],coin:{},feat:[],about:{},text:{}});
-const statName=k=>TARGETS[k]||ROLLS[k]||k.replace(/^save:(.*)$/,'$1 save').replace(/^pass:/,'Passive ').replace(/^skill:/,'').replace(/^pb$/,'Proficiency bonus');
+const statName=k=>TARGETS[k]||ROLLS[k]||k.replace(/^save:(.*)$/,'$1 save').replace(/^pass:/,'Passive ').replace(/^abil:/,'').replace(/^skill:/,'').replace(/^pb$/,'Proficiency bonus');
 const abilOf=k=>k.startsWith('save:')?k.slice(5):k.startsWith('skill:')||k.startsWith('pass:')?SKILL[k.replace(/^\w+:/,'')]:k==='init'||k==='ac'?'Dexterity':null;
 const profKey=k=>k.startsWith('pass:')?'skill:'+k.slice(5):k;
-const abMod=(c,a)=>c.abil[a]||0;
+// Ability scores with the player's bonuses on top. c.abil and sh.score keep the plain ones.
+const baseScore=(c,a)=>c.sh.score[a]??10+2*(c.abil[a]||0),fromScore=n=>Math.floor((n-10)/2),scoreOf=(c,a)=>Math.max(1,stat5(c,'abil:'+a,baseScore(c,a)).v);
+const abilNow=c=>{const o={...c.abil};for(const a of ABIL)if((c.mods||[]).some(m=>m.to.includes('abil:'+a)))o[a]=(o[a]||0)+fromScore(scoreOf(c,a))-fromScore(baseScore(c,a));return o};
+const abMod=(c,a)=>abilNow(c)[a]||0;
 // Worked out from abilities, proficiency and level, as the rules do for someone with no armour or items.
-function plainStat(c,k,abil=c.abil,prof=c.sh.prof,pb=profBonus(c)){
+function plainStat(c,k,abil=abilNow(c),prof=c.sh.prof,pb=profBonus(c)){
  if(k==='pb')return pb;if(k==='speed')return 30;if(k==='hp'||k==='sdc'||k==='satk')return 0;
  const m=abil[abilOf(k)]||0;if(k==='ac')return 10+m;if(k==='init')return m;
  return(k.startsWith('pass:')?10:0)+m+Math.floor(pb*(prof[profKey(k)]||0))}
 // A number from the sheet keeps its extras (armour, items). Later changes to level, abilities or proficiency move it by the same amount.
 function baseStat(c,k){
  const v=c.sh.val[k],a=c.sh.at;if(k==='ac'){const g=gearAc(c).v;return v===undefined?g:v+g-(c.sh.acg??g)}
- const now=plainStat(c,k);return v===undefined||!a?now:k==='speed'?v:v+now-plainStat(c,k,a.abil,a.prof,a.pb)}
+ const now=plainStat(c,k),sv=k.startsWith('save:');if(v===undefined||!a)return now+(sv?gearSaves(c).reduce((t,x)=>t+(x[2]?0:x[1]),0):0);return k==='speed'?v:v+now-plainStat(c,k,a.abil,a.prof,a.pb)+(sv?saveGear(c):0)}
 const hits=(m,k)=>m.to.includes(k)||k.startsWith('save:')&&m.to.includes('save')||/^(skill|pass):/.test(k)&&(m.to.includes('skill')||m.to.includes(profKey(k)))||k==='conc'&&(m.to.includes('save')||m.to.includes('save:Constitution'));
 // 1 for advantage, -1 for disadvantage. One of each cancels out, however many there are.
 const rollOf=(c,k)=>{const on=allMods(c).filter(m=>live(c,m)&&hits(m,k));return on.some(m=>m.op==='adv')-on.some(m=>m.op==='dis')};
@@ -109,6 +125,7 @@ function readSheetStats(fields,F,ch){
  for(const[k,v]of fields){const m=/^wpn name ?(\d*)$/.exec(k);if(m){const i=m[1]||'1';s.atk.push({n:v.slice(0,80),hit:F[`wpn${i} atkbonus`]||'',dmg:F[`wpn${i} damage`]||'',x:F[`wpn notes ${i}`]||''})}
   const e=/^eq name ?(\d+)$/.exec(k);if(e&&!ch.tk.items.some(o=>o.n===v.slice(0,40))){const q=parseInt(F['eq qty'+e[1]]??F['eq qty '+e[1]])||1,o=s.eq.find(o=>o.n===v);if(o)o.q+=q;else s.eq.push({n:v.slice(0,120),q,at:0})}}
  for(const[k,v]of fields)if(/^attuned name ?\d+$/.test(k)){const o=s.eq.find(o=>o.n===v);if(o)o.at=1;else s.eq.push({n:v.slice(0,120),q:1,at:1})}
+ s.svg=inSheet(s.eq);
  for(const c of COINS)s.coin[c]=parseInt((F[c.toLowerCase()]||'0').replace(/,/g,''))||0;
  const all=r=>fields.filter(([k])=>r.test(k)).map(x=>x[1]).join('\n');
  s.feat=[...readFeatures(all(/^featurestraits\d*$/)),...readActions(all(/^actions\d*$/))];
@@ -119,4 +136,4 @@ function readSheetStats(fields,F,ch){
  for(const[k,v]of fields){const m=/^spellcastingclass(\d+)$/.exec(k);if(!m)continue;const c=ch.classes.find(c=>v.toLowerCase().includes(c.id));if(!c||!CLASSES[c.id].ab)continue;
   const at=profBonus(ch)+(ch.abil[CLASSES[c.id].ab]||0),dc=signed(F['spellsavedc'+m[1]]),hit=signed(F['spellatkbonus'+m[1]]);
   if(dc&&Math.abs(dc-8-at)<=5&&dc!==8+at)s.val['sdc:'+c.id]=dc-8-at;if(hit!==undefined&&Math.abs(hit-at)<=5&&hit!==at)s.val['satk:'+c.id]=hit-at}}
-if(typeof module!=='undefined')module.exports={setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
+if(typeof module!=='undefined')module.exports={abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};

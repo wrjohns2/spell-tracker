@@ -133,7 +133,7 @@ function features(ch){
  const out=[],add=(n,max,back)=>{if(!max)return;const o=out.find(x=>x.n===n);if(o)o.max=Math.max(o.max,max);else out.push({n,max,back})};
  // "This class's Channel Divinity": a cleric and paladin keeps two separate pools.
  const two=['cleric','paladin'].every(id=>ch.classes.some(c=>c.id===id));
- for(const c of ch.classes)for(const[n,m,b]of USES[c.id]?.(c.lv,ch.abil,c.sub)||[])add(two&&n==='Channel Divinity'?`${n}, ${c.id}`:n,m,b);
+ for(const c of ch.classes)for(const[n,m,b]of USES[c.id]?.(c.lv,typeof abilNow==='function'&&ch.sh?abilNow(ch):ch.abil,c.sub)||[])add(two&&n==='Channel Divinity'?`${n}, ${c.id}`:n,m,b);
  for(const[n,m,b]of TRAITS[ch.species?.id]||[])add(n,m==='pb'?profBonus(ch):m,b);
  return out}
 // Damage comes off temporary hit points first. Returns the save needed to keep concentrating.
