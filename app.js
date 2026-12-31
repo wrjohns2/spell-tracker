@@ -109,9 +109,9 @@ function vSpells(v){
  for(const c of casters()){const w=[];const[a,b]=count(c,'prep'),[x,y]=count(c,'cant');
   if(a>b)w.push(`${a} of ${b} spells prepared`);if(x>y)w.push(`${x} of ${y} cantrips`);
   if(w.length)h+=`<p class="con">${cap(c.id)}: ${w.join(', ')}. Remove some on Prepare.</p>`}
- for(const{c,s}of r){if(s.l!==last){h+=`<h3>${s.l?'Level '+s.l:'Cantrips'}</h3>`;last=s.l}
+ for(const{c,s}of r.filter(x=>inTime(x.s,v.tf))){if(s.l!==last){h+=`<h3>${s.l?'Level '+s.l:'Cantrips'}</h3>`;last=s.l}
   h+=row(v,c,s,'',defaultOption(c,castOptions(ch(),c,s)),spKey(c,s))}
- return vDc()+extras().filter(c=>srcOff(c)&&chosen(c).length).map(c=>`<p><small>${esc(c.name)} is ${srcOff(c)}, so its spells are not listed.</small></p>`).join('')+hidBtn('spell')+(h||(isHidAny('spell')?'<p>Every spell is hidden.</p>':'<p>No spells yet. Open Prepare to pick some.</p>'))+(APP&&h?'<p style="padding-top:8px"><small>Swipe a spell left to hide it.</small></p>':'')}
+ return vDc()+extras().filter(c=>srcOff(c)&&chosen(c).length).map(c=>`<p><small>${esc(c.name)} is ${srcOff(c)}, so its spells are not listed.</small></p>`).join('')+hidBtn('spell')+(h||(r.length?`<p>None of your ready spells has a ${TNAME[v.tf]}.</p>`:isHidAny('spell')?'<p>Every spell is hidden.</p>':'<p>No spells yet. Open Prepare to pick some.</p>'))+(APP&&h?'<p style="padding-top:8px"><small>Swipe a spell left to hide it.</small></p>':'')}
 const usedUp=b=>b===''?'Used up':`Used until ${b==='level'?'you level up':'the next '+b+' rest'}`;
 function vDetail(v){
  const c=v.sel&&source(v.sel.c),s=c&&spell(v.sel.n);
@@ -134,6 +134,11 @@ function vDetail(v){
  if(isIn&&APP)h+=`<div class="act"><button data-a="${isHid(spKey(c,s))?'unhide':'hide'}" data-k="${esc(spKey(c,s))}" data-n="${esc(s.n)}">${isHid(spKey(c,s))?'Show on the Spells tab again':'Hide from the Spells tab'}</button></div>`;
  if(s.own)h+=`<div class="act">${isBlank(s)?`${APP?'<button class="go" data-a="shot">Add from a screenshot</button>':''}<button${APP?'':' class="go"'} data-a="pasteFor">Paste its description</button>`:''}<button data-a="edit">Edit this spell</button><button data-a="del">Delete for every character</button></div>`;
  return h}
+// Casting time, in the four groups that matter at the table. A spell with two casting times is in both.
+const TIMES=[['a','Action'],['b','Bonus'],['r','Reaction'],['l','Longer']],TNAME={a:'action',b:'bonus action',r:'reaction',l:'longer casting time'};
+const timeOf=s=>{const t=String(s.t||'').trim().toLowerCase(),o=/^(1 |one )?bonus/.test(t)?'b':/^(1 |one )?reaction/.test(t)?'r':/^(1 |one )?(magic )?action/.test(t)?'a':'';return o+(o!=='b'&&o!=='r'&&/minute|hour/.test(t)?'l':'')};
+const inTime=(s,f)=>!f||timeOf(s).includes(f);
+const timeBar=(k,f)=>`<div class="seg tb" role="group" aria-label="Casting time">${[['','All'],...TIMES].map(([x,t])=>`<button data-a="tf" data-k="${k}" data-v="${x}" aria-pressed="${(f||'')===x}">${t}</button>`).join('')}</div>`;
 const choosers=()=>sources().filter(c=>!c.ex||c.groups.length);
 function chooseState(v){const cs=choosers(),c=cs.find(k=>k.id===v.cc)||cs[0];if(!c)return{};
  const lv=c.ex?c.groups.flatMap(g=>g.lv):[...(CLASSES[c.id].cant(c.lv)?[0]:[]),...Array.from({length:maxSpell(c)},(_,i)=>i+1),...arcana(c)];
@@ -141,13 +146,15 @@ function chooseState(v){const cs=choosers(),c=cs.find(k=>k.id===v.cc)||cs[0];if(
 function vChooseTop(v){const{c,lv,cl}=chooseState(v);if(!c)return'<p>Add a spellcasting class on the Character screen.</p>';
  const k=kind(c,{l:cl}),[a,b]=count(c,k);
  return(choosers().length>1?`<label>Choosing for<select data-a="src" aria-label="Choosing for">${choosers().map(x=>`<option value="${esc(x.id)}" ${x.id===c.id?'selected':''}>${esc(nameOf(x))}</option>`).join('')}</select></label>`:'')+
- `<div class="seg">${lv.map(l=>`<button data-a="cl" data-v="${l}" aria-pressed="${l===cl}" aria-label="${l?'Level '+l:'Cantrips'}">${l||'C'}</button>`).join('')}</div>
+ `<div class="seg lvs">${lv.map(l=>`<button data-a="cl" data-v="${l}" aria-pressed="${l===cl}" ${v.tp&&l!==cl&&!choices(c,l).some(s=>inTime(s,v.tp))?'class="fade"':''} aria-label="${l?'Level '+l:'Cantrips'}">${l||'C'}</button>`).join('')}</div>${timeBar('tp',v.tp)}
  <div class="cnt1"><span><b>${a} of ${b}</b> ${c.ex?(cl?'spells':'cantrips')+' chosen':k==='cant'?'cantrips':k==='prep'?'spells prepared':`level ${k} arcanum chosen`}</span><button data-a="clear" ${a?'':'disabled'}>Unselect all</button></div>${APP?'<div class="act" style="margin:6px 0 0"><button data-a="shot">Add spells from screenshots</button></div>':''}`}
-function vChoose(v){const{c,cl}=chooseState(v);if(!c)return'';
- const al=alwaysPrepared(c),pick=ch().prep[c.id]||[],[a,b]=count(c,kind(c,{l:cl})),L=cl?listsFor(c):[c.id],fits=s=>c.ex?!!groupFor(c,s):s.c.some(x=>L.includes(x));
- const all=[...st.lib,...SP].filter(s=>s.l===cl&&(fits(s)||al.includes(s.n))).sort((x,y)=>x.n.localeCompare(y.n));
+// Everything a source can prepare at one level.
+function choices(c,l){const al=alwaysPrepared(c),L=l?listsFor(c):[c.id];return[...st.lib,...SP].filter(s=>s.l===l&&((c.ex?!!groupFor(c,s):s.c.some(x=>L.includes(x)))||al.includes(s.n)))}
+function vChoose(v){const{c,cl,lv}=chooseState(v);if(!c)return'';
+ const al=alwaysPrepared(c),pick=ch().prep[c.id]||[],[a,b]=count(c,kind(c,{l:cl}));
+ const all=choices(c,cl).filter(s=>inTime(s,v.tp)).sort((x,y)=>x.n.localeCompare(y.n));
  return all.map(s=>{const A=al.includes(s.n),on=A||pick.includes(s.n);
-  return row(v,c,s,`<button class="bx" role="checkbox" aria-checked="${on}" aria-label="Prepare ${esc(s.n)}" data-a="pick" data-n="${esc(s.n)}" data-c="${esc(c.id)}" ${A||(!on&&a>=b)?'disabled':''}><i>${on?'✓':''}</i></button>`,A?{lv:0}:null).replace('</small></span>',`${A?', always ready':''}${s.own?', yours':''}${on&&isHid(spKey(c,s))?', hidden':''}</small></span>`)}).join('')+
+  return row(v,c,s,`<button class="bx" role="checkbox" aria-checked="${on}" aria-label="Prepare ${esc(s.n)}" data-a="pick" data-n="${esc(s.n)}" data-c="${esc(c.id)}" ${A||(!on&&a>=b)?'disabled':''}><i>${on?'✓':''}</i></button>`,A?{lv:0}:null).replace('</small></span>',`${A?', always ready':''}${s.own?', yours':''}${on&&isHid(spKey(c,s))?', hidden':''}</small></span>`)}).join('')+(v.tp&&!all.length?`<p>${lv.some(l=>choices(c,l).some(s=>inTime(s,v.tp)))?`No spell at this level has a ${TNAME[v.tp]}. The levels that do are not faded.`:`No spell for ${esc(nameOf(c))} has a ${TNAME[v.tp]}.`}</p>`:'')+
  `<div class="act"><button data-a="paste">Paste a spell</button><button data-a="add">Type one in</button></div>`}
 const ORD=['1st','2nd','3rd','4th','5th','6th','7th','8th','9th'];
 const ownHp=c=>c.tk.max||guessHp(c,c.sh.at||c.abil.Constitution?c.abil.Constitution:2),maxHp=c=>Math.max(1,stat5(c,'hp',ownHp(c)).v),curHp=c=>Math.min(maxHp(c),c.tk.cur??maxHp(c));
@@ -390,7 +397,7 @@ function draw(id){
  else if(v.tab==='track')m=big?pane('tr1',vHealth(v)+vSlots()+vRest())+pane('tr2',vUses(v)+vThings(v)):pane('track',vHealth(v)+vSlots()+vUses(v)+vRest()+vThings(v));
  else if(v.tab==='char')m=pane('char',vChar())+(big?pane('chs',vHealth(v)+vSlots()):'');
  else{const d=()=>pane('d:'+(v.sel?.n||''),vDetail(v));
-  const list=()=>v.tab==='choose'?pane('ch:'+chooseState(v).c?.id+chooseState(v).cl,vChoose(v),vChooseTop(v)):pane('sp',vSpells(v));
+  const list=()=>v.tab==='choose'?pane('ch:'+chooseState(v).c?.id+chooseState(v).cl+(v.tp||''),vChoose(v),vChooseTop(v)):pane('sp'+(v.tf||''),vSpells(v),ready().length?timeBar('tf',v.tf):'');
   m=big?list()+d():v.open?d():list()}
  const at=/^(edit|stat|hidden)$/.test(v.tab)?v.from:v.tab;
  el.innerHTML=`<div class="top">${!big&&v.open&&/spells|choose/.test(v.tab)?`<button data-a="back">‹ Back</button>`:APP?`<button class="who" data-a="menu" aria-label="Characters and settings"><b>${esc(c.name||label(c))}</b> ▾</button>`:`<b>${esc(c.name||label(c))}</b>`}<span>${sum}</span></div>`+(unsaved?'<div class="msg con" role="alert">Changes are not being saved. Storage on this device is full or blocked.</div>':'')+
@@ -459,7 +466,7 @@ function addImported(res){
  if(APP&&!old)undo=null;if(old)st.chars[i]=c;else st.chars.push(c);st.cur=old?i:st.chars.length-1;fresh1();
  const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
  $('report').innerHTML=`<h2>${esc(res.name)} ${old?'is updated':'is imported'}</h2><p>${esc(res.found)}</p>${res.check.length?`<p><b>Please check</b></p><ul>${li(res.check)}</ul>`:''}<button id="rep-x">Close</button>`;$('report').hidden=false;all()}
-const fresh1=()=>{for(const v of Object.values(V))Object.assign(v,{sel:null,open:false,pg:{},lvl:{},tab:'track',pad:null,ft:null,cc:0,cl:0})};
+const fresh1=()=>{for(const v of Object.values(V))Object.assign(v,{sel:null,open:false,pg:{},lvl:{},tab:'track',pad:null,ft:null,cc:0,cl:0,tf:'',tp:''})};
 $('pdf').addEventListener('change',async e=>{const f=e.target.files[0],R=$('report');e.target.value='';if(!f||!SP.length)return;
  R.hidden=false;R.innerHTML='<p>Reading the sheet…</p>';
  try{addImported(sheetToCharacter(await readSheet(f),SP,tidy,st.lib))}
@@ -555,7 +562,7 @@ const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.dr
  gtog(v,d){v.ft=v.ft==='eq'+d.i?null:'eq'+d.i},ishot(v){v.shotFor='item';$('shot').click()},sub(v,d){v.sub=d.v;v.ft=null},ftog5(v,d){v.ft=v.ft===+d.i?null:+d.i},stat(v,d){v.from=v.tab;v.key=d.v;v.tab='stat';v.pg['stat:'+d.v]=0},
  open(v,d){v.sel={n:d.n,c:d.c};v.open=true},
  lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.pad=null;v.ft=null},featlist(v){v.tab='feat'},cond(v){v.from=v.tab;v.tab='cond'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='stat'||v.tab==='hidden'||v.tab==='cond')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else v.open=false},
- cc(v,d){v.cc=d.v},cl(v,d){v.cl=+d.v},
+ cc(v,d){v.cc=d.v},cl(v,d){v.cl=+d.v},tf(v,d){v[d.k]=v[d.k]===d.v?'':d.v},
  add(v){v.queue=[];const{c,cl}=chooseState(v);v.draft=rowsIn({n:'',l:cl??1,c:c&&!c.ex?[c.id]:[],t:'Action',r:'60 feet',d:'Instantaneous',k:'V, S',con:0,rit:0,a:'',x:'',up:''},[]);v.err='';v.read=null;v.pg.add=0;v.tab='add'},
  dc(v,d){const a=v.draft.c,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
  paste(v){v.queue=[];v.draft={raw:''};v.pfor='';v.err='';v.pg.paste=0;v.tab='paste'},
