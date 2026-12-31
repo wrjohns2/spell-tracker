@@ -90,6 +90,9 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 .ft{border-bottom:1px solid var(--line)}.scr .ft>button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;padding:4px 0;text-align:left}.ft>div{padding-bottom:10px}.tot{border-top:1.5px solid var(--line);margin-top:4px;padding-top:4px}
 .scr nav button{padding-inline:2px}
 .msg.cons{display:block}.cons>div{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}.scr .cons button{padding:2px 9px;flex:0 1 auto}.cons button span{opacity:.75;margin-left:4px}.cons>span{flex:none}
+.cnt1{display:flex;align-items:center;gap:8px;padding-top:6px}.cnt1 span{flex:1}.scr .cnt1 button{flex:none;padding:0 12px;font-size:14px;min-height:38px}
+.foot{flex:none;border-top:1px solid var(--line);padding:8px 0}.foot .act{margin:0}
+[data-h]{position:relative;touch-action:pan-y}[data-h] button{-webkit-touch-callout:none}.scr [data-h]>.hideb{position:absolute;left:100%;top:0;bottom:0;width:88px;min-height:0;height:auto;margin:0;padding:0 0 0 28px;border:0;border-radius:0;background:#a3271f;color:#fff;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:flex-start}
 
 
 .app .scr{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);-webkit-user-select:none;user-select:none}

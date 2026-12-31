@@ -61,7 +61,7 @@ const FEATS={
  'Blessed Warrior':{req:'Paladin 2',need:has('paladin',2),ab:'Charisma',groups:[{lv:[0],n:2,ok:inList('cleric')}]},
  'Druidic Warrior':{req:'Ranger 2',need:has('ranger',2),ab:'Wisdom',groups:[{lv:[0],n:2,ok:inList('druid')}]},
  'Pact of the Tome':{req:'Warlock',need:has('warlock',1),ab:'Charisma',groups:[{lv:[0],n:3,ok:()=>true},{lv:[1],n:2,ok:s=>!!s.rit}]},
- 'Other feat or trait':{need:()=>true,groups:[{lv:[0,1,2,3,4,5,6,7,8,9],n:9,ok:()=>true,free:1}],note:'For anything not listed. Each leveled spell gets one free cast.'}};
+ 'Other feat or trait':{need:()=>true,groups:[{lv:[0,1,2,3,4,5,6,7,8,9],n:9,ok:()=>true,free:1}],note:'For anything not listed. Each leveled spell gets one use a day without a slot.'}};
 // Each source of spells beyond a class, shaped like a class entry so the screens treat them alike.
 function extraSources(ch){
  const out=[],t=totalLevel(ch),pb=profBonus(ch),sp=ch.species,S=sp&&SPECIES[sp.id];
@@ -74,14 +74,17 @@ function extraSources(ch){
  return out}
 const groupFor=(c,s)=>(c.groups||[]).find(g=>g.lv.includes(s.l)&&g.ok(s));
 const hasFeat=(ch,id)=>(ch.feats||[]).some(f=>f.id===id&&FEATS[id].need(ch));
+// The player's own number of uses, set on Track, wins.
 function freeCasts(ch,c,s){
- if(!s.l)return 0;
+ if(!s.l)return 0;const o=ch.lim?.[freeKey(c,s)];if(o)return Math.max(0,(o.f?usesOf(o.f,ch):null)??o.max);
  if(c.ex)return s.n in c.fixed?c.fixed[s.n]:(groupFor(c,s)?.free||0);
  const l=c.lv;
  if(c.id==='paladin')return(s.n==='Divine Smite'&&l>=2)||(s.n==='Find Steed'&&l>=5)?1:0;
  if(c.id==='ranger'&&s.n==="Hunter's Mark")return l>=17?6:l>=13?5:l>=9?4:l>=5?3:2;
  return c.id==='warlock'&&s.n==='Contact Other Plane'&&l>=9?1:0}
 const freeKey=(c,s)=>c.id+'|'+s.n;
+// When a spell's own uses come back: set for that spell, or for the item it is from, or on a long rest.
+const freeBack=(ch,key)=>ch.lim?.[key]?.back??(ch.gear||[]).find(g=>key.startsWith('gear:'+g.k+'|'))?.back??'long';
 // Ways to cast: every slot of the spell's level or higher. An arcanum only casts at its own level.
 function castOptions(ch,c,s){
  if(!s.l)return[];
@@ -142,4 +145,4 @@ function usesOf(text,ch){
  const v=Math.floor(sum());return i>=T.length&&Number.isFinite(v)?v:null}
 const cantripTier=ch=>{const t=totalLevel(ch);return t>=17?3:t>=11?2:t>=5?1:0};
 const needsConc=(s,k)=>!!s.con&&!(s.n==='Bestow Curse'&&k>=5)&&!(s.n==='Major Image'&&k>=4);
-if(typeof module!=='undefined')module.exports={INT_WIS_CHA,listsFor,SPECIES,FEATS,extraSources,freeCasts,groupFor,CLASSES,spellSlots,pact,maxSpell,arcana,alwaysPrepared,castOptions,defaultOption,effect,cantripTier,needsConc,profBonus,totalLevel,hitDice,guessHp,features,hurt,usesOf};
+if(typeof module!=='undefined')module.exports={INT_WIS_CHA,listsFor,SPECIES,FEATS,extraSources,freeCasts,groupFor,CLASSES,spellSlots,pact,maxSpell,arcana,alwaysPrepared,castOptions,defaultOption,effect,cantripTier,needsConc,profBonus,totalLevel,hitDice,guessHp,features,hurt,usesOf,freeBack};

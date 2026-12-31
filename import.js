@@ -105,8 +105,8 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
   // A subclass or invocation, or something not modelled: the class it belongs to, or the catch-all.
   if(cs.some(c=>alwaysPrepared(c).includes(s.n)))continue;
   if(r.src)group(r.src.slice(0,80),1);else put(other1(),s.n)}
- if(ch.prep['feat:Other feat or trait'])check.push(`${ch.prep['feat:Other feat or trait'].join(', ')}: from a subclass, feat or item not modelled yet, so filed under “Other feat or trait” with one free cast. Check that it really has one.`);
- const loose=ch.gear.filter(g=>g.slots);if(loose.length)check.push(`${loose.map(g=>`${g.n} (${g.spells.join(', ')})`).join('; ')}: set to one free cast a day, or your own slots. Tap the source under a spell's name to change that.`);
+ if(ch.prep['feat:Other feat or trait'])check.push(`${ch.prep['feat:Other feat or trait'].join(', ')}: from a subclass, feat or item not modelled yet, so filed under “Other feat or trait” with one use a day. Change that on Track.`);
+ const loose=ch.gear.filter(g=>g.slots);if(loose.length)check.push(`${loose.map(g=>`${g.n} (${g.spells.join(', ')})`).join('; ')}: set to one use a day without a slot, or your own slots. Tap the source under a spell's name to change that.`);
  for(const g of ch.gear.filter(g=>!g.slots))check.push(`${g.n} brought ${g.spells.length} spell${g.spells.length>1?'s':''}, each cast once a day from the item: ${g.spells.join(', ')}. If yours has fewer, open the ones it lacks on the Spells screen and tap Remove. The next import remembers.`);
  if(unready.length)check.push(`Skipped because the sheet does not mark them as prepared: ${unready.join(', ')}.`);
  if(!rows.length)check.push('The sheet lists no spells.');

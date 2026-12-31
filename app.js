@@ -11,6 +11,7 @@ function tidy(c){c.freeUsed??={};c.gear??=[];for(const g of c.gear){g.k??=g.n;g.
  if(!c.abil){c.abil={Intelligence:0,Wisdom:0,Charisma:0};for(const k of c.classes)if(CLASSES[k.id].ab)c.abil[CLASSES[k.id].ab]=k.mod}
  for(const k of ABIL)c.abil[k]??=0;
  c.tk??={};const t=c.tk;t.max??=0;t.cur??=null;t.tmp??=0;t.ok??=0;t.bad??=0;t.hd??={};t.use??={};t.own??=[];t.items??=[];t.on??=[];t.insp??=0;t.ovr??={};t.lvl??=totalLevel(c);c.con=Array.isArray(c.con)?c.con:c.con?[c.con]:[];t.notes??='';
+ c.hide??=[];c.lim??={};for(const g of c.gear)g.back??='long';for(const k in t.ovr)if(t.ovr[k].hide){delete t.ovr[k];if(!c.hide.includes('use:'+k))c.hide.push('use:'+k)}
  return c}
 const samples=()=>[
  mk([{id:'cleric',lv:9,mod:4,sub:'Life Domain'}],{cleric:['Sacred Flame','Guidance','Light','Thaumaturgy','Guiding Bolt','Healing Word','Shield of Faith','Spiritual Weapon','Hold Person','Spirit Guardians','Dispel Magic','Banishment','Guardian of Faith','Flame Strike']},{used:[1,1,1,0,0,0,0,0,0],con:{n:'Spirit Guardians',lv:3},
@@ -49,7 +50,10 @@ function count(c,kind){ // kind: 'cant', 'prep' or an arcanum level
  if(kind==='prep')return[a.filter(s=>s.l&&!(c.id==='warlock'&&s.l>5)).length,CLASSES[c.id].prep[c.lv-1]];
  return[a.filter(s=>s.l===kind).length,1]}
 const kind=(c,s)=>c.ex?c.groups.findIndex(g=>g.lv.includes(s.l)):!s.l?'cant':c.id==='warlock'&&s.l>5?s.l:'prep';
-function ready(){const o=[];for(const c of sources()){const al=alwaysPrepared(c);
+// What the player has hidden, by kind and name. Hiding only takes a row out of its list, so it can always come back.
+const idOf=o=>o.o||o.n,isHid=(k,c=ch())=>c.hide.includes(k),spKey=(c,s)=>`spell:${c.id}|${s.n}`;
+const ready=()=>readyAll().filter(r=>!isHid(spKey(r.c,r.s)));
+function readyAll(){const o=[];for(const c of sources()){const al=alwaysPrepared(c);
  for(const s of[...al.map(spell).filter(Boolean),...chosen(c).filter(s=>!al.includes(s.n))])o.push({c,s,al:al.includes(s.n)})}
  return o.sort((a,b)=>a.s.l-b.s.l||a.s.n.localeCompare(b.s.n))}
 const lines=(s,k,m)=>(s.u||[]).map(e=>[e[0],effect(e,s.l,k,m),effect(e,s.l,s.l,m)]);
@@ -57,39 +61,55 @@ const meta=(c,s)=>{const d=stat(c);return(s.a||'').replace(/(Ranged|Melee|Spell)
 const short=t=>t.replace(/,.*/,'');
 
 /* views */
+// A row that can be swiped away, and the way back to what was hidden.
+const swp=(k,n)=>APP?` data-h="${esc(k)}" data-hn="${esc(n)}"`:'';
+const KINDS={spell:'Spells',use:'Features and counters',own:'Features and counters',item:'Consumables',atk:'Attacks',eq:'Gear',feat:'Features'};
+// Everything hidden that still exists, with where it lives.
+function hiddenList(){const c=ch(),t=c.tk,s=c.sh,o=[];
+ for(const k of c.hide){const i=k.indexOf(':'),K=k.slice(0,i),n=k.slice(i+1);
+  if(K==='spell'){const r=readyAll().find(r=>spKey(r.c,r.s)===k);if(r)o.push({k,K,lim:freeCasts(c,r.c,r.s),n:r.s.n,x:nameOf(r.c),del:!alwaysPrepared(r.c).includes(r.s.n)})}
+  else if(K==='use'){const f=features(c).find(f=>f.n===n);if(f)o.push({k,K,n,x:'From your class or species'})}
+  else{const y=({own:t.own,item:t.items,eq:s.eq,atk:s.atk,feat:s.feat}[K]||[]).find(y=>idOf(y)===n);if(y)o.push({k,K,n:y.n,x:'',del:1})}}
+ return o}
+const isHidAny=(...K)=>hiddenList().filter(o=>K.includes(o.K)||o.lim&&K.includes('lim')).length;
+const hidBtn=(...K)=>{const n=isHidAny(...K);return n?`<div class="act" style="margin:6px 0"><button data-a="hidden">Hidden: ${n}</button></div>`:''};
+function vHidden(v){const L=hiddenList();let last='';
+ return`<h2>Hidden</h2><p>${L.length?'These are out of your lists. Show puts one back as it was.':'Nothing is hidden. Swipe a row to the left to hide it.'}</p>`+L.sort((a,b)=>Object.keys(KINDS).indexOf(a.K)-Object.keys(KINDS).indexOf(b.K)).map(o=>{const t=KINDS[o.K]!==last?`<h3>${last=KINDS[o.K]}</h3>`:'';return t+`<div class="slots"><span><b>${esc(o.n)}</b>${o.x?`<small>${esc(o.x)}</small>`:''}</span><button class="x" data-a="unhide" data-k="${esc(o.k)}" aria-label="Show ${esc(o.n)}">Show</button>${o.del?`<button class="x" data-a="hdel" data-k="${esc(o.k)}" aria-label="Delete ${esc(o.n)}">Delete</button>`:''}</div>`}).join('')+'<div class="act"><button data-a="back">Done</button></div>'}
 function rowInfo(c,s,k){
  let f='';if(s.cu)f=`<b>${esc(s.cu[1][cantripTier(ch())])}</b><small>${esc(short(s.cu[0]))}</small>`;
  else if(s.u&&k){const l=lines(s,k,mod(c))[0];f=l[1].length<13?`<b>${esc(l[1])}</b><small>${esc(short(l[0]))}</small>`:''}
  return f}
-function row(v,c,s,box,o){
+function row(v,c,s,box,o,hk){
  const sel=DEV[v.id].two&&v.sel?.n===s.n&&v.sel.c===c.id,k=o?.lv||s.l;
- const bits=[esc(short(s.t)),c.ex?esc(c.name):'',s.con?'conc.':'',s.rit?'ritual':'',o&&o.lv>s.l?`<b style="display:inline;font-size:13.5px">cast at ${o.lv}</b>`:'',o?.src==='free'&&o.left?'<b style="display:inline;font-size:13.5px">free cast</b>':''].filter(Boolean).join(', ');
- return `<div class="row">${box||''}<button class="nm" data-a="open" data-n="${esc(s.n)}" data-c="${esc(c.id)}" ${sel?'aria-pressed="true"':''}><span><b>${esc(s.n)}</b><small>${bits}</small></span><span class="fx">${rowInfo(c,s,k)}</span></button></div>`}
+ const bits=[esc(short(s.t)),c.ex?esc(c.name):'',s.con?'conc.':'',s.rit?'ritual':'',o&&o.lv>s.l?`<b style="display:inline;font-size:13.5px">cast at ${o.lv}</b>`:'',o?.src==='free'&&o.left?'<b style="display:inline;font-size:13.5px">no slot</b>':''].filter(Boolean).join(', ');
+ return `<div class="row"${hk?swp(hk,s.n):''}>${box||''}<button class="nm" data-a="open" data-n="${esc(s.n)}" data-c="${esc(c.id)}" ${sel?'aria-pressed="true"':''}><span><b>${esc(s.n)}</b><small>${bits}</small></span><span class="fx">${rowInfo(c,s,k)}</span></button></div>`}
 function vSpells(v){
  const r=ready();let h='',last=-1;
  for(const c of casters()){const w=[];const[a,b]=count(c,'prep'),[x,y]=count(c,'cant');
   if(a>b)w.push(`${a} of ${b} spells prepared`);if(x>y)w.push(`${x} of ${y} cantrips`);
   if(w.length)h+=`<p class="con">${cap(c.id)}: ${w.join(', ')}. Remove some on Choose.</p>`}
  for(const{c,s}of r){if(s.l!==last){h+=`<h3>${s.l?'Level '+s.l:'Cantrips'}</h3>`;last=s.l}
-  h+=row(v,c,s,'',defaultOption(c,castOptions(ch(),c,s)))}
- return h||'<p>No spells yet. Open Choose to pick some.</p>'}
+  h+=row(v,c,s,'',defaultOption(c,castOptions(ch(),c,s)),spKey(c,s))}
+ return hidBtn('spell')+(h||(isHidAny('spell')?'<p>Every spell is hidden.</p>':'<p>No spells yet. Open Choose to pick some.</p>'))+(APP&&h?'<p style="padding-top:8px"><small>Swipe a spell left to hide it.</small></p>':'')}
+const usedUp=b=>b===''?'Used up':`Used until ${b==='level'?'you level up':'the next '+b+' rest'}`;
 function vDetail(v){
  const c=v.sel&&source(v.sel.c),s=c&&spell(v.sel.n);
  if(!s)return'<p>Tap a spell to see what it does.</p>';
- const m=meta(c,s),opts=castOptions(ch(),c,s),isIn=ready().some(r=>r.s===s&&r.c.id===c.id);
+ const m=meta(c,s),opts=castOptions(ch(),c,s),isIn=readyAll().some(r=>r.s===s&&r.c.id===c.id);
  let h=`<h2>${esc(s.n)}</h2><div>${s.l?`Level ${s.l} ${esc(s.s.toLowerCase())}`:esc(s.s)+' cantrip'}</div>${c.ex||sources().length>1?`<div class="src">From ${isIn&&c.ex&&!alwaysPrepared(c).includes(s.n)?`<button data-a="srcedit">${esc(nameOf(c))}<i aria-hidden="true">Edit</i></button>`:`<b>${esc(nameOf(c))}</b>`}</div>`:''}`;
  let fx='';
  if(s.cu)fx=`<div class="box"><div class="fxr"><span>${esc(s.cu[0])}</span><b>${esc(s.cu[1][cantripTier(ch())])}</b></div><small>At character level ${totalLevel(ch())}</small></div>`;
  else if(s.l){
   const key=c.id+s.n,def=defaultOption(c,opts),o=opts.find(x=>x.src+x.lv===v.lvl[key])||def;
-  if(o){const w=x=>x.src==='pact'?'pact':x.src==='arc'?'arcanum':x.src==='free'?'free':'';
+  if(o){const w=x=>x.src==='pact'?'pact':x.src==='arc'?'arcanum':x.src==='free'?'no slot':'';
    const list=lines(s,o.lv,mod(c)).map(([a,now,base])=>`<div class="fxr"><span>${esc(a)}${now!==base?`<small>${esc(base)} at level ${s.l}</small>`:''}</span><b class="${now.length>14?'lg':''}">${esc(now)}</b></div>`).join('');
    const con=needsConc(s,o.lv),held=con?ch().con.filter(x=>x.n!==s.n):[],ends=held.length>=conMax()&&(held.find(x=>x.n===v.drop)||held[0]);
    fx=`<div class="box"><div class="seg" role="group" aria-label="Slot level">${opts.map(x=>`<button data-a="lvl" data-k="${esc(key)}" data-v="${x.src+x.lv}" aria-pressed="${x===o}">${x.lv}${w(x)?' '+w(x):''}<small>${x.left} left</small></button>`).join('')}</div>${list||(s.up?'<div>See the higher-level text below.</div>':s.own?'<div>No upcast figures entered yet.</div>':`<div>Works the same at every slot level.</div>`)}
-   ${isIn?`<div class="cast"><button class="go" data-a="cast" data-src="${o.src}" data-v="${o.lv}" ${o.left?'':'disabled'}>${o.left?(o.src==='free'?c.gear?'Cast from the item':'Cast free, no slot':`Cast at level ${o.lv}`):o.src==='free'?c.gear?'Used until the next long rest':'Free cast used':`No ${w(o)||'level '+o.lv}${o.src==='arc'?' use':' slot'} left`}</button>${s.rit&&o.src!=='arc'&&!c.gear?`<button data-a="ritual">Ritual, no slot<small>10 min longer</small></button>`:''}${s.rit&&!c.gear&&hasFeat(ch(),'Ritual Caster')&&!ch().freeUsed.quick?`<button data-a="quick">Quick ritual<small>1 per long rest</small></button>`:''}</div>${!ends?'':held.length>1?`<div class="cap" style="margin-top:8px">You are concentrating on ${held.length}. Casting this ends:</div><div class="seg" style="margin:0">${held.map(x=>`<button data-a="cdrop" data-v="${esc(x.n)}" aria-pressed="${x===ends}">${esc(x.n)}</button>`).join('')}</div>`:`<small>Casting ends your concentration on ${esc(ends.n)}.</small>`}`:'<small>Not prepared.</small>'}</div>`}}
+   ${isIn?`<div class="cast"><button class="go" data-a="cast" data-src="${o.src}" data-v="${o.lv}" ${o.left?'':'disabled'}>${o.left?(o.src==='free'?c.gear?'Cast from the item':'Cast without a slot':`Cast at level ${o.lv}`):o.src==='free'?usedUp(freeBack(ch(),freeKey(c,s))):`No ${w(o)||'level '+o.lv}${o.src==='arc'?' use':' slot'} left`}</button>${s.rit&&o.src!=='arc'&&!c.gear?`<button data-a="ritual">Ritual, no slot<small>10 min longer</small></button>`:''}${s.rit&&!c.gear&&hasFeat(ch(),'Ritual Caster')&&!ch().freeUsed.quick?`<button data-a="quick">Quick ritual<small>1 per long rest</small></button>`:''}</div>${!ends?'':held.length>1?`<div class="cap" style="margin-top:8px">You are concentrating on ${held.length}. Casting this ends:</div><div class="seg" style="margin:0">${held.map(x=>`<button data-a="cdrop" data-v="${esc(x.n)}" aria-pressed="${x===ends}">${esc(x.n)}</button>`).join('')}</div>`:`<small>Casting ends your concentration on ${esc(ends.n)}.</small>`}`:'<small>Not prepared.</small>'}</div>`}}
  const facts=`<dl><dt>Time</dt><dd>${esc(s.t)}${s.rit?', or ritual':''}</dd><dt>Range</dt><dd>${esc(s.r)}${/attack/.test(s.a)&&/^\d{2,}/.test(s.r)&&hasFeat(ch(),'Spell Sniper')?', plus 60 feet':''}</dd><dt>Lasts</dt><dd>${esc(s.d)}</dd><dt>Needs</dt><dd>${esc(s.k)}</dd>${m?`<dt>Roll</dt><dd>${esc(m)}</dd>`:''}</dl>`;
  h+=fx+facts+rich(s.x)+(s.up?`<h4>${s.l?'Using a higher-level slot':'Cantrip upgrade'}</h4>${rich(s.up)}`:'')+rich(s.x2||'');
  if(isIn&&!alwaysPrepared(c).includes(s.n))h+=`<div class="act"><button data-a="unpick">${c.gear?`Remove from ${esc(c.name)}`:c.ex?'Remove from this character':s.l?'Stop preparing this spell':'Remove this cantrip'}</button></div>`;
+ if(isIn&&APP)h+=`<div class="act"><button data-a="${isHid(spKey(c,s))?'unhide':'hide'}" data-k="${esc(spKey(c,s))}" data-n="${esc(s.n)}">${isHid(spKey(c,s))?'Show on the Spells tab again':'Hide from the Spells tab'}</button></div>`;
  if(s.own)h+=`<div class="act">${isBlank(s)?`${APP?'<button class="go" data-a="shot">Add from a screenshot</button>':''}<button${APP?'':' class="go"'} data-a="pasteFor">Paste its description</button>`:''}<button data-a="edit">Edit this spell</button><button data-a="del">Delete for every character</button></div>`;
  return h}
 const choosers=()=>sources().filter(c=>!c.ex||c.groups.length);
@@ -100,25 +120,25 @@ function vChooseTop(v){const{c,lv,cl}=chooseState(v);if(!c)return'<p>Add a spell
  const k=kind(c,{l:cl}),[a,b]=count(c,k);
  return(choosers().length>1?`<label>Choosing for<select data-a="src" aria-label="Choosing for">${choosers().map(x=>`<option value="${esc(x.id)}" ${x.id===c.id?'selected':''}>${esc(nameOf(x))}</option>`).join('')}</select></label>`:'')+
  `<div class="seg">${lv.map(l=>`<button data-a="cl" data-v="${l}" aria-pressed="${l===cl}" aria-label="${l?'Level '+l:'Cantrips'}">${l||'C'}</button>`).join('')}</div>
- <div style="padding-top:5px"><b>${a} of ${b}</b> ${c.ex?(cl?'spells':'cantrips')+' chosen':k==='cant'?'cantrips':k==='prep'?'spells prepared':`level ${k} arcanum chosen`}</div>${APP?'<div class="act" style="margin:6px 0 0"><button data-a="shot">Add spells from screenshots</button></div>':''}`}
+ <div class="cnt1"><span><b>${a} of ${b}</b> ${c.ex?(cl?'spells':'cantrips')+' chosen':k==='cant'?'cantrips':k==='prep'?'spells prepared':`level ${k} arcanum chosen`}</span><button data-a="clear" ${a?'':'disabled'}>Unselect all</button></div>${APP?'<div class="act" style="margin:6px 0 0"><button data-a="shot">Add spells from screenshots</button></div>':''}`}
 function vChoose(v){const{c,cl}=chooseState(v);if(!c)return'';
  const al=alwaysPrepared(c),pick=ch().prep[c.id]||[],[a,b]=count(c,kind(c,{l:cl})),L=cl?listsFor(c):[c.id],fits=s=>c.ex?!!groupFor(c,s):s.c.some(x=>L.includes(x));
  const all=[...st.lib,...SP].filter(s=>s.l===cl&&(fits(s)||al.includes(s.n))).sort((x,y)=>x.n.localeCompare(y.n));
  return all.map(s=>{const A=al.includes(s.n),on=A||pick.includes(s.n);
-  return row(v,c,s,`<button class="bx" role="checkbox" aria-checked="${on}" aria-label="Prepare ${esc(s.n)}" data-a="pick" data-n="${esc(s.n)}" data-c="${esc(c.id)}" ${A||(!on&&a>=b)?'disabled':''}><i>${on?'✓':''}</i></button>`,A?{lv:0}:null).replace('</small></span>',`${A?', always ready':''}${s.own?', yours':''}</small></span>`)}).join('')+
+  return row(v,c,s,`<button class="bx" role="checkbox" aria-checked="${on}" aria-label="Prepare ${esc(s.n)}" data-a="pick" data-n="${esc(s.n)}" data-c="${esc(c.id)}" ${A||(!on&&a>=b)?'disabled':''}><i>${on?'✓':''}</i></button>`,A?{lv:0}:null).replace('</small></span>',`${A?', always ready':''}${s.own?', yours':''}${on&&isHid(spKey(c,s))?', hidden':''}</small></span>`)}).join('')+
  `<div class="act"><button data-a="paste">Paste a spell</button><button data-a="add">Type one in</button></div>`}
 const ORD=['1st','2nd','3rd','4th','5th','6th','7th','8th','9th'];
 const ownHp=c=>c.tk.max||guessHp(c,c.sh.at||c.abil.Constitution?c.abil.Constitution:2),maxHp=c=>Math.max(1,stat5(c,'hp',ownHp(c)).v),curHp=c=>Math.min(maxHp(c),c.tk.cur??maxHp(c));
 // One tracked thing: up to five boxes, or a count with minus and plus.
 const boxes=(n,u,attr,name)=>Array.from({length:n},(_,i)=>`<button ${attr} data-m="${n}" data-i="${i}" aria-pressed="${i<n-u}" aria-label="${esc(name)} ${i+1}, ${i<n-u?'ready':'spent'}">${i<n-u?'':'✕'}</button>`).join('');
-function use(name,sub,max,used,kind,key,ed){
+function use(name,sub,max,used,kind,key,ed,hk){
  const u=Math.min(max,used||0),k=`data-t="${kind}" data-k="${esc(key)}"`,inner=`<b>${esc(name)}</b>${sub?`<small>${esc(sub)}</small>`:''}`;
- return `<div class="slots">${ed?`<button class="nmb" data-a="redit" ${k} aria-label="Edit ${esc(name)}">${inner}</button>`:`<span>${inner}</span>`}${max>5?`<div class="cnt"><button data-a="tstep" ${k} data-m="${max}" data-d="1" aria-label="Spend one ${esc(name)}" ${u<max?'':'disabled'}>Spend</button><b>${max-u}<small>of ${max}</small></b><button data-a="tstep" ${k} data-m="${max}" data-d="-1" aria-label="Restore one ${esc(name)}" ${u?'':'disabled'}>Restore</button></div>`:`<div>${boxes(max,u,`data-a="tuse" ${k}`,name)}</div>`}</div>`}
+ return `<div class="slots"${hk?swp(hk,name):''}>${ed?`<button class="nmb" data-a="redit" ${k} aria-label="Edit ${esc(name)}">${inner}</button>`:`<span>${inner}</span>`}${max>5?`<div class="cnt"><button data-a="tstep" ${k} data-m="${max}" data-d="1" aria-label="Spend one ${esc(name)}" ${u<max?'':'disabled'}>Spend</button><b>${max-u}<small>of ${max}</small></b><button data-a="tstep" ${k} data-m="${max}" data-d="-1" aria-label="Restore one ${esc(name)}" ${u?'':'disabled'}>Restore</button></div>`:`<div>${boxes(max,u,`data-a="tuse" ${k}`,name)}</div>`}</div>`}
 const ownMax=(c,o)=>Math.max(0,(o.f?usesOf(o.f,c):null)??o.max);
 const HERO={n:'Hero Points',q:'5 + level/2',back:'level'};
 const head=(t,a,l)=>`<h3 class="hd"><span>${t}</span><button data-a="${a}">${l}</button></h3>`;
 // Class features with the player's own changes on top.
-const feats5=c=>features(c).map(f=>({...f,key:f.n,...c.tk.ovr?.[f.n]})).filter(f=>!f.hide);
+const feats5=c=>features(c).map(f=>({...f,key:f.n,...c.tk.ovr?.[f.n]}));
 const back=b=>b==='all'||b==='short'?'short rest':b===1?'one per short rest':b==='level'?'level up':b===''?'does not refill':'long rest';
 function vHealth(v){
  const c=ch(),t=c.tk,m=maxHp(c),n=curHp(c),p=v.pad,names={hurt:'Damage',heal:'Heal',temp:'Temporary'};
@@ -136,27 +156,28 @@ function vSlots(){
  return h}
 function vUses(v){
  const c=ch(),t=c.tk;let h='';
- const fr=ready().map(({c:k,s})=>({k,s,n:freeCasts(c,k,s)})).filter(x=>x.n),F=feats5(c);
- const own=t.own.map((o,i)=>use(o.n,back(o.back),ownMax(c,o),o.used,'own',i,1)).join('');
- h+=head('Features and counters','cnew','Add')+(F.map(f=>use(f.n,back(f.back),f.max,t.use[f.key],'use',f.key,1)).join('')+own||'<p>None yet.</p>');
+ const fr=ready().map(({c:k,s})=>({k,s,n:freeCasts(c,k,s)})).filter(x=>x.n),F=feats5(c).filter(f=>!isHid('use:'+f.key));
+ const own=t.own.map((o,i)=>isHid('own:'+idOf(o))?'':use(o.n,back(o.back),ownMax(c,o),o.used,'own',i,1,'own:'+idOf(o))).join('');
+ const lim=fr.map(({k,s,n})=>use(s.n,`${nameOf(k)}, ${back(freeBack(c,freeKey(k,s)))}`,n,c.freeUsed[freeKey(k,s)],'free',freeKey(k,s),1,spKey(k,s))).join('')+(hasFeat(c,'Ritual Caster')?use('Quick ritual','Ritual Caster, long rest',1,c.freeUsed.quick,'free','quick'):'');
+ h+=head('Features and counters','cnew','Add')+(F.map(f=>use(f.n,back(f.back),f.max,t.use[f.key],'use',f.key,1,'use:'+f.key)).join('')+own+lim||'<p>None yet.</p>')+hidBtn('use','own','lim');
  h+='<h3>Hit dice</h3>'+hitDice(c).map(d=>use(`d${d.die}`,d.id==='non-caster'?'Non-caster':cap(d.id),d.n,t.hd[d.id],'hd',d.id)).join('');
- if(fr.length||hasFeat(c,'Ritual Caster'))h+='<h3>Free casts</h3>'+fr.map(({k,s,n})=>use(s.n,nameOf(k),n,c.freeUsed[freeKey(k,s)],'free',freeKey(k,s))).join('')+(hasFeat(c,'Ritual Caster')?use('Quick ritual','Ritual Caster',1,c.freeUsed.quick,'free','quick'):'');
  return h}
 function vThings(v){
  const c=ch(),t=c.tk;let h='';
  if(t.on.length)h+='<h3>Active now</h3>'+t.on.map((o,i)=>`<div class="slots"><span><b>${esc(o.n)}</b><small>${esc(o.d)}</small></span><button class="x" data-a="off" data-i="${i}">End</button></div>`).join('');
- h+=head('Consumables','inew','Add')+(t.items.map((o,i)=>`<div class="slots"><button class="nmb" data-a="redit" data-t="item" data-k="${i}" aria-label="Edit ${esc(o.n)}"><b>${esc(o.n)}</b></button><div class="cnt"><button data-a="qty" data-i="${i}" data-d="-1" aria-label="Use one ${esc(o.n)}" ${o.q?'':'disabled'}>Use</button><b>${o.q}</b><button data-a="qty" data-i="${i}" data-d="1" aria-label="Add one ${esc(o.n)}">Add</button></div></div>`).join('')||'<p>None yet.</p>');
+ h+=head('Consumables','inew','Add')+(t.items.map((o,i)=>isHid('item:'+idOf(o))?'':`<div class="slots"${swp('item:'+idOf(o),o.n)}><button class="nmb" data-a="redit" data-t="item" data-k="${i}" aria-label="Edit ${esc(o.n)}"><b>${esc(o.n)}</b></button><div class="cnt"><button data-a="qty" data-i="${i}" data-d="-1" aria-label="Use one ${esc(o.n)}" ${o.q?'':'disabled'}>Use</button><b>${o.q}</b><button data-a="qty" data-i="${i}" data-d="1" aria-label="Add one ${esc(o.n)}">Add</button></div></div>`).join('')||'<p>None yet.</p>')+hidBtn('item');
  return h+`<div class="slots"><span><b>Heroic Inspiration</b></span><div><button data-a="insp" aria-pressed="${!!t.insp}" aria-label="Heroic Inspiration"></button></div></div>
- <label style="margin-top:10px">Notes<textarea rows="3" data-note="1">${esc(t.notes)}</textarea></label><p><small>Tap a name to rename it, change its number or delete it.</small></p>`}
+ <label style="margin-top:10px">Notes<textarea rows="3" data-note="1">${esc(t.notes)}</textarea></label><p><small>Tap a name to rename it, change its number or delete it.${APP?' Swipe a row left to hide it.':''}</small></p>`}
 const vRest=()=>'<div class="act half"><button data-a="short">Short rest</button><button data-a="long">Long rest</button></div>';
 const segs=(k,o,d,f='cset')=>`<div class="seg" style="margin-bottom:10px">${o.map(([x,t])=>`<button data-a="${f}" data-k="${k}" data-v="${x}" aria-pressed="${String(d[k])===String(x)}">${t}</button>`).join('')}</div>`;
 const oops1=v=>v.err?`<p class="con" role="alert">${esc(v.err)}</p>`:'';
 const field=(d,k,l,x='')=>`<label>${l}<input data-f="${k}" ${x} value="${esc(d[k]??'')}"></label>`;
-const ends=(del,save='Save')=>`<div class="act half"><button data-a="back">Cancel</button><button class="go" data-a="esave">${save}</button></div>${del?`<div class="act"><button data-a="edel">${del}</button></div>`:''}`;
+const ends=del=>`${del?`<div class="act"><button data-a="edel">${del}</button></div>`:''}`;
 // One editor for everything that is a name with a few values.
+const BACKSEG=[['short','Short rest'],['long','Long rest'],['level','Level up'],['','Never']];
 function vEdit(v){const d=v.draft,K=d.kind,N='inputmode="numeric"';
  const h=t=>`<h2>${t}</h2>${oops1(v)}`;
- if(K==='own'||K==='use')return h(d.k===undefined?'Add a resource':'Edit this resource')+(K==='use'?`<p>${esc(d.k)}, from your class or species.</p>`:field(d,'n','Name'))+field(d,'q','Number of uses',K==='use'?N:'autocapitalize="off" autocomplete="off"')+(K==='own'?'<p><small>A number, or a sum such as 5 + level/2. Level is your total level, and it rounds down.</small></p>'+(d.k===undefined||/hero point/i.test(d.n)?`<div class="act"><button data-a="hero">${d.k===undefined?'Fill in Hero Points for me':'Use 5 + half your level, back on a level up'}</button></div>`:''):'')+'<div class="cap">Comes back on</div>'+segs('back',K==='use'?[['1','One per short rest'],['all','Short rest'],['0','Long rest']]:[['short','Short rest'],['long','Long rest'],['level','Level up'],['','Never']],d)+ends(K==='use'?'Hide this resource':d.k!==undefined&&'Delete this resource')+(K==='use'&&ch().tk.ovr?.[d.k]?'<div class="act"><button data-a="eclear">Go back to the rules</button></div>':'');
+ if(K==='own'||K==='use'||K==='lim')return h(d.k===undefined?'Add a resource':'Edit this resource')+(K==='lim'?`<p><b>${esc(d.n)}</b>, from ${esc(d.from)}. These are uses without a spell slot.</p>`:K==='use'?`<p>${esc(d.k)}, from your class or species.</p>`:field(d,'n','Name'))+field(d,'q','Number of uses',K==='use'?N:'autocapitalize="off" autocomplete="off"')+(K!=='use'?'<p><small>A number, or a sum such as 5 + level/2. Level is your total level, and it rounds down.</small></p>'+(K==='own'&&(d.k===undefined||/hero point/i.test(d.n))?`<div class="act"><button data-a="hero">${d.k===undefined?'Fill in Hero Points for me':'Use 5 + half your level, back on a level up'}</button></div>`:''):'')+'<div class="cap">Comes back on</div>'+segs('back',K==='use'?[['1','One per short rest'],['all','Short rest'],['0','Long rest']]:BACKSEG,d)+ends(K==='lim'?'Hide this spell and its uses':K==='use'?'Hide this resource':d.k!==undefined&&'Delete this resource')+((K==='use'?ch().tk.ovr:K==='lim'?ch().lim:{})?.[d.k]?`<div class="act"><button data-a="eclear">Go back to ${K==='lim'?'the usual number':'the rules'}</button></div>`:'');
  if(K==='item'||K==='eq')return h(d.k===undefined?K==='item'?'Add a consumable':'Add an item':'Edit this item')+field(d,'n','Name')+field(d,'q','How many you have',N)+'<div class="cap">Keep it on</div>'+segs('to',[['item','Track, as a consumable'],['eq','Sheet, with your gear']],d)+(d.to==='eq'?'<div class="cap">Attuned</div>'+segs('at',[['0','No'],['1','Yes']],d):'')+ends(d.k!==undefined&&'Delete this item');
  if(K==='atk')return h(d.k===undefined?'Add an attack':'Edit this attack')+field(d,'n','Name')+`<div class="half">${field(d,'hit','To hit or DC','placeholder="+5"')}${field(d,'dmg','Damage','placeholder="1d8+3 slashing"')}</div>`+field(d,'x','Notes')+'<p><small>Leave out bonuses you have added to the Bonuses list. They are worked in for you.</small></p>'+ends(d.k!==undefined&&'Delete this attack');
  if(K==='feat')return h(d.k===undefined?'Add a feature':'Edit this feature')+field(d,'n','Name')+`<label>What it does<textarea data-f="x" rows="8">${esc(d.x)}</textarea></label>`+ends(d.k!==undefined&&'Delete this feature');
@@ -164,7 +185,7 @@ function vEdit(v){const d=v.draft,K=d.kind,N='inputmode="numeric"';
   (d.op==='add'?`<div class="step"><span>Amount</span><div><button data-a="vstep" data-d="-1" aria-label="Less">−</button><b>${sg(+d.q||0)}</b><button data-a="vstep" data-d="1" aria-label="More">+</button></div></div>`:field(d,'q','Exact number',N))+
   `<div class="cap">Applies to</div><div class="seg pickn" style="margin-bottom:10px">${[...new Set([...Object.keys(TARGETS),...d.to])].map(k=>`<button data-a="mto" data-v="${esc(k)}" aria-pressed="${d.to.includes(k)}">${esc(statName(k))}</button>`).join('')}</div>`+ends(d.k!==undefined&&'Delete this bonus');
  if(K==='src')return h('Where this comes from')+(d.move?`<p>${esc(d.move)} is under “${esc(d.was)}”.</p>${ch().gear.filter(g=>'gear:'+g.k!==d.id).length?'<div class="cap">Move it to</div>'+segs('dest',[...ch().gear.filter(g=>'gear:'+g.k!==d.id).map(g=>[esc(g.k),esc(g.n)]),['','A new source']],d):''}`:'')+
-  (d.dest?'':field(d,'n',d.move?'Name of the new source':'Name','placeholder="Dragon-Touched Focus"')+'<div class="cap">Free casts of each spell a day</div>'+segs('uses',[[0,'None'],[1,1],[2,2],[3,3]],d)+'<div class="cap">Can also use your own slots</div>'+segs('slots',[[0,'No, only this'],[1,'Yes']],d)+'<div class="cap">Casts with</div>'+segs('ab',INT_WIS_CHA.map(x=>[x,x]),d))+ends(false);
+  (d.dest?'':field(d,'n',d.move?'Name of the new source':'Name','placeholder="Dragon-Touched Focus"')+'<div class="cap">Uses of each spell, without a slot</div>'+segs('uses',[[0,'None'],[1,1],[2,2],[3,3]],d)+'<p><small>To give one spell a different number, tap it on Track.</small></p><div class="cap">Uses come back on</div>'+segs('back',BACKSEG,d)+'<div class="cap">Can also use your own slots</div>'+segs('slots',[[0,'No, only this'],[1,'Yes']],d)+'<div class="cap">Casts with</div>'+segs('ab',INT_WIS_CHA.map(x=>[x,x]),d))+ends(false);
  return''}
 /* the Sheet tab */
 const SUBS=[['stats','Stats'],['atk','Attacks'],['gear','Gear'],['feat','Features'],['about','About']];
@@ -177,9 +198,9 @@ function vSheet(v){const c=ch(),s=c.sh,S=v.sub||'stats',val=k=>statOf(c,k),mk1=k
   <h3>Skills</h3><div class="sk">${Object.keys(SKILL).map(n=>`<button data-a="stat" data-v="skill:${n}"><span>${n}<small>${pm[s.prof['skill:'+n]||0]}</small></span><b>${sg(val('skill:'+n))}${mk1('skill:'+n)}</b></button>`).join('')}</div>
   <h3>Passive senses</h3><div class="tiles three">${['Perception','Insight','Investigation'].map(n=>big('pass:'+n,n)).join('')}</div>
   ${Object.entries(s.text).map(([k,x])=>`<h4>${esc(k)}</h4><p class="pre">${esc(x)}</p>`).join('')}`;
- if(S==='atk')return head('Attacks','anew','Add')+(s.atk.map((a,i)=>{const n=attackNow(c,a);return`<div class="slots"><button class="nmb" data-a="aedit" data-i="${i}" aria-label="Edit ${esc(a.n)}"><b>${esc(a.n)}</b><small>${esc(a.x)}</small></button><span class="hit"><b>${esc(n.hit)}</b><small>${esc(n.dmg)}</small></span></div>`}).join('')||'<p>None yet.</p>')+casters().map(k=>`<div class="slots"><span><b>${cap(k.id)} spells</b><small>Save DC ${stat(k).dc}</small></span><span class="hit"><b>${sg(stat(k).atk)}</b><small>spell attack</small></span></div>`).join('');
- if(S==='gear')return`<h3>Money</h3><div class="coins">${COINS.map(k=>`<label>${k}<input data-coin="${k}" inputmode="numeric" value="${s.coin[k]||0}"></label>`).join('')}</div>${head('Gear','enew','Add')}${s.eq.map((o,i)=>`<div class="slots"><button class="nmb" data-a="eedit" data-i="${i}" aria-label="Edit ${esc(o.n)}"><b>${esc(o.n)}</b>${o.at?'<small>Attuned</small>':''}</button><b class="qty">${o.q>1?'×'+o.q:''}</b></div>`).join('')||'<p>None yet.</p>'}<p style="padding-top:8px"><small>Potions, scrolls and ammunition are on Track. ${s.eq.filter(o=>o.at).length} attuned.</small></p>`;
- if(S==='feat'){let g=null;return head('Features','fnew','Add')+(s.feat.map((f,i)=>{const t=f.g!==g?`<h4>${esc(g=f.g)}</h4>`:'';return t+`<div class="ft"><button data-a="ftog5" data-i="${i}" aria-expanded="${v.ft===i}"><b>${esc(f.n)}</b><span aria-hidden="true">${v.ft===i?'−':'+'}</span></button>${v.ft===i?`<div><p class="pre">${esc(f.x)||'The sheet has no text for this.'}</p><button data-a="fedit" data-i="${i}">Edit or delete</button></div>`:''}</div>`}).join('')||'<p>None yet.</p>')}
+ if(S==='atk')return head('Attacks','anew','Add')+(s.atk.map((a,i)=>{if(isHid('atk:'+idOf(a)))return'';const n=attackNow(c,a);return`<div class="slots"${swp('atk:'+idOf(a),a.n)}><button class="nmb" data-a="aedit" data-i="${i}" aria-label="Edit ${esc(a.n)}"><b>${esc(a.n)}</b><small>${esc(a.x)}</small></button><span class="hit"><b>${esc(n.hit)}</b><small>${esc(n.dmg)}</small></span></div>`}).join('')||'<p>None yet.</p>')+hidBtn('atk')+casters().map(k=>`<div class="slots"><span><b>${cap(k.id)} spells</b><small>Save DC ${stat(k).dc}</small></span><span class="hit"><b>${sg(stat(k).atk)}</b><small>spell attack</small></span></div>`).join('');
+ if(S==='gear')return`<h3>Money</h3><div class="coins">${COINS.map(k=>`<label>${k}<input data-coin="${k}" inputmode="numeric" value="${s.coin[k]||0}"></label>`).join('')}</div>${head('Gear','enew','Add')}${s.eq.map((o,i)=>isHid('eq:'+idOf(o))?'':`<div class="slots"${swp('eq:'+idOf(o),o.n)}><button class="nmb" data-a="eedit" data-i="${i}" aria-label="Edit ${esc(o.n)}"><b>${esc(o.n)}</b>${o.at?'<small>Attuned</small>':''}</button><b class="qty">${o.q>1?'×'+o.q:''}</b></div>`).join('')||'<p>None yet.</p>'}${hidBtn('eq')}<p style="padding-top:8px"><small>Potions, scrolls and ammunition are on Track. ${s.eq.filter(o=>o.at).length} attuned.</small></p>`;
+ if(S==='feat'){let g=null;return head('Features','fnew','Add')+(s.feat.map((f,i)=>{if(isHid('feat:'+idOf(f)))return'';const t=f.g!==g?`<h4>${esc(g=f.g)}</h4>`:'';return t+`<div class="ft"${swp('feat:'+idOf(f),f.n)}><button data-a="ftog5" data-i="${i}" aria-expanded="${v.ft===i}"><b>${esc(f.n)}</b><span aria-hidden="true">${v.ft===i?'−':'+'}</span></button>${v.ft===i?`<div><p class="pre">${esc(f.x)||'The sheet has no text for this.'}</p><button data-a="fedit" data-i="${i}">Edit or delete</button></div>`:''}</div>`}).join('')||'<p>None yet.</p>')+hidBtn('feat')}
  return Object.entries(ABOUT).map(([k,l])=>`<label>${l}${/traits|ideals|bonds|flaws|appear|allies|back(story)|notes/.test(k)?`<textarea data-about="${k}" rows="${Math.min(12,Math.max(2,Math.ceil((s.about[k]||'').length/42)))}">${esc(s.about[k]||'')}</textarea>`:`<input data-about="${k}" value="${esc(s.about[k]||'')}">`}</label>`).join('')}
 // One number: where it comes from and every way to change it.
 function vStat(v){const c=ch(),k=v.key,s=c.sh,line=(a,b)=>`<div class="fxr"><span>${a}</span><b class="lg">${b}</b></div>`,st=(l,x,a,dis)=>`<div class="step"><span>${l}</span><div><button data-a="${a}" data-d="-1" aria-label="${l}, less">−</button><b>${x}</b><button data-a="${a}" data-d="1" aria-label="${l}, more">+</button></div></div>`,done='<div class="act"><button data-a="back">Done</button></div>';
@@ -244,6 +265,7 @@ function cleanSheet(x){
  for(const k of['score','prof','val','coin'])s[k]=nums(x[k]);if(x.at&&typeof x.at==='object')s.at={abil:nums(x.at.abil),prof:nums(x.at.prof),pb:N(x.at.pb)};
  s.atk=L(x.atk).map(o=>({...mine5(o),n:T(o?.n),hit:T(o?.hit),dmg:T(o?.dmg),x:T(o?.x,2000)}));s.eq=L(x.eq).map(o=>({...mine5(o),n:T(o?.n),q:N(o?.q),at:o?.at?1:0}));s.feat=L(x.feat).map(o=>({...mine5(o),n:T(o?.n),g:T(o?.g),x:T(o?.x,30000)}));
  for(const k in ABOUT)if(typeof x.about?.[k]==='string')s.about[k]=x.about[k].slice(0,20000);for(const[k,v]of Object.entries(x.text&&typeof x.text==='object'?x.text:{}).slice(0,20))s.text[k]=T(v,5000);return s}
+const BACKS=['short','long','level',''];
 function cleanChar(x){
  const N=(v,a,b,z=0)=>Number.isFinite(+v)&&v!==null&&v!==''?Math.max(a,Math.min(b,Math.trunc(+v))):z,T=(v,n=200)=>typeof v==='string'?v.slice(0,n):'',L=v=>Array.isArray(v)?v.slice(0,300):[];
  const nums=(o,b)=>Object.fromEntries(Object.entries(o&&typeof o==='object'?o:{}).slice(0,300).map(([k,v])=>[k,N(v,0,b)]));
@@ -251,8 +273,8 @@ function cleanChar(x){
  const s=x.species||{},sid=Object.hasOwn(SPECIES,s.id)?s.id:'Other species',lins=Object.keys(SPECIES[sid].lins||{}),ab=v=>INT_WIS_CHA.includes(v)?v:'Charisma',t=x.tk||{};
  const c={classes,abil:Object.fromEntries(ABIL.map(k=>[k,N(x.abil?.[k],-5,10)])),prep:Object.fromEntries(Object.entries(x.prep&&typeof x.prep==='object'?x.prep:{}).slice(0,40).map(([k,v])=>[k,L(v).filter(n=>typeof n==='string')])),
   used:Array.from({length:9},(_,i)=>N(x.used?.[i],0,9)),pactUsed:N(x.pactUsed,0,9),arcUsed:nums(x.arcUsed,1),freeUsed:nums(x.freeUsed,99),con:L(Array.isArray(x.con)?x.con:x.con?[x.con]:[]).filter(o=>typeof o?.n==='string').slice(0,3).map(o=>({n:T(o.n),lv:N(o.lv,0,9)})),
-  gear:L(x.gear).filter(g=>typeof g?.n==='string'&&g.n).map(g=>({k:T(g.k)||T(g.n),n:T(g.n),ab:ab(g.ab),slots:g.slots?1:0,uses:N(g.uses??1,0,9),...(g.me?{me:1}:{}),spells:L(g.spells).filter(n=>typeof n==='string')})),
-  mods:L(x.mods).map(m=>({n:T(m?.n),op:m?.op==='set'?'set':'add',v:N(m?.v,-999,999),to:L(m?.to).filter(k=>typeof k==='string'&&(Object.hasOwn(TARGETS,k)||/^(save|skill|pass):[A-Z][a-z A-Z]+$/.test(k))),on:m?.on?1:0})),hid:L(x.hid).filter(h=>typeof h==='string'),moved:Object.fromEntries(Object.entries(x.moved&&typeof x.moved==='object'?x.moved:{}).slice(0,300).map(([k,v])=>[k,T(v)])),sh:cleanSheet(x.sh),
+  gear:L(x.gear).filter(g=>typeof g?.n==='string'&&g.n).map(g=>({k:T(g.k)||T(g.n),n:T(g.n),ab:ab(g.ab),slots:g.slots?1:0,uses:N(g.uses??1,0,9),back:BACKS.includes(g.back)?g.back:'long',...(g.me?{me:1}:{}),spells:L(g.spells).filter(n=>typeof n==='string')})),
+  mods:L(x.mods).map(m=>({n:T(m?.n),op:m?.op==='set'?'set':'add',v:N(m?.v,-999,999),to:L(m?.to).filter(k=>typeof k==='string'&&(Object.hasOwn(TARGETS,k)||/^(save|skill|pass):[A-Z][a-z A-Z]+$/.test(k))),on:m?.on?1:0})),hid:L(x.hid).filter(h=>typeof h==='string'),hide:L(x.hide).filter(h=>typeof h==='string'),lim:Object.fromEntries(Object.entries(x.lim&&typeof x.lim==='object'?x.lim:{}).slice(0,300).map(([k,o])=>[k,{max:N(o?.max,1,9999,1),...(o?.f?{f:T(o.f,60)}:{}),back:BACKS.includes(o?.back)?o.back:'long'}])),moved:Object.fromEntries(Object.entries(x.moved&&typeof x.moved==='object'?x.moved:{}).slice(0,300).map(([k,v])=>[k,T(v)])),sh:cleanSheet(x.sh),
   feats:L(x.feats).filter(f=>Object.hasOwn(FEATS,f?.id)).map(f=>({id:f.id,ab:ab(f.ab)})),species:{id:sid,lin:lins.includes(s.lin)?s.lin:lins[0]||'',ab:ab(s.ab)},name:T(x.name,40),
   tk:{max:N(t.max,0,999),cur:t.cur===null||t.cur===undefined?null:N(t.cur,0,999),tmp:N(t.tmp,0,999),ok:N(t.ok,0,3),bad:N(t.bad,0,3),hd:nums(t.hd,20),use:nums(t.use,999),insp:N(t.insp,0,1),...(t.lvl?{lvl:N(t.lvl,1,20,1)}:{}),notes:T(t.notes,20000),
    ovr:Object.fromEntries(Object.entries(t.ovr&&typeof t.ovr==='object'?t.ovr:{}).slice(0,100).map(([k,o])=>[k,o?.hide?{hide:1}:{max:N(o?.max,1,999,1),back:o?.back==='all'?'all':N(o?.back,0,1)}])),own:L(t.own).map(o=>({...mine5(o),n:T(o?.n),max:N(o?.max,1,9999,1),...(o?.f?{f:T(o.f,60)}:{}),back:['short','long','level'].includes(o?.back)?o.back:'',used:N(o?.used,0,9999)})),items:L(t.items).map(o=>({...mine5(o),n:T(o?.n),q:N(o?.q,0,9999)})),on:L(t.on).map(o=>({n:T(o?.n),d:T(o?.d)}))}};
@@ -280,7 +302,7 @@ let lock=null;
 async function awake(){try{if(st.awake&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen');else{await lock?.release();lock=null}}catch{if(st.awake){st.awake=0;say('The screen cannot be kept on','<p>This device does not allow it. You can raise Auto-Lock in Settings, under Display &amp; Brightness.</p>');all()}}}
 
 /* drawing */
-const pane=(k,html,top='')=>`<div class="pane" data-p="${esc(k)}">${top?`<div class="fix">${top}</div>`:''}<div class="flow">${html}</div><div class="pg"></div></div>`;
+const pane=(k,html,top='',foot='')=>`<div class="pane" data-p="${esc(k)}">${top?`<div class="fix">${top}</div>`:''}<div class="flow">${html}</div><div class="pg"></div>${foot?`<div class="foot">${foot}</div>`:''}</div>`;
 function draw(id){
  const v=V[id],el=document.querySelector(`[data-dev=${id}]`);
  if(APP&&(v.tab==='menu'||!st.chars.length)){v.tab='menu';el.innerHTML=`<div class="top"><b>Spell Tracker</b><span>${st.chars.length?'<button data-a="tab" data-v="track">Close</button>':''}</span></div>${undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span><button data-a="undo">Undo</button></div>`:''}<div class="main">${pane('menu',vMenu(v))}</div>`;el.querySelectorAll('.pane').forEach(P=>page(v,P,0));return}
@@ -293,7 +315,8 @@ function draw(id){
  if(v.tab==='add')m=pane('add',vAdd(v));
  else if(v.tab==='paste')m=pane('paste',vPaste(v));
  else if(v.tab==='feat')m=pane('feat',vFeats());
- else if(v.tab==='edit')m=pane('edit',vEdit(v));
+ else if(v.tab==='hidden')m=pane('hidden',vHidden(v));
+ else if(v.tab==='edit')m=pane('edit',vEdit(v),'','<div class="act half"><button data-a="back">Cancel</button><button class="go" data-a="esave">Save</button></div>');
  else if(v.tab==='stat')m=pane('stat:'+v.key,vStat(v));
  else if(v.tab==='sheet')m=pane('sh:'+(v.sub||'stats'),vSheet(v),vSheetTop(v));
  else if(v.tab==='track')m=big?pane('tr1',vHealth(v)+vSlots()+vRest())+pane('tr2',vUses(v)+vThings(v)):pane('track',vHealth(v)+vSlots()+vUses(v)+vRest()+vThings(v));
@@ -303,7 +326,7 @@ function draw(id){
   m=big?list()+d():v.open?d():list()}
  el.innerHTML=`<div class="top">${!big&&v.open&&/spells|choose/.test(v.tab)?`<button data-a="back">‹ Back</button>`:APP?`<button class="who" data-a="menu" aria-label="Characters and settings"><b>${esc(c.name||label(c))}</b> ▾</button>`:`<b>${esc(c.name||label(c))}</b>`}<span>${sum}</span></div>`+(unsaved?'<div class="msg con" role="alert">Changes are not being saved. Storage on this device is full or blocked.</div>':'')+
  (undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span>${undo.keep?`<button data-a="keep">Rolled ${undo.keep}: keep slot</button>`:''}<button data-a="undo">Undo</button></div>`:'')+(c.con.length?`<div class="msg cons"><span>Concentrating${conMax()>1?` ${c.con.length} of ${conMax()}`:''}</span><div>${c.con.map((x,i)=>`<button data-a="drop" data-i="${i}" aria-label="End concentration on ${esc(x.n)}"><b>${esc(x.n)}</b> <span aria-hidden="true">End</span></button>`).join('')}</div></div>`:'')+
- `<div class="main ${big&&/spells|choose/.test(v.tab)?'two':''}">${m}</div><nav aria-label="Device">${[['track','Track'],['sheet','Sheet'],['spells','Spells'],['choose','Choose'],['char','Character']].map(([k,t])=>`<button data-a="tab" data-v="${k}" ${(v.tab==='edit'||v.tab==='stat'?v.from:v.tab)===k?'aria-current="page"':''}>${t}</button>`).join('')}</nav>`;
+ `<div class="main ${big&&/spells|choose/.test(v.tab)?'two':''}">${m}</div><nav aria-label="Device">${[['track','Track'],['sheet','Sheet'],['spells','Spells'],['choose','Choose'],['char','Character']].map(([k,t])=>`<button data-a="tab" data-v="${k}" ${(/^(edit|stat|hidden)$/.test(v.tab)?v.from:v.tab)===k?'aria-current="page"':''}>${t}</button>`).join('')}</nav>`;
  el.querySelectorAll('.pane').forEach(P=>page(v,P,0));
  if(fk)[...el.querySelectorAll('button,input,select,textarea')].find(b=>JSON.stringify(b.dataset)===fk)?.focus({preventScroll:true})}
 function page(v,P,by){
@@ -322,6 +345,8 @@ function dropRemoved(old,N){
  for(const k in N.prep)if(extra(k))N.prep[k]=N.prep[k].filter(n=>!gone.has(n));
  return gone}
 // A new import brings new numbers. What the player added, changed or deleted here wins over the sheet.
+// Uses, limits and hiding are kept by source and spell, so they follow when either gets a new name.
+function rekey(c,f){for(const k of['lim','freeUsed'])for(const x of Object.keys(c[k])){const y=f(x);if(y!==x){c[k][y]=c[k][x];delete c[k][x]}}c.hide=c.hide.map(k=>k.startsWith('spell:')?'spell:'+f(k.slice(6)):k)}
 function mergeSheet(old,N){
  let was={};try{was=tidy(JSON.parse(old.imp))}catch{}
  const id=x=>x.o||x.n,hid=k=>x=>!old.hid.includes(k+':'+id(x));
@@ -336,9 +361,9 @@ function mergeSheet(old,N){
  for(const c of COINS)if(was.sh&&old.sh.coin[c]!==undefined&&old.sh.coin[c]!==was.sh.coin[c])N.sh.coin[c]=old.sh.coin[c];
  for(const k in ABOUT)if((old.sh.about[k]||'')!==(was.sh?.about[k]||''))N.sh.about[k]=old.sh.about[k];
  // Spell sources: names and settings stay, and so do spells that were moved.
- N.gear=N.gear.filter(hid('gear')).map(g=>{const o=old.gear.find(x=>x.k===g.k);return o?{...g,...(o.me?{n:o.n,uses:o.uses,slots:o.slots,me:1}:{}),ab:o.ab}:g});for(const h of old.hid)if(h.startsWith('gear:'))delete N.prep[h];
+ N.gear=N.gear.filter(hid('gear')).map(g=>{const o=old.gear.find(x=>x.k===g.k);return o?{...g,...(o.me?{n:o.n,uses:o.uses,back:o.back,slots:o.slots,me:1}:{}),ab:o.ab}:g});for(const h of old.hid)if(h.startsWith('gear:'))delete N.prep[h];
  // A source the player named by hand is the same one if the sheet now names it nearly the same.
- const L=t=>t.toLowerCase().replace(/[^a-z]/g,'');for(const o of old.gear)if(o.me&&!N.gear.some(g=>g.k===o.k)){const a=L(o.k),g=N.gear.find(g=>{const b=L(g.k);return a.length>5&&b.length>5&&(b.startsWith(a)||a.startsWith(b))});if(g){Object.assign(g,{n:o.n,uses:o.uses,slots:o.slots,ab:o.ab,me:1});for(const n in N.moved)if(N.moved[n]===o.k)N.moved[n]=g.k;old.prep['gear:'+g.k]=old.prep['gear:'+o.k]}}
+ const L=t=>t.toLowerCase().replace(/[^a-z]/g,'');for(const o of old.gear)if(o.me&&!N.gear.some(g=>g.k===o.k)){const a=L(o.k),g=N.gear.find(g=>{const b=L(g.k);return a.length>5&&b.length>5&&(b.startsWith(a)||a.startsWith(b))});if(g){Object.assign(g,{n:o.n,uses:o.uses,back:o.back,slots:o.slots,ab:o.ab,me:1});for(const n in N.moved)if(N.moved[n]===o.k)N.moved[n]=g.k;old.prep['gear:'+g.k]=old.prep['gear:'+o.k];rekey(old,k=>k.startsWith('gear:'+o.k+'|')?'gear:'+g.k+k.slice(5+o.k.length):k)}}
  for(const o of old.gear)if(o.me&&!N.gear.some(g=>g.k===o.k)&&Object.values(old.moved).includes(o.k))N.gear.push({...o,spells:[]});
  for(const[n,k]of Object.entries(old.moved)){const g=N.gear.find(g=>g.k===k);if(!g)continue;let had=false;for(const x in N.prep)if(!Object.hasOwn(CLASSES,x)&&N.prep[x].includes(n)){had=true;if(x!=='gear:'+k)N.prep[x]=N.prep[x].filter(y=>y!==n)}
   if(!had)continue;for(const z of N.gear)if(z!==g)z.spells=z.spells.filter(y=>y!==n);if(!g.spells.includes(n))g.spells.push(n);const p=N.prep['gear:'+k]??=[];if(!p.includes(n)&&(old.prep['gear:'+k]||[]).includes(n))p.push(n)}
@@ -352,7 +377,7 @@ function addImported(res){
   for(const f of N.feats)f.ab=old.feats.find(o=>o.id===f.id)?.ab||f.ab;
   mergeSheet(old,N);const o=old.tk,t=N.tk;if(curHp(old)<maxHp(old))t.cur=curHp(old);for(const k of['tmp','ok','bad','hd','use','on','insp','notes','ovr','lvl'])if(o[k]!==undefined)t[k]=o[k];
   
-  for(const k of['used','pactUsed','arcUsed','freeUsed','con'])N[k]=old[k];res.found=res.found.replace('Everything starts full.','Your HP, spent uses, item counts, notes and changes were kept.');
+  for(const k of['used','pactUsed','arcUsed','freeUsed','con','hide','lim'])N[k]=old[k];res.found=res.found.replace('Everything starts full.','Your HP, spent uses, item counts, notes and changes were kept.');
   const l=old.classes.find(c=>c.id==='druid'),m=N.classes.find(c=>c.id==='druid');if(l&&m&&m.sub&&l.sub)m.sub=l.sub}
  else undo=null;
  const mine=res.mine.filter(n=>!taken.has(n)&&isBlank(res.lib.concat(own).find(s=>s.n===n)||{x:''}));
@@ -369,7 +394,7 @@ $('pdf').addEventListener('change',async e=>{const f=e.target.files[0],R=$('repo
  try{addImported(sheetToCharacter(await readSheet(f),SP,tidy,st.lib))}
  catch(x){R.innerHTML=`<p><b>${esc(x.friendly||'This file could not be read as a PDF.')}</b> Nothing was changed.</p><button id="rep-x">Close</button>`}});
 // Reaching a new highest level refills what comes back on a level up.
-function levelUp(){const c=ch(),n=c&&totalLevel(c);if(c&&n>c.tk.lvl){c.tk.lvl=n;for(const o of c.tk.own)if(o.back==='level')o.used=0}}
+function levelUp(){const c=ch(),n=c&&totalLevel(c);if(c&&n>c.tk.lvl){c.tk.lvl=n;for(const o of c.tk.own)if(o.back==='level')o.used=0;for(const k in c.freeUsed)if(freeBack(c,k)==='level')delete c.freeUsed[k]}}
 function all(){
  levelUp();
  if(APP){draw('m');save();return}
@@ -421,21 +446,21 @@ async function readShots(v,files){
   if(no.length)say(G?`${G} spell${G>1?'s':''} ready to check`:'Nothing to add',`<ul>${no.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`);else R.hidden=true}
  catch(x){if(on())say(x?.friendly||(navigator.onLine===false?'The text reader needs a connection the first time.':'The pictures could not be read.'),'<p>Nothing was changed. You can still paste the text or type it in.</p>')}
  finally{if(on())SHOT.stop()}}
-const pass={cdrop(v,d){v.drop=d.v},menu(v){v.tab='menu';v.rmv=0;v.pg.menu=0},crm(v){v.rmv=!v.rmv},pad(v,d){v.pad={k:d.v,n:''}},key(v,d){v.pad.n=String(+(v.pad.n+d.v)).slice(0,3)},padx(v){v.pad=null},
+const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.drop=d.v},menu(v){v.tab='menu';v.rmv=0;v.pg.menu=0},crm(v){v.rmv=!v.rmv},pad(v,d){v.pad={k:d.v,n:''}},key(v,d){v.pad.n=String(+(v.pad.n+d.v)).slice(0,3)},padx(v){v.pad=null},
  cset(v,d){v.draft[d.k]=d.v},vstep(v,d){v.draft.q=(+v.draft.q||0)+ +d.d},mto(v,d){const a=v.draft.to,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
  hero(v){Object.assign(v.draft,{q:HERO.q,back:HERO.back},v.draft.k===undefined?{n:HERO.n}:{})},
  cnew(v){edit(v,{kind:'own',n:'',q:'',back:'long'})},inew(v){edit(v,{kind:'item',to:'item',n:'',q:'1',at:'0'})},enew(v){edit(v,{kind:'eq',to:'eq',n:'',q:'1',at:'0'})},anew(v){edit(v,{kind:'atk',n:'',hit:'',dmg:'',x:''})},fnew(v){edit(v,{kind:'feat',n:'',x:''})},
  mnew(v,d){edit(v,{kind:'mod',n:'',op:'add',q:1,to:d.v?[d.v]:[]})},
- redit(v,d){const t=ch().tk;if(d.t==='item'){const o=t.items[d.k];edit(v,{kind:'item',to:'item',k:+d.k,n:o.n,q:o.q,at:'0'})}else if(d.t==='own'){const o=t.own[d.k];edit(v,{kind:'own',k:+d.k,n:o.n,q:o.f||o.max,back:o.back})}else{const f=feats5(ch()).find(f=>f.key===d.k);edit(v,{kind:'use',k:d.k,n:f.n,q:f.max,back:String(f.back)})}},
+ redit(v,d){const t=ch().tk;if(d.t==='item'){const o=t.items[d.k];edit(v,{kind:'item',to:'item',k:+d.k,n:o.n,q:o.q,at:'0'})}else if(d.t==='own'){const o=t.own[d.k];edit(v,{kind:'own',k:+d.k,n:o.n,q:o.f||o.max,back:o.back})}else if(d.t==='free'){const c=ch(),r=readyAll().find(r=>freeKey(r.c,r.s)===d.k);edit(v,{kind:'lim',k:d.k,n:r.s.n,from:nameOf(r.c),q:c.lim[d.k]?.f||freeCasts(c,r.c,r.s),back:freeBack(c,d.k)})}else{const f=feats5(ch()).find(f=>f.key===d.k);edit(v,{kind:'use',k:d.k,n:f.n,q:f.max,back:String(f.back)})}},
  eedit(v,d){const o=ch().sh.eq[d.i];edit(v,{kind:'eq',to:'eq',k:+d.i,n:o.n,q:o.q,at:String(o.at||0)})},aedit(v,d){edit(v,{kind:'atk',k:+d.i,...ch().sh.atk[d.i]})},fedit(v,d){const o=ch().sh.feat[d.i];edit(v,{kind:'feat',k:+d.i,n:o.n,x:o.x})},
  medit(v,d){const m=ch().mods[d.i];edit(v,{kind:'mod',k:+d.i,n:m.n,op:m.op,q:m.v,to:[...m.to]})},
- gedit(v,d){const g=ch().gear[d.i];edit(v,{kind:'src',id:'gear:'+g.k,k:g.k,n:g.n,uses:g.uses,slots:g.slots?1:0,ab:g.ab})},
+ gedit(v,d){const g=ch().gear[d.i];edit(v,{kind:'src',id:'gear:'+g.k,k:g.k,n:g.n,uses:g.uses,back:g.back,slots:g.slots?1:0,ab:g.ab})},
  srcedit(v){const c=source(v.sel.c),g=c.own&&ch().gear.find(g=>'gear:'+g.k===c.id);if(g&&g.spells.length===1)return pass.gedit(v,{i:ch().gear.indexOf(g)});
-  if(g){edit(v,{kind:'src',id:c.id,k:g.k,n:g.n,uses:g.uses,slots:g.slots?1:0,ab:g.ab});return}
-  const o=ch().gear[0];edit(v,{kind:'src',id:c.id,move:v.sel.n,was:nameOf(c),dest:o?o.k:'',n:'',uses:1,slots:0,ab:c.ab})},
+  if(g){edit(v,{kind:'src',id:c.id,k:g.k,n:g.n,uses:g.uses,back:g.back,slots:g.slots?1:0,ab:g.ab});return}
+  const o=ch().gear[0];edit(v,{kind:'src',id:c.id,move:v.sel.n,was:nameOf(c),dest:o?o.k:'',n:'',uses:1,back:'long',slots:0,ab:c.ab})},
  sub(v,d){v.sub=d.v;v.ft=null},ftog5(v,d){v.ft=v.ft===+d.i?null:+d.i},stat(v,d){v.from=v.tab;v.key=d.v;v.tab='stat';v.pg['stat:'+d.v]=0},
  open(v,d){v.sel={n:d.n,c:d.c};v.open=true},
- lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.tab=d.v;v.open=false;v.pad=null;v.ft=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='stat')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else v.open=false},
+ lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.tab=d.v;v.open=false;v.pad=null;v.ft=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else v.open=false},
  cc(v,d){v.cc=d.v},cl(v,d){v.cl=+d.v},
  add(v){v.queue=[];const{c,cl}=chooseState(v);v.draft=rowsIn({n:'',l:cl??1,c:c&&!c.ex?[c.id]:[],t:'Action',r:'60 feet',d:'Instantaneous',k:'V, S',con:0,rit:0,a:'',x:'',up:''},[]);v.err='';v.read=null;v.pg.add=0;v.tab='add'},
  dc(v,d){const a=v.draft.c,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
@@ -446,13 +471,18 @@ const pass={cdrop(v,d){v.drop=d.v},menu(v){v.tab='menu';v.rmv=0;v.pg.menu=0},crm
  skip(v){nextRead(v)},
  edit(v){v.queue=[];v.draft=toDraft(spell(v.sel.n));v.err='';v.read=null;v.pg.add=0;v.tab='add'}};
 const act={...pass,
+ hide(v,d){const c=ch();mark(`${d.n} hidden.`);if(!isHid(d.k))c.hide.push(d.k);if(v.open){v.sel=null;v.open=false}},
+ unhide(v,d){const c=ch();undo=null;c.hide=c.hide.filter(k=>k!==d.k)},
+ hdel(v,d){const c=ch(),o=hiddenList().find(o=>o.k===d.k),i=d.k.indexOf(':'),K=d.k.slice(0,i),n=d.k.slice(i+1);if(!o)return;mark(`${o.n} deleted.`);c.hide=c.hide.filter(k=>k!==d.k);
+  if(K==='spell'){const j=n.lastIndexOf('|'),id=n.slice(0,j);c.prep[id]=(c.prep[id]||[]).filter(x=>x!==n.slice(j+1));return}
+  const L={own:c.tk.own,item:c.tk.items,eq:c.sh.eq,atk:c.sh.atk,feat:c.sh.feat}[K];for(let j=L.length;j--;)if(idOf(L[j])===n)L.splice(j,1);c.hid.push((K==='eq'?'item':K)+':'+n)},
  who(v,d){st.cur=+d.i;undo=null;fresh1()},
  cadd(v){undo=null;st.chars.push(blankChar());st.cur=st.chars.length-1;fresh1();v.tab='char'},
  demo(v){undo=null;st.chars.push({...samples()[0],name:'Sample cleric'});st.cur=st.chars.length-1;fresh1()},
  cdel(v,d){const i=+d.i;mark(`${st.chars[i].name||label(st.chars[i])} removed.`);undo.cur=st.cur;st.chars.splice(i,1);if(st.cur>i||st.cur>=st.chars.length)st.cur=Math.max(0,st.cur-1);v.sel=null;v.rmv=0},
  cmax(v,d){st.conMax=+d.v},bsave(){saveBackup()},awake(){st.awake=st.awake?0:1;awake()},
  undo(){Object.assign(st,JSON.parse(undo.was));st.cur=Math.max(0,Math.min(undo.cur??st.cur,st.chars.length-1));undo=null;for(const v of Object.values(V))if(v.sel&&!spell(v.sel.n)){v.sel=null;v.open=false}},
- cast(v,d){const c=ch(),s=spell(v.sel.n),k=+d.v;mark(d.src==='free'?`${s.n} cast free.`:`${s.n} cast at level ${k}.`);
+ cast(v,d){const c=ch(),s=spell(v.sel.n),k=+d.v;mark(d.src==='free'?`${s.n} cast without a slot.`:`${s.n} cast at level ${k}.`);
   if(d.src==='slot'&&k<5&&hasFeat(c,'Boon of Spell Recall'))undo.keep=k;
   const sc=source(v.sel.c);if(d.src==='free')c.freeUsed[freeKey(sc,s)]=(c.freeUsed[freeKey(sc,s)]||0)+1;else if(d.src==='pact')c.pactUsed++;else if(d.src==='arc')c.arcUsed[k]=1;else c.used[k-1]++;
   running(s,k,v.drop)},
@@ -475,23 +505,23 @@ const act={...pass,
  prof(v,d){undo=null;const p=ch().sh.prof,k=profKey(v.key);if(+d.v)p[k]=+d.v;else delete p[k]},
  base(v,d){const c=ch();undo=null;c.sh.val[v.key]=baseStat(c,v.key)+ +d.d*(v.key==='speed'?5:1);c.sh.at??={abil:{...c.abil},prof:{...c.sh.prof},pb:profBonus(c)}},
  ascore(v,d){const c=ch(),a=v.key.slice(5);undo=null;const n=Math.max(1,Math.min(30,(c.sh.score[a]??10+2*abMod(c,a))+ +d.d));c.sh.score[a]=n;c.abil[a]=Math.floor((n-10)/2)},
- eclear(v){const t=ch().tk;mark(`${v.draft.k} follows the rules again.`);delete t.ovr[v.draft.k];v.tab=v.ret},
+ eclear(v){const t=ch().tk;if(v.draft.kind==='lim'){mark(`${v.draft.n} is back to the usual number of uses.`);delete ch().lim[v.draft.k];v.tab=v.ret;return}mark(`${v.draft.k} follows the rules again.`);delete t.ovr[v.draft.k];v.tab=v.ret},
  edel(v){const c=ch(),d=v.draft,t=c.tk,s=c.sh,K=d.kind;const L={own:t.own,item:t.items,eq:s.eq,atk:s.atk,feat:s.feat,mod:c.mods}[K];
-  if(K==='use'){mark(`${d.k} hidden.`);(t.ovr??={})[d.k]={hide:1}}else{const o=L[d.k];mark(`${o.n} deleted.`);L.splice(d.k,1);if(K!=='mod')c.hid.push((K==='item'||K==='eq'?'item':K)+':'+(o.o||o.n))}v.ft=null;v.tab=v.ret},
+  if(K==='lim'){mark(`${d.n} hidden.`);c.hide.push('spell:'+d.k)}else if(K==='use'){mark(`${d.k} hidden.`);c.hide.push('use:'+d.k)}else{const o=L[d.k];mark(`${o.n} deleted.`);L.splice(d.k,1);if(K!=='mod')c.hid.push((K==='item'||K==='eq'?'item':K)+':'+(o.o||o.n))}v.ft=null;v.tab=v.ret},
  esave(v){const c=ch(),d=v.draft,t=c.tk,s=c.sh,K=d.kind,n=String(d.n||'').trim().slice(0,200),bad=x=>{v.err=x;v.pg.edit=0},q=+String(d.q).replace('−','-').trim(),whole=Number.isInteger(q)&&String(d.q).trim()!==''&&q<=9999;undo=null;
   if(!n&&!(K==='src'&&d.dest))return bad('Give it a name.');
   // o keeps the name on the D&D Beyond sheet, so an import still recognises something that was renamed.
   const keep=(L,o)=>{const was=L[d.k];if(was){o.o=was.o||was.n;if(o.o===o.n)delete o.o;L[d.k]={...was,...o};if(!o.o)delete L[d.k].o}else L.push(o)};
-  if(K==='own'){const f=String(d.q).trim().slice(0,60),m=usesOf(f,c);if(m===null)return bad('Write a number, or a sum such as 5 + level/2.');if(m<1||m>9999)return bad(`That comes to ${m}. It has to be at least 1.`);keep(t.own,{n,max:m,f:/^\d+$/.test(f)?'':f,back:d.back,used:Math.min(m,t.own[d.k]?.used||0),me:1})}
+  if(K==='own'||K==='lim'){const f=String(d.q).trim().slice(0,60),m=usesOf(f,c);if(m===null)return bad('Write a number, or a sum such as 5 + level/2.');if(m<1||m>9999)return bad(`That comes to ${m}. It has to be at least 1.`);if(K==='lim'){c.lim[d.k]={max:m,...(/^\d+$/.test(f)?{}:{f}),back:d.back};c.freeUsed[d.k]=Math.min(m,c.freeUsed[d.k]||0)}else keep(t.own,{n,max:m,f:/^\d+$/.test(f)?'':f,back:d.back,used:Math.min(m,t.own[d.k]?.used||0),me:1})}
   else if(K==='use'){if(!whole||q<1)return bad('Write the number of uses as digits, 1 or more.');(t.ovr??={})[d.k]={max:q,back:d.back==='all'?'all':+d.back}}
   else if(K==='item'||K==='eq'){if(!whole||q<0)return bad('Write how many as digits.');const from=K==='item'?t.items:s.eq,o=d.to==='item'?{n,q}:{n,q,at:+d.at};if(d.to===K)keep(from,{...o,me:1});else{const was=from.splice(d.k,d.k===undefined?0:1)[0];if(was)o.o=was.o||was.n;(d.to==='item'?t.items:s.eq).push({...o,me:1})}}
   else if(K==='atk')keep(s.atk,{n,hit:d.hit.trim(),dmg:d.dmg.trim(),x:d.x.trim(),me:1});
   else if(K==='feat')keep(s.feat,{n,x:d.x.trim(),g:s.feat[d.k]?.g||'Added by you',me:1});
   else if(K==='mod'){if(!Number.isInteger(q)||Math.abs(q)>999||String(d.q).trim()==='')return bad('Write the number as digits.');if(!d.to.length)return bad('Pick at least one thing it applies to.');if(d.k===undefined)c.mods.push({n,op:d.op,v:q,to:d.to,on:1});else Object.assign(c.mods[d.k],{n,op:d.op,v:q,to:d.to})}
-  else if(K==='src'){let g=c.gear.find(g=>g.k===(d.dest||d.k));const o={n,uses:+d.uses,slots:+d.slots,ab:d.ab};
-   if(!+d.uses&&!+d.slots&&!d.dest)return bad('Allow free casts, your own slots, or both. Otherwise it could never be cast.');
+  else if(K==='src'){let g=c.gear.find(g=>g.k===(d.dest||d.k));const o={n,uses:+d.uses,back:d.back,slots:+d.slots,ab:d.ab};
+   if(!+d.uses&&!+d.slots&&!d.dest)return bad('Give it uses of its own, your own slots, or both. Otherwise it could never be cast.');
    if(!g){if(c.gear.some(x=>x.k===n))return bad('There is already a source with that name.');c.gear.push(g={k:n,...o,spells:[],me:1})}else if(!d.dest)Object.assign(g,o,{me:1});
-   if(d.move){const m=d.move,to='gear:'+g.k,S=v.sel.c;c.prep[S]=(c.prep[S]||[]).filter(x=>x!==m);if(!g.spells.includes(m))g.spells.push(m);(c.prep[to]??=[]).includes(m)||c.prep[to].push(m);c.moved[m]=g.k;v.sel={n:m,c:to};
+   if(d.move){const m=d.move,to='gear:'+g.k,S=v.sel.c;c.prep[S]=(c.prep[S]||[]).filter(x=>x!==m);if(!g.spells.includes(m))g.spells.push(m);(c.prep[to]??=[]).includes(m)||c.prep[to].push(m);c.moved[m]=g.k;rekey(c,k=>k===S+'|'+m?to+'|'+m:k);v.sel={n:m,c:to};
     if(S==='feat:Other feat or trait'&&!c.prep[S].length)c.feats=c.feats.filter(f=>'feat:'+f.id!==S)}}
   v.ft=null;v.tab=v.ret},
  drop(v,d){const c=ch(),x=c.con[d.i];mark(`Concentration on ${x.n} ended.`);c.con.splice(d.i,1)},
@@ -499,13 +529,14 @@ const act={...pass,
  grm(v,d){const c=ch(),g=c.gear[d.i];mark(`${g.n} removed.`);c.gear.splice(d.i,1);delete c.prep['gear:'+g.k];c.hid.push('gear:'+g.k)},
  gab(v,d){const g=ch().gear[d.i];undo=null;g.ab=cyc(INT_WIS_CHA,g.ab,d.d)},
  pick(v,d){const a=ch().prep[d.c]??=[],i=a.indexOf(d.n);undo=null;i<0?a.push(d.n):a.splice(i,1)},
+ clear(v){const{c,cl}=chooseState(v),k=kind(c,{l:cl}),al=alwaysPrepared(c),P=ch().prep,n=P[c.id].length;mark('');P[c.id]=P[c.id].filter(x=>{const s=spell(x);return!s||al.includes(x)||kind(c,s)!==k});undo.t=`${n-P[c.id].length} ${k==='cant'?'cantrips':'spells'} unselected.`},
  tog(v,d){const c=ch(),p=d.t==='p',n=p?pact(c).n:spellSlots(c)[d.t],i=+d.i;undo=null;
   const u=Math.min(p?c.pactUsed:c.used[d.t],n),nu=i<n-u?u+1:u-1;if(p)c.pactUsed=nu;else c.used[d.t]=nu},
  arc(v,d){ch().arcUsed[d.v]=ch().arcUsed[d.v]?0:1},
  short(){const c=ch(),t=c.tk;mark('Short rest taken.');c.pactUsed=0;
   for(const f of feats5(c))if(f.back&&t.use[f.key])t.use[f.key]=f.back==='all'?0:Math.max(0,Math.min(f.max,t.use[f.key])-f.back);
-  for(const o of t.own)if(o.back==='short')o.used=0;t.on=t.on.filter(o=>!/round|minute|1 hour/i.test(o.d))},
- long(){mark('Long rest. HP, slots and hit dice are back.');const c=ch(),t=c.tk;t.cur=null;t.tmp=t.ok=t.bad=0;t.hd={};t.use={};for(const o of t.own)if(o.back&&o.back!=='level')o.used=0;t.on=t.on.filter(o=>/24 hour|day|dispel/i.test(o.d));c.pactUsed=0;c.used.fill(0);c.arcUsed={};c.freeUsed={};c.con=[]},
+  for(const o of t.own)if(o.back==='short')o.used=0;for(const k in c.freeUsed)if(freeBack(c,k)==='short')delete c.freeUsed[k];t.on=t.on.filter(o=>!/round|minute|1 hour/i.test(o.d))},
+ long(){mark('Long rest. HP, slots and hit dice are back.');const c=ch(),t=c.tk;t.cur=null;t.tmp=t.ok=t.bad=0;t.hd={};t.use={};for(const o of t.own)if(o.back&&o.back!=='level')o.used=0;t.on=t.on.filter(o=>/24 hour|day|dispel/i.test(o.d));c.pactUsed=0;c.used.fill(0);c.arcUsed={};for(const k in c.freeUsed)if(/^(short|long)$/.test(freeBack(c,k)))delete c.freeUsed[k];c.con=[]},
  cid(v,d){const c=ch(),k=c.classes[d.i],ids=Object.keys(CLASSES).filter(x=>x===k.id||!c.classes.some(y=>y.id===x));undo=null;k.id=ids[(ids.indexOf(k.id)+ +d.d+ids.length)%ids.length];k.sub=''},
  clv(v,d){const c=ch(),k=c.classes[d.i],n=k.lv+ +d.d;undo=null;if(n>=1&&(d.d<0||totalLevel(c)<20))k.lv=n},
  abil(v,d){const c=ch(),a=c.abil,k=INT_WIS_CHA[d.i];undo=null;a[k]=Math.max(-5,Math.min(10,a[k]+ +d.d));if(c.sh.score[k])c.sh.score[k]=Math.max(1,Math.min(30,c.sh.score[k]+2*d.d))},
@@ -535,8 +566,8 @@ const act={...pass,
   const s={n,own:1,l,s:d.s||was?.s||'Your own',c:[...d.c],t:d.t||'Not entered',r:d.r||'Not entered',d:d.d||'Not entered',k:d.k||'Not entered',con:+d.con,rit:+d.rit,a:d.a,x:paras(d.x),up:paras(d.up)};
   if(cu)s.cu=cu;if(l&&E.length+keep.length)s.u=[...E,...(v.read?[]:keep)];
   st.lib=[...st.lib.filter(x=>x!==was),s];
-  if(was&&was.n!==n)for(const c of st.chars){for(const k in c.prep)c.prep[k]=c.prep[k].map(x=>x===was.n?n:x);for(const x of c.con)if(x.n===was.n)x.n=n}
-  const c=ch(),at=ready().find(q=>q.s===s)?.c,k=at||casters().find(x=>d.c.includes(x.id));
+  if(was&&was.n!==n)for(const c of st.chars){for(const k in c.prep)c.prep[k]=c.prep[k].map(x=>x===was.n?n:x);for(const x of c.con)if(x.n===was.n)x.n=n;rekey(c,k=>k.endsWith('|'+was.n)?k.slice(0,-was.n.length)+n:k)}
+  const c=ch(),at=readyAll().find(q=>q.s===s)?.c,k=at||casters().find(x=>d.c.includes(x.id));
   if(k&&!at&&!was&&can(k,s)){const[a,b]=count(k,kind(k,s));if(a<b)(c.prep[k.id]??=[]).push(n)}
   if(v.queue?.length){nextRead(v);return}
   v.read=null;v.tab='choose';if(k){v.cc=k.id;v.cl=l;v.sel={n,c:k.id};v.open=true}}};
@@ -553,6 +584,30 @@ document.addEventListener('click',e=>{
  act[d.a]?.(v,d);all()});
 document.addEventListener('change',e=>{if(e.target.dataset.a!=='src')return;const v=V[e.target.closest('[data-dev]').dataset.dev];v.cc=e.target.value;v.cl=0;v.cl=-1;draw(v.id)});
 document.addEventListener('input',e=>{const D=e.target.dataset;if(D.coin){ch().sh.coin[D.coin]=Math.max(0,parseInt(e.target.value.replace(/\D/g,''))||0);save();return}if(D.about){ch().sh.about[D.about]=e.target.value;save();return}if(e.target.dataset.name){const c=ch(),n=e.target.value,b=document.querySelector('.who b');c.name=n;if(b)b.textContent=n.trim()||label(c);save();return}if(e.target.dataset.note){ch().tk.notes=e.target.value;save();return}const f=e.target.dataset.f,el=e.target.closest('[data-dev]');if(f&&el)V[el.dataset.dev].draft[f]=e.target.value});
+// Swipe a row left to hide it: a short swipe or a long press shows the button, a long swipe hides it at once.
+if(APP){
+ let D=null,open=null,mute=0;const W=88;
+ const put=(r,x,ease)=>{const b=r.querySelector(':scope>.hideb')||r.appendChild(Object.assign(document.createElement('button'),{className:'hideb',textContent:'Hide'}));
+  b.dataset.a='hide';b.dataset.k=r.dataset.h;b.dataset.n=r.dataset.hn;b.setAttribute('aria-label','Hide '+r.dataset.hn);b.style.width=Math.max(W,x)+'px';r.style.transition=ease?'transform .18s':'none';r.style.transform=x?`translateX(${-x}px)`:''},
+  shut=()=>{const r=open;open=null;if(r?.isConnected){put(r,0,1);r.querySelector(':scope>.hideb')?.remove()}},
+  end=()=>{clearTimeout(D?.t);D=null},peek=r=>{end();if(open!==r)shut();put(r,W,1);open=r;mute=1};
+ document.addEventListener('pointerdown',e=>{const r=e.target.closest('[data-h]');mute=0;if(open&&!e.target.closest('.hideb')){const same=open===r;shut();if(same){mute=1;return}}
+  if(!r||e.button||e.target.closest('.hideb,input,textarea'))return;
+  D={r,x:e.clientX,y:e.clientY,id:e.pointerId,go:0,dx:0,t:setTimeout(()=>{if(D&&!D.go)peek(r)},450)}});
+ document.addEventListener('pointermove',e=>{if(!D||e.pointerId!==D.id)return;const dx=D.x-e.clientX,dy=Math.abs(e.clientY-D.y);
+  if(!D.go){if(dy>10||dx<-10)return end();if(dx<10||dx<dy*1.3)return;D.go=1;mute=1;clearTimeout(D.t)}
+  D.dx=Math.max(0,dx-10);put(D.r,D.dx)});
+ document.addEventListener('pointerup',e=>{if(!D||e.pointerId!==D.id)return;const{r,go,dx}=D;end();if(!go)return;
+  if(dx>r.offsetWidth*.5){const v=V[r.closest('[data-dev]').dataset.dev];act.hide(v,{k:r.dataset.h,n:r.dataset.hn});return all()}
+  open=r;if(dx>W*.4)put(r,W,1);else shut()});
+ document.addEventListener('pointercancel',()=>{const r=D?.go&&D.r;end();if(r){open=r;shut()}});
+ // Once a swipe has begun it is ours, so the page neither scrolls nor flings with it.
+ document.addEventListener('touchmove',e=>{if(D?.go&&e.cancelable)e.preventDefault()},{passive:false});
+ document.addEventListener('contextmenu',e=>{const r=e.target.closest('[data-h]');if(r&&!e.target.closest('input,textarea')){e.preventDefault();if(open!==r)peek(r);mute=e.pointerType==='mouse'?0:1}});
+ // Lifting the finger after a swipe is not a tap.
+ document.addEventListener('click',e=>{if(mute&&e.detail){e.stopPropagation();e.preventDefault()}mute=0},true)}
+// Return puts the keyboard away, so the buttons at the bottom show.
+document.addEventListener('keydown',e=>{if(APP&&e.key==='Enter'&&e.target.matches('input[data-f]'))e.target.blur()});
 let tx=null;
 document.addEventListener('touchstart',e=>{tx=e.target.closest('.flow')?e.touches[0].clientX:null},{passive:true});
 document.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx,P=e.target.closest('.pane');if(P&&!P.closest('.scrolls')&&Math.abs(dx)>50)page(V[P.closest('[data-dev]').dataset.dev],P,dx<0?1:-1)},{passive:true});
