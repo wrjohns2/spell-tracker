@@ -133,6 +133,29 @@ function subText(pages){
   prev=l}
  tail(f);
  return{n:nm?titled(nm.t.replace(/^\W+|\W+$/g,'')):'',cls:ci>=0?ONLYCLASS.exec(top[ci].t)[1].toLowerCase():'',spells:S.map(([lv,t])=>[lv,t.split(/[,;]/).map(x=>x.replace(/^\W+|[^A-Za-z)]+$/g,'').trim()).filter(x=>x.length>2)]),feats:F.map(f=>({lv:f.lv,n:f.n,x:f.P.join('\n\n')}))}}
+// A stat block, from a screen or a page with two columns. The lines of one entry are joined, and each new entry starts a line.
+function palText(pages){
+ const L=pages.flatMap(({words,H})=>columns(words).flatMap(W=>linesOf(W,H).filter(l=>/[A-Za-z0-9]/.test(l.t)&&!phoneBar(l)))).map(l=>({h:l.h,t:dice(l.t.replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/^[\s|*•·~_-]+(?=[A-Za-z])/,'').replace(/\s+/g,' ').trim()).replace(/^([A-Z][A-Za-z' ]{2,40}),(?= (?:[A-Z][a-z]+ Saving Throw|Melee|Ranged)\b)/,'$1.')})).filter(l=>l.t);
+ const R={n:'',m:'',ac:'',hp:'',sp:'',ini:'',x:''},all=L.map(l=>l.t).join('\n'),SIZE=/^(?:tiny|small|medium|large|huge|gargantuan)\b.*\b(?:aberration|beast|celestial|construct|dragon|elemental|fey|fiend|giant|humanoid|monstrosity|ooze|plant|undead)/i;let m;
+ if(m=/\b(?:AC|Armor Class)\W{0,3}(\d{1,2})\b/i.exec(all))R.ac=m[1];if(m=/\b(?:HP|Hit Points)\W{0,3}(\d{1,4})\b/.exec(all))R.hp=m[1];if(m=/\bInitiative\W{0,2}([+-]?\d+(?: ?\(\d+\))?)/i.exec(all))R.ini=m[1].replace(/^(?=\d)/,'+');
+ const s=L.findIndex(l=>SIZE.test(l.t));if(s>=0)R.m=L[s].t;
+ const nm=L.slice(0,s>=0?s:4).filter(l=>/[A-Za-z]{3}/.test(l.t)&&l.t.length<60&&!/^(AC|HP|Speed|Armor|Hit)\b/.test(l.t)).sort((a,b)=>b.h-a.h)[0];if(nm)R.n=titled(nm.t.replace(/^\W+|[^A-Za-z)]+$/g,''));
+ // Ability scores: "STR 21 +5 +5", or six names with six scores under them.
+ const A=['STR','DEX','CON','INT','WIS','CHA'],ab={},num=t=>+t.replace(/[−–—]/,'-');
+ for(const x of all.matchAll(/\b(STR|DEX|CON|INT|WIS|CHA)[a-z]*\W{0,3}(\d{1,2})\b(?:[ (|]*([+−–—-]\d{1,2})[ )|]*([+−–—-]\d{1,2})?)?/gi)){const k=x[1].toUpperCase();if(!ab[k])ab[k]=[+x[2],x[4]&&Math.abs(num(x[4])-Math.floor((x[2]-10)/2))<13?num(x[4]):null]}
+ if(Object.keys(ab).length<4&&(m=/STR\W+DEX\W+CON\W+INT\W+WIS\W+CHA\W*\n([^\n]*)/i.exec(all))){const N=[...m[1].matchAll(/(\d{1,2})\s*\(/g)].map(x=>+x[1]);if(N.length===6)A.forEach((k,i)=>{ab[k]=[N[i],null]})}
+ const sg=n=>(n<0?'-':'+')+Math.abs(n),X=A.filter(k=>ab[k]).map(k=>{const mo=Math.floor((ab[k][0]-10)/2);return`${k} ${ab[k][0]} ${sg(mo)} ${sg(ab[k][1]??mo)}`});
+ const SEC=/^(traits|actions|bonus actions|reactions|legendary actions)\W*$/i,ROW=/^(Skills|Vulnerabilities|Resistances|Immunities|Gear|Senses|Languages|CR|Challenge|Saving Throws|Damage \w+|Condition \w+)\b/,DROP=/^(?:(?:AC|Armor Class|HP|Hit Points|Initiative)\b|(?:MOD\W*|SAVE\W*)+$|(?:(?:STR|DEX|CON|INT|WIS|CHA)\W*\d))/i;
+ let on='';const O=[];for(const{t}of L.slice(s>=0?s+1:0)){
+  if(/^Speed\b/i.test(t)){R.sp=t.replace(/^Speed\W*/i,'');on='sp';continue}
+  if(DROP.test(t)||/^STR\W+DEX/i.test(t)||/^(?:\W*\d+\W*\([+−–-]?\d+\)){3,}/.test(t)){on='';continue}
+  if(SEC.test(t)){O.push(titled(t.replace(/\W+$/,'')));on='';continue}
+  if(ROW.test(t)){O.push(t);on='x';continue}
+  const e=palEntry(t);if(e&&(on!=='x'||/[.!?:)"]$/.test(O.at(-1)))){O.push(t);on='x';continue}
+  if(on==='sp'){R.sp+=' '+t;continue}
+  if(on==='x'){O[O.length-1]=/\b(foot|mile|\d+)-$/.test(O.at(-1))?O.at(-1)+t:/[a-z]-$/.test(O.at(-1))?O.at(-1).slice(0,-1)+t:O.at(-1)+' '+t;continue}
+  if(O.length){O.push(t);on='x'}}
+ R.x=[...X,...O].join('\n');return R}
 // How often a feature can be used, when its text says so.
 function usesIn(x){const t=String(x).replace(/\s+/g,' ').replace(/’/g,"'");let m,q='';
  if(m=/number of times equal to (?:your |half your )?(proficiency bonus|(?:strength|dexterity|constitution|intelligence|wisdom|charisma) modifier)/i.exec(t))q=m[1].toLowerCase().replace(' modifier','');
@@ -156,4 +179,4 @@ async function shotWords(w,file){
  // Small text reads better enlarged.
  const h=med(r.words.map(o=>o.y1-o.y0));if(h&&h<17){const z=Math.min(3,28/h,Math.sqrt(12e6/area));if(z>1.2)r=await go(z)}
  return r}
-return{alike,itemText,subText,usesIn,lines:(w,H)=>linesOf(w,H).filter(l=>!phoneBar(l)),readPage,shotSpells,shotWords,reader,tell,stop,dice}})();
+return{alike,itemText,subText,palText,usesIn,lines:(w,H)=>linesOf(w,H).filter(l=>!phoneBar(l)),readPage,shotSpells,shotWords,reader,tell,stop,dice}})();

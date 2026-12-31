@@ -70,8 +70,8 @@ const layoutOf=()=>{if(laid===null)relayout();return laid};
 // A phone on its side: tabs on the left, then hit points and slots where there is room (2), then the page as wide as it is upright.
 const flatOf=()=>{if(!APP||layoutOf()||innerWidth<560||innerWidth<=innerHeight)return 0;const e=getComputedStyle(document.querySelector('.scr'));return innerWidth-parseFloat(e.paddingLeft)-parseFloat(e.paddingRight)>=720?2:1};
 // The tab that an open editor or detail page belongs to.
-const baseOf=v=>{let t=v.tab;for(let i=0;i<8;i++){const n={edit:v.ret,stat:v.from,hidden:v.from,meta:v.from,add:'choose',paste:'choose',feat:'char',srd:'sheet',scroll:'track',res:'track',scp:v.scf?.from}[t];if(!n)break;t=n}return t};
-const TOPEN=new Set('res hidden stat cnew inew enew anew bnew bren fnew mnew dnew dedit kedit sedit redit eedit aedit fedit mhedit medit gedit srcedit meta srd scopen scp scedit see menu featlist open add paste pasteFor edit gtog ftog5 cnd rlask'.split(' '));
+const baseOf=v=>{let t=v.tab;for(let i=0;i<8;i++){const n={edit:v.ret,stat:v.from,hidden:v.from,meta:v.from,add:'choose',paste:'choose',feat:'char',srd:'sheet',scroll:'track',res:'track',pal:'track',padd:v.pfrom||'track',scp:v.scf?.from}[t];if(!n)break;t=n}return t};
+const TOPEN=new Set('pal padd pedit pnew res hidden stat cnew inew enew anew bnew bren fnew mnew dnew dedit kedit sedit redit eedit aedit fedit mhedit medit gedit srcedit meta srd scopen scp scedit see menu featlist open add paste pasteFor edit gtog ftog5 cnd rlask'.split(' '));
 const V=Object.fromEntries(Object.keys(DEV).map(id=>[id,{id,tab:'track',pg:{},lvl:{}}]));
 if(!(st.v>=4)){st.size='a';st.look='lcd'}st.v=5;
 const ch=()=>st.chars[st.cur];
@@ -184,6 +184,7 @@ function vDetail(v){
  if(c.id==='wizard'&&s.l&&!alwaysPrepared(c).includes(s.n))h+=`<div class="act"><button data-a="book" data-n="${esc(s.n)}">${inBook(c,s)?'Take it out of the spellbook':'Put it in the spellbook'}</button></div>`;
  if(isIn&&!c.ex&&s.l&&!c.sub&&c.lv>=3){const w=(c.alw||[]).includes(s.n);if(w||!alwaysPrepared(c).includes(s.n))h+=`<div class="act"><button data-a="alwt">${w?'Stop always preparing it':`Always prepared, from ${esc(c.subn||'my subclass')}`}</button></div>`}
  if(isIn&&APP)h+=`<div class="act"><button data-a="${isHid(spKey(c,s))?'unhide':'hide'}" data-k="${esc(spKey(c,s))}" data-n="${esc(s.n)}">${isHid(spKey(c,s))?'Show on the Spells tab again':'Hide from the Spells tab'}</button></div>`;
+ {const to=palFor(s.n);if(to&&isIn)h+=`<div class="act"><button data-a="padd" ${to} data-l="${ch().con.find(x=>x.n===s.n)?.lv||(opts.find(x=>x.src+x.lv===v.lvl[c.id+s.n])||defaultOption(c,opts))?.lv||s.l}">Add what it brings to Track</button></div>`}
  if(s.own)h+=`<div class="act">${isBlank(s)?`${APP?'<button class="go" data-a="shot">Add from a screenshot</button>':''}<button${APP?'':' class="go"'} data-a="pasteFor">Paste its description</button>`:''}<button data-a="edit">Edit this spell</button><button data-a="del">Delete for every character</button></div>`;
  return h}
 // Casting time, in the four groups that matter at the table. A spell with two casting times is in both.
@@ -405,12 +406,91 @@ function vEdit(v){const d=v.draft,K=d.kind,N='inputmode="numeric"';
   (/adv|dis/.test(d.op)?chips('Applies to',Object.keys(ROLLS),d.to)+chips('One save',ABIL.map(x=>'save:'+x),d.to)+chips('One skill',Object.keys(SKILL).map(x=>'skill:'+x),d.to)+'<p><small>For something narrower, such as saves against poison, use Defenses.</small></p>':chips('Applies to',[...new Set([...Object.keys(TARGETS),...d.to.filter(k=>!ROLLS[k]&&!k.startsWith('abil:'))])],d.to)+chips('Ability scores',ABIL.map(a=>'abil:'+a),d.to)+'<p><small>This changes the score, such as 18, and its modifier follows.</small></p>')+(d.op==='add'&&ch().imp?'<div class="cap">Already part of the numbers on your sheet</div>'+segs('inc',[['0','No, add it'],['1','Yes, it is in them']],d):'')+onlyWhile(d)+ends(d.k!==undefined&&'Delete this bonus');
   if(K==='def')return h(d.k===undefined?'Add a defense':'Edit this defense')+segs('t',Object.entries(DEFS).map(([k,x])=>[k,x[1]]),d,'cset','two')+(/adv|dis/.test(d.t)?'':chips('Damage',HARM,d.to))+chips('Conditions and effects',STATE,d.to)+field(d,'q','Anything else','placeholder="Spells, being knocked prone"')+field(d,'n','What it is from','placeholder="Dwarven Resilience"')+onlyWhile(d)+ends(d.k!==undefined&&'Delete this defense');
   if(K==='scan')return vScan(d,h);
+  if(K==='pal')return vPedit(v,h);
   if(K==='sub')return h('Edit this subclass')+(APP?'<div class="act"><button data-a="subshot">Read it from pictures of its page</button></div><p><small>A screenshot or photo from the book. It finds the features, their uses and the spells, and shows them to you before anything is saved.</small></p>':'')+field(d,'n','Name','placeholder="Forge Domain"')+(canCast(d)?'<div class="cap">This subclass casts spells</div>'+segs('cast',[['','No'],['1','Yes, one-third casting']],d)+(d.cast?'<div class="cap">Picks spells from the list of</div>'+segs('cl',OWNERS.map(k=>[k,cap(k)]),d,'cset','own9')+'<div class="cap">Casts with</div>'+segs('ca',INT_WIS_CHA.map(x=>[x,x]),d)+'<p><small>It gets cantrips, spells and slots like an Eldritch Knight, from level 3.</small></p>':''):'')+(CLASSES[d.id].prep||d.cast||d.own?`<label>Spells it always prepares, one per line<textarea data-f="x" rows="8">${esc(d.x)}</textarea></label><p><small>These are always ready and do not count toward your prepared spells. List only the ones you have at your level.</small></p>`:'')+'<p><small>Its features go on the Features tab, and anything with limited uses goes on Track.</small></p>'+ends(false);
   if(K==='cls'){const std=OWNPREP[d.ty]?.[d.lv-1],num=(l,k,v)=>`<div class="step"><span>${l}</span><div><button data-a="kstep" data-k="${k}" data-d="-1" aria-label="${l}, less">−</button><b>${v}</b><button data-a="kstep" data-k="${k}" data-d="1" aria-label="${l}, more">+</button></div></div>`;
    return h(d.n?'Edit this class':'Set up your own class')+field(d,'n','Name','maxlength="40" placeholder="Blood Hunter"')+'<div class="cap">Hit die</div>'+segs('hd',[6,8,10,12].map(x=>[x,'d'+x]),d)+'<div class="cap">Casts spells</div>'+segs('ty',[['','No'],['full','Fully, like a cleric'],['half','Half, like a paladin'],['third','A third, from level 3']],d,'cset','two')+(d.ty?'<div class="cap">Picks spells from the list of</div>'+segs('cl',[...OWNERS.map(k=>[k,cap(k)]),['','None']],d,'cset','own9')+'<div class="cap">Casts with</div>'+segs('ca',INT_WIS_CHA.map(x=>[x,x]),d)+num('Cantrips','cn',d.cn)+(std?num(`Spells prepared at level ${d.lv}`,'pd',Math.max(1,std+d.pd))+'<p><small>This starts at the usual number for that kind of caster, and moves with your level.</small></p>':'')+`<label>Other spells on its list, one per line<textarea data-f="ml" rows="6">${esc(d.ml)}</textarea></label><p><small>For spells the list above does not have. You still choose which ones to prepare.</small></p>`:'')+'<p><small>Its features go on the Features tab, and anything with limited uses goes on Track.</small></p>'+ends(false)}
   if(K==='src')return h(d.move?'Move this spell':'Edit this item’s spells')+(d.move?`<p>${esc(d.move)} is under “${esc(d.was)}”.</p>${ch().gear.filter(g=>'gear:'+g.k!==d.id).length?'<div class="cap">Move it to</div>'+segs('dest',[...ch().gear.filter(g=>'gear:'+g.k!==d.id).map(g=>[esc(g.k),esc(g.n)]),['','A new source']],d):''}`:'')+
   (d.dest?'':field(d,'n',d.move?'Name of the new source':'Name','placeholder="Dragon-Touched Focus"')+'<div class="cap">Uses of each spell, without a slot</div>'+segs('uses',[[0,'None'],[1,1],[2,2],[3,3],['w','At will']],d)+'<p><small>To give one spell a different number, tap it on Track.</small></p><div class="cap">Comes back on</div>'+segs('back',BACKSEG,d)+'<div class="cap">Can also use your own slots</div>'+segs('slots',[[0,'No, only this'],[1,'Yes']],d)+'<div class="cap">Casts with</div>'+segs('ab',INT_WIS_CHA.map(x=>[x,x]),d))+ends(!d.move&&'Delete this item and its spells');
  return''}
+/* companions: pets and summons. The text of a stat block is read in pals.js */
+// Whose numbers a summon uses: the class that has the spell, else the only or first one that casts.
+function palCaster(n){const r=readyAll().find(r=>r.s.n===n)?.c||casters()[0]||extras()[0];return r?{...stat(r),m:mod(r)}:{atk:profBonus(ch()),dc:8+profBonus(ch()),m:0}}
+const palsOf=c=>c.pals||[],palBy=(id,c=ch())=>palsOf(c).find(p=>p.id===+id),palRow=b=>({n:b[0],m:b[1],ac:b[2],ini:b[3],hp:b[4],hd:b[5],sp:b[6],x:b[7]}),crOf=x=>(/^CR (\S+)/m.exec(x)||[])[1]||'';
+const palUp=p=>p.M.filter(o=>o.h>0).length,palBoth=p=>p.M.length>1;
+// Words that have a rule on the Reference tab open it.
+const PWORD=/\b(Blinded|Charmed|Deafened|Exhaustion|Frightened|Grappled|Incapacitated|Invisible|Paralyzed|Petrified|Poisoned|Prone|Restrained|Stunned|Unconscious|Difficult Terrain|Opportunity Attacks?|Blindsight|Darkvision|Tremorsense|Truesight|(?:Dash|Disengage|Dodge|Hide|Search|Help|Influence|Study)(?= action))\b/g;
+const palRule=n=>{for(const g of REFS){const o=g[2].find(o=>o[0]===n||o[0]===n+'s');if(o)return o}};
+const palText=t=>esc(t).replace(PWORD,w=>`<button class="rw" data-a="prule" data-n="${w}">${w}</button>`).replace(/\b((?:Melee or Ranged|Melee|Ranged) Attack Roll:|Hit:|Miss:|Hit or Miss:|(?:First |Second |Third )?Failure(?: or Success)?:|Success:|Trigger:|Response(?:&#8212;[^:.]{1,60})?:|(?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw:)/g,'<i>$1</i>');
+// The stat block itself, laid out like a printed one.
+function palBlock(p){const R=palRead(p.x),A=['STR','DEX','CON','INT','WIS','CHA'].filter(a=>R.ab[a]);
+ return`<div class="pb"><p><b>AC</b> ${p.ac}</p><p><b>HP</b> ${p.hp}${p.hd?` (${esc(p.hd)})`:''}</p>${p.sp?`<p><b>Speed</b> ${esc(p.sp)}</p>`:''}${p.ini?`<p><b>Initiative</b> ${esc(p.ini)}</p>`:''}
+ ${A.length?`<div class="pab">${A.map(a=>{const[s,m,v]=R.ab[a];return`<div><small>${a}</small><b>${s}</b><span>${sg(m)}<small> save ${sg(v)}</small></span></div>`}).join('')}</div>`:''}
+ ${R.rows.map(([k,t])=>`<p><b>${esc(k)}</b> ${k==='Skills'||k==='CR'||k==='Languages'?esc(t):palText(t)}</p>`).join('')}
+ ${R.S.map(s=>`${s.t?`<h3>${esc(s.t)}</h3>`:''}${s.E.map(e=>`<p>${e.n?`<b>${esc(e.n)}.</b> `:''}${e.P.map(palText).join('</p><p>')}</p>`).join('')}`).join('')}</div>`}
+// Track: one card for each kind of creature. Several of the same kind share it, each with its own hit points.
+function palPad(v,p){const q=v.pp,w=q.k==='heal'?'Heal':'Damage',n=q.n||'0';return`<div class="pad"><output aria-live="polite">${w}${palBoth(p)?` to number ${q.m+1}`:''} <b>${n}</b></output><div class="keys">${[1,2,3,4,5,6,7,8,9,0].map(x=>`<button data-a="pkey" data-v="${x}">${x}</button>`).join('')}</div><div class="${palBoth(p)?'tri3':'half'}"><button data-a="ppx">Cancel</button>${palBoth(p)?`<button data-a="ppok" data-all="1" ${+q.n?'':'disabled'}>To all</button>`:''}<button class="go" data-a="ppok" ${+q.n?'':'disabled'}>${w} ${q.n||''}</button></div></div>`}
+function palBody(v,p){const many=palBoth(p),U=palUses(p.x);
+ return p.M.map((o,i)=>{const at=`data-p="${p.id}" data-m="${i}"`,w=many?` number ${i+1}`:'',on=v.pp&&v.pp.p===p.id&&v.pp.m===i,cs=v.pc===p.id+'|'+i;
+  return`<div class="pm${o.h?'':' out'}"><div class="pl">${many?`<b>${i+1}</b>`:''}<div class="bar1" aria-hidden="true"><i style="width:${o.h/p.hp*100}%"></i></div><b>${o.h}<small> of ${p.hp}</small></b></div>
+  ${on?palPad(v,p):`<div class="tri3 q3">${o.h?`<button data-a="ppad" ${at} data-k="hurt" aria-label="Damage${w}">Damage</button>`:`<button data-a="pgone" ${at} aria-label="Remove${w}">Remove</button>`}<button data-a="ppad" ${at} data-k="heal" aria-label="Heal${w}">Heal</button><button data-a="pconds" ${at} aria-expanded="${cs}" aria-label="Conditions${w}">Conditions</button></div>`}
+  ${cs?`<div class="seg pickn pcs" role="group" aria-label="Conditions">${COND.map(([n])=>`<button data-a="pcond" ${at} data-n="${n}" aria-pressed="${o.c.includes(n)}">${n}</button>`).join('')}</div>`:''}
+  ${o.c.length&&!cs?`<p class="pcl">${o.c.map(n=>`<button class="rw" data-a="prule" data-n="${n}">${n}</button>`).join(', ')}</p>`:''}
+  ${U.map((u,k)=>`<div class="slots pu"><span>${esc(u.n)}<small>${u.s}</small></span><div>${boxes(u.q,Math.min(u.q,o.u[u.n]||0),`data-a="puse" ${at} data-k="${k}"`,u.n+w)}</div></div>`).join('')}</div>`}).join('')}
+const palLine=p=>[p.k&&p.k!==p.n?p.k:p.m.split(',')[0],'AC '+p.ac,palBoth(p)?`${palUp(p)} of ${p.M.length} standing`:p.s?`with ${p.s}`:''].filter(Boolean).join(', ');
+const vPals=(v,c=ch())=>palsOf(c).length?head('Companions','padd','Add')+palsOf(c).map(p=>`<div class="pal"><div class="slots" ${APP?`data-h="pal" data-hn="${esc(p.n)}" data-l="${p.s?'pbye':'pdel'}" data-li="${p.id}" data-ll="${p.s?'Dismiss':'Remove'}"`:''}><button class="nmb" data-a="pal" data-i="${p.id}"><b>${esc(p.n)}</b><small>${esc(palLine(p))}</small></button></div>${palBody(v,p)}</div>`).join(''):'';
+const palAdd=c=>palsOf(c).length?'':'<div class="act"><button data-a="padd">Add a companion</button></div><p><small>A pet, a familiar, a mount or something you summon.</small></p>';
+// Its own page. On a tablet the card stays in view beside it, so it is not repeated.
+function vPal(v){const p=palBy(v.pi);return`<h2>${esc(p.n)}</h2><p>${p.k&&p.k!==p.n?esc(p.k)+'. ':''}${esc(p.m)}</p>${p.s?`<p><small>Leaves when your concentration on ${esc(p.s)} ends.</small></p>`:''}${wide?'':`<div class="pal">${palBody(v,p)}</div>`}${palBlock(p)}<div class="act"><button data-a="pedit" data-i="${p.id}">Edit this companion</button><button data-a="${p.s?'pbye':'pdel'}" data-i="${p.id}">${p.s?'Dismiss':'Remove'}</button></div>`}
+// Adding one: from the free rules, from pictures, or typed in.
+const PKIND=[['','All'],['spell','From a spell'],['Beast','Beasts'],['Undead','Undead'],['Construct','Constructs'],['Celestial','Celestials'],['Fey','Fey'],['Fiend','Fiends'],['Elemental','Elementals'],['Dragon','Dragons'],['x','Others']];
+const palFind=(s,t)=>{const W=s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),ok=n=>{const N=n.toLowerCase().split(/[^a-z0-9]+/);return W.every(w=>N.some(x=>x.startsWith(w)))},ty=m=>t==='x'?!/Beast|Undead|Construct|Celestial|Fey|Fiend|Elemental|Dragon/.test(m):m.includes(t);
+ return[...PALS.filter(o=>ok(o.n+' '+o.s)&&(!t||t==='spell'||ty(o.t))).map(o=>({n:o.n,l:o,sub:`${o.s}, level ${o.l}${o.l<9?'+':''} spell`})),...(t==='spell'?[]:BEASTS.filter(b=>ok(b[0])&&(!t||ty(b[1].split(',')[0]))).map(b=>({n:b[0],b,sub:`${b[1].split(',')[0]}, CR ${crOf(b[7])}, AC ${b[2]}, ${b[4]} HP`})))]};
+function palPick(q){if(!q.n)return null;const o=PALS.find(o=>o.n===q.n);if(!o){const b=BEASTS.find(b=>b[0]===q.n);return b?palRow(b):null}
+ const l=Math.max(o.l,Math.min(9,q.l||0)),va=o.v?.includes(q.va)?q.va:o.v?.[0],r=o.b({...palCaster(o.s),q:l,va});return{n:r.nm||o.n,hd:'',...r,sp:r.sp,o,q:l,va}}
+const palTie=q=>q.s!==undefined?q.s:PALS.find(o=>o.n===q.n&&o.con)?.s||'';
+function palOpen(v){const q=v.pal,r=palPick(q),o=r.o,L=[...new Set([...(o?.con?[o.s]:[]),...ch().con.map(x=>x.n)])],step=(l,k,n,a)=>`<div class="step"><span>${l}</span><div><button data-a="pstep" data-k="${k}" data-d="-1" aria-label="${a}, less">−</button><b>${n}</b><button data-a="pstep" data-k="${k}" data-d="1" aria-label="${a}, more">+</button></div></div>`,seg=(l,k,O,at)=>`<div class="cap">${l}</div><div class="seg" style="margin-bottom:8px">${O.map(([x,t])=>`<button data-a="pset" data-k="${k}" data-v="${esc(x)}" aria-pressed="${at===x}">${esc(t)}</button>`).join('')}</div>`;
+ return`<div class="eqx srdx"><label>Its name<input data-pf="nm" maxlength="60" value="${esc(q.nm||'')}" placeholder="${esc(r.n)}" autocomplete="off"></label>${o?step('Spell level','l',r.q,'Spell level'):''}${o?.v?seg(o.vl,'va',o.v.map(x=>[x,x]),r.va):''}${step('How many','q',q.q||1,'How many')}${L.length?seg('It stays until','s',[['','I remove it'],...L.map(n=>[n,n+' ends'])],palTie(q)):''}${palBlock(r)}</div>`}
+function palList(v){const q=v.pal,L=palFind(q.f,q.t);return`<p class="srdn" role="status"><small>${BEASTS.length?L.length===1?'1 creature':L.length+' creatures':'Loading the creatures…'}</small></p>`+L.map(o=>{const on=q.n===o.n;return`<div class="slots"><button class="nmb" data-a="ppick" data-n="${esc(o.n)}" aria-pressed="${on}"><b>${esc(o.n)}</b><small>${esc(o.sub)}</small></button><span aria-hidden="true" class="tick">${on?'✓':''}</span></div>${on?palOpen(v):''}`}).join('')+(L.length||!BEASTS.length?'':'<p>Nothing matches. Try fewer letters or another kind. A creature that is not in the free rules can come from a screenshot, or be typed in.</p>')}
+const vPadd=v=>`${v.pal.n?'':`<div class="act half"><button data-a="pnew">Type one in</button>${APP?'<button data-a="pshot">From screenshots</button>':''}</div>`}<div data-padl="1">${palList(v)}</div>`,
+ palTop=v=>`<label class="sq"><span class="vh">Name of the creature</span><input type="search" data-pq="1" value="${esc(v.pal.f)}" placeholder="Name of the creature" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">${CLR}</label><div class="seg srdk" role="group" aria-label="Kind of creature">${PKIND.map(([k,t])=>`<button data-a="pkind" data-v="${k}" aria-pressed="${v.pal.t===k}">${t}</button>`).join('')}</div>`,
+ palFoot=v=>{const r=palPick(v.pal);return`<div class="act half"><button data-a="back">Cancel</button><button class="go" data-a="pput" ${r?'':'disabled'}>${r?`Add ${v.pal.q>1?v.pal.q+' × ':''}${esc(v.pal.nm||r.n)}`:'Add'}</button></div>`};
+const vPedit=(v,h)=>{const d=v.draft,N='inputmode="numeric"';return h(d.k===undefined?'Add a companion':'Edit this companion')+(APP?'<div class="act"><button data-a="pshot">Read it from screenshots</button></div>':'')+field(d,'n','Name')+`<div class="half">${field(d,'hp','Hit points when full',N)}${field(d,'ac','AC',N)}</div>`+field(d,'m','Size and kind','placeholder="Large Beast"')+`<div class="half">${field(d,'sp','Speed','placeholder="30 ft."')}${field(d,'ini','Initiative','placeholder="+2 (12)"')}</div>${field(d,'q','How many',N)}<label>The rest of its stat block<textarea data-f="x" rows="${Math.min(22,Math.max(9,Math.ceil(String(d.x).length/42)))}" placeholder="STR 16 +3 +3&#10;Senses Darkvision 60 ft.&#10;Actions&#10;Bite. Melee Attack Roll: +5…">${esc(d.x)}</textarea></label><p><small>Only a name and hit points are needed. Put each ability score, heading and action on its own line. An action whose name ends in (Recharge 5–6) or (3/Day) gets boxes to tick on Track.</small></p>`};
+const palNew=(c,o,q)=>{const p={id:Math.max(0,...palsOf(c).map(p=>p.id))+1,n:o.n,k:o.k||'',m:o.m||'',ac:o.ac,hp:o.hp,hd:o.hd||'',sp:o.sp||'',ini:o.ini||'',x:o.x||'',M:Array.from({length:q},()=>({h:o.hp,c:[],u:{}}))};if(o.s){p.s=o.s;if(c.con.some(x=>x.n===o.s))p.w=1}(c.pals??=[]).push(p);return p};
+const palGo=(c,id)=>{const i=palsOf(c).findIndex(p=>p.id===+id);if(i>=0)c.pals.splice(i,1);if(c.pals&&!c.pals.length)delete c.pals};
+const palEdit=p=>({kind:'pal',k:p.id,n:p.n,m:p.m,ac:String(p.ac),hp:String(p.hp),sp:p.sp,ini:p.ini,q:String(p.M.length),x:p.x});
+const palFor=n=>{const o=PALS.find(o=>o.s===n);return o?`data-n="${o.n}"`:{'Find Familiar':'data-t="Beast"','Animate Dead':'data-t="Undead"','Create Undead':'data-t="Undead"'}[n]||''};
+const palPass={
+ pal(v,d){v.pi=+d.i;v.pg['pal'+d.i]=0;v.tab='pal'},
+ padd(v,d){v.pfrom=v.tab==='spells'||v.tab==='choose'?v.tab:'track';v.pal={f:'',t:'',q:1,...(d?.n?{n:d.n,f:d.n,l:+d.l||0}:d?.t?{t:d.t}:{})};v.pg.padd=0;v.tab='padd'},
+ prule(v,d){const o=palRule(d.n);if(o)say(o[0],o[1])},
+ pkind(v,d){v.pal.t=d.v;v.pal.n=null;v.pg.padd=0},ppick(v,d){const q=v.pal;v.pal={f:q.f,t:q.t,q:1,n:q.n===d.n?null:d.n}},pset(v,d){v.pal[d.k]=d.v},
+ pstep(v,d){const q=v.pal,o=PALS.find(o=>o.n===q.n),n=+d.d;if(d.k==='q')q.q=Math.max(1,Math.min(30,(q.q||1)+n));else q.l=Math.max(o.l,Math.min(9,Math.max(o.l,q.l||0)+n))},
+ pnew(v){const f=v.pal?.f||'';edit(v,{kind:'pal',n:f.replace(/^./,x=>x.toUpperCase()),m:'',ac:'',hp:'',sp:'',ini:'',q:'1',x:''});v.ret='track'},
+ pedit(v,d){edit(v,palEdit(palBy(d.i)))},pshot(v){if(v.tab!=='edit')palPass.pnew(v);v.shotFor='pal';$('shot').click()},
+ ppad(v,d){v.pp={p:+d.p,m:+d.m,k:d.k,n:''};v.pc=null},pkey(v,d){v.pp.n=String(+(v.pp.n+d.v)).slice(0,3)},ppx(v){v.pp=null},
+ pconds(v,d){const k=d.p+'|'+d.m;v.pc=v.pc===k?null:k;v.pp=null}};
+const palAct={
+ pput(v){const c=ch(),q=v.pal,r=palPick(q);if(!r)return;const n=(q.nm||'').trim()||r.n,k=Math.max(1,q.q||1);mark(`${n} added${k>1?`, ${k} of them`:''}.`);palNew(c,{...r,n,k:q.nm&&n!==r.n?r.n:'',s:palTie(q)},k);v.tab='track'},
+ ppok(v,d){const p=palBy(v.pp.p),n=+v.pp.n,k=v.pp.k,L=d.all?p.M:[p.M[v.pp.m]],i=v.pp.m;v.pp=null;const T=k==='heal'?L:L.filter(o=>o.h>0||!d.all);mark('');for(const o of T)o.h=k==='heal'?Math.min(p.hp,o.h+n):Math.max(0,o.h-n);
+  const who=d.all?`Every ${p.n}`:p.n+(palBoth(p)?` ${i+1}`:'');undo.t=k==='heal'?`${who} healed ${n}.`:`${who} took ${n}.`;const out=T.filter(o=>!o.h).length;if(k!=='heal'&&out)undo.t+=palBoth(p)?` ${out===1?'One is':out+' are'} at 0.`:' That is 0 hit points.'},
+ pcond(v,d){const o=palBy(d.p).M[d.m],i=o.c.indexOf(d.n);undo=null;i<0?o.c.push(d.n):o.c.splice(i,1)},
+ puse(v,d){const p=palBy(d.p),o=p.M[d.m],u=palUses(p.x)[d.k],n=Math.min(u.q,o.u[u.n]||0);undo=null;o.u[u.n]=+d.i<u.q-n?n+1:n-1;if(!o.u[u.n])delete o.u[u.n]},
+ pgone(v,d){const c=ch(),p=palBy(d.p);if(palBoth(p)){mark(`One ${p.n} removed.`);p.M.splice(d.m,1);v.pp=v.pc=null}else act[p.s?'pbye':'pdel'](v,{i:p.id})},
+ pbye(v,d){const p=palBy(d.i);mark(`${p.n} dismissed.`);palGo(ch(),d.i);if(v.tab==='pal')v.tab='track';v.pp=v.pc=null},
+ pdel(v,d){const p=palBy(d.i);mark(`${p.n} removed.`);palGo(ch(),d.i);if(v.tab==='pal')v.tab='track';v.pp=v.pc=null}};
+function palSave(v){const c=ch(),d=v.draft,bad=x=>{v.err=x;v.pg.edit=0},num=(t,a,b)=>/^\s*\d+\s*$/.test(t)&&+t>=a&&+t<=b,n=String(d.n||'').trim().slice(0,60);undo=null;
+ if(!n)return bad('Give it a name.');if(!num(d.hp,1,9999))return bad('Write its hit points as digits.');if(String(d.ac).trim()&&!num(d.ac,1,99))return bad('Write its AC as digits.');if(!num(d.q,1,30))return bad('Write how many as digits, from 1 to 30.');
+ const o={n,m:d.m.trim().slice(0,120),ac:+d.ac||10,hp:+d.hp,sp:d.sp.trim().slice(0,200),ini:d.ini.trim().slice(0,40),x:String(d.x||'').trim().slice(0,30000)},q=+d.q,p=d.k!==undefined&&palBy(d.k);
+ if(!p){mark(`${n} added.`);palNew(c,o,q);v.tab='track';return}
+ mark(`${n} saved.`);for(const x of p.M)x.h=x.h===p.hp?o.hp:Math.min(x.h,o.hp);if(o.hp!==p.hp)p.hd='';if(n!==p.n&&!p.k&&BEASTS.some(b=>b[0]===p.n))p.k=p.n;Object.assign(p,o);if(p.k===p.n)p.k='';
+ while(p.M.length<q)p.M.push({h:p.hp,c:[],u:{}});if(p.M.length>q){const drop=p.M.length-q,dead=p.M.filter(x=>!x.h).slice(0,drop);p.M=p.M.filter(x=>!dead.includes(x)).slice(0,q)}v.pp=v.pc=null;v.tab=v.ret}
+// A long rest fills living companions up. Either rest brings back what recharges.
+function palRest(c,when){const L=[];for(const p of palsOf(c)){const U=palUses(p.x);for(const o of p.M){for(const u of U)if(when==='long'||u.b==='short')delete o.u[u.n];if(when==='long'&&o.h&&o.h<p.hp){o.h=p.hp;if(!L.includes(p.n))L.push(p.n)}}}return L.length?` ${L.join(' and ')} ${L.length>1?'are':'is'} healed too.`:''}
+// When concentration on the spell that brought a companion ends, the app offers to take it off.
+function palWatch(){const c=ch();if(!c)return;const G=[];for(const p of palsOf(c))if(p.s){if(c.con.some(x=>x.n===p.s))p.w=1;else if(p.w)G.push(p)}
+ if(!G.length||!$('report').hidden||yes)return;const s=G[0].s,L=G.filter(p=>p.s===s),N=L.map(p=>p.n).join(' and ');for(const p of L){delete p.s;delete p.w}
+ ask(`Concentration on ${s} ended`,`${N} came with that spell. Keep ${N===L[0].n&&!palBoth(L[0])?'it':'them'} if the spell is still going.`,()=>{const v=V.m||Object.values(V)[0];mark(`${N} dismissed.`);for(const p of L)palGo(c,p.id);if(v.tab==='pal'&&!palBy(v.pi))v.tab='track';all()},`Remove ${N}`);$('rep-x').textContent='Keep'}
 /* the Sheet tab */
 const SUBS=[['stats','Stats'],['atk','Attacks'],['skills','Skills'],['cond','Reference'],['bonus','Bonuses'],['gear','Gear'],['feat','Features'],['about','About']];
 // The app's two rows: what is used in play, then the rest of the sheet. A name in SUBS is a page of the sheet.
@@ -613,7 +693,7 @@ function cleanChar(x){if(x&&typeof x==='object')upgrade(x);
  const nums=(o,b)=>Object.fromEntries(Object.entries(o&&typeof o==='object'?o:{}).slice(0,300).map(([k,v])=>[k,N(v,0,b)]));
  const classes=L(x?.classes).filter(c=>Object.hasOwn(CLASSES,c?.id)).map(c=>({id:c.id,lv:N(c.lv,1,20,1),sub:Object.hasOwn(CLASSES[c.id].subs,c.sub)?c.sub:'',...(c.subn?{subn:T(c.subn,60)}:{}),...(Array.isArray(c.alw)?{alw:L(c.alw).filter(n=>typeof n==='string')}:{}),...(L(c.later).length?{later:L(c.later).map(e=>({lv:N(e?.lv,1,20,20),...(typeof e?.s==='string'?{s:T(e.s,200)}:{n:T(e?.n,200),x:T(e?.x,20000),q:T(e?.q,60),b:BACKS.includes(e?.b)?e.b:'long'})}))}:{}),...(c.cast&&canCast(c)?{cast:1,cl:Object.hasOwn(CLASSES,c.cl)&&CLASSES[c.cl].prep?c.cl:'wizard',ca:ab0(c.ca)}:{}),...(isOwn(c)?{nm:T(c.nm,40),hd:[6,8,10,12].includes(c.hd)?c.hd:8,ty:Object.hasOwn(OWNPREP,c.ty)?c.ty:'',cl:OWNERS.includes(c.cl)?c.cl:'',ca:ab0(c.ca),cn:N(c.cn,0,10),pd:N(c.pd,-15,15),ml:L(c.ml).filter(n=>typeof n==='string'),...(c.src?{src:T(c.src,60)}:{}),...(c.me?{me:1}:{})}:{}),...(c.id==='wizard'?Object.fromEntries(['book','bx'].filter(k=>Array.isArray(c[k])).map(k=>[k,c[k].slice(0,600).filter(n=>typeof n==='string')])):{}),...(c.id==='sorcerer'&&Array.isArray(c.mm)?{mm:META.map(m=>m[0]).filter(n=>c.mm.includes(n))}:{})}));if(!classes.length)return null;
  const s=x.species||{},sid=Object.hasOwn(SPECIES,s.id)?s.id:'Other species',lins=Object.keys(SPECIES[sid].lins||{}),ab=v=>INT_WIS_CHA.includes(v)?v:'Charisma',t=x.tk||{};
- const c={classes,...(Array.isArray(x.bags)?{bags:cleanBags(x.bags)}:{}),abil:Object.fromEntries(ABIL.map(k=>[k,N(x.abil?.[k],-5,10)])),prep:Object.fromEntries(Object.entries(x.prep&&typeof x.prep==='object'?x.prep:{}).slice(0,40).map(([k,v])=>[k,L(v).filter(n=>typeof n==='string')])),
+ const c={classes,...(Array.isArray(x.bags)?{bags:cleanBags(x.bags)}:{}),...(Array.isArray(x.pals)&&x.pals.length?{pals:cleanPals(x.pals)}:{}),abil:Object.fromEntries(ABIL.map(k=>[k,N(x.abil?.[k],-5,10)])),prep:Object.fromEntries(Object.entries(x.prep&&typeof x.prep==='object'?x.prep:{}).slice(0,40).map(([k,v])=>[k,L(v).filter(n=>typeof n==='string')])),
   used:Array.from({length:9},(_,i)=>N(x.used?.[i],0,9)),...(Array.isArray(x.xs)?{xs:Array.from({length:9},(_,i)=>N(x.xs[i],0,9))}:{}),pactUsed:N(x.pactUsed,0,9),arcUsed:nums(x.arcUsed,1),freeUsed:nums(x.freeUsed,99),con:L(Array.isArray(x.con)?x.con:x.con?[x.con]:[]).filter(o=>typeof o?.n==='string').slice(0,3).map(o=>({n:T(o.n),lv:N(o.lv,0,9),...(o.off?{off:1}:{})})),
   gear:L(x.gear).filter(g=>typeof g?.n==='string'&&g.n).map(g=>({k:T(g.k)||T(g.n),n:T(g.n),ab:ab(g.ab),slots:g.slots?1:0,uses:N(g.uses??1,0,9),back:BACKS.includes(g.back)?g.back:'long',...(g.will?{will:1}:{}),...(g.me?{me:1}:{}),...(g.au?{au:1}:{}),...(g.dc?{dc:N(g.dc,1,40,10)}:{}),spells:L(g.spells).filter(n=>typeof n==='string')})),
   exb:nums(x.exb),
@@ -682,7 +762,7 @@ function draw(id){fixBooks();paint();
  flat=flatOf();el.classList.toggle('flat',!!flat);
  if(!st.chars.length||APP&&v.tab==='menu'&&!layoutOf()){el.classList.remove('tab','land');wide='';v.tab='menu';el.innerHTML=`<div class="top"><b>${st.chars.length?'Home':'5e Sheet'}</b><span>${st.chars.length?'<button data-a="tab" data-v="track">Close</button>':''}</span></div>${undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span><button data-a="undo">Undo</button></div>`:''}${flat?(()=>{const h=vMenu(v),i=h.indexOf('<h3>Backup');return`<div class="main two">${pane('menu',h.slice(0,i))}${pane('menu2',h.slice(i))}</div>`})():`<div class="main">${pane('menu',vMenu(v))}</div>`}`;el.querySelectorAll('.pane').forEach(P=>page(v,P,0));return}
  const c=ch(),big=DEV[id].two;wide=APP?layoutOf():'';el.classList.toggle('tab',!!wide);el.classList.toggle('land',wide==='land');
- if(v.tab==='res'&&!resOf(c,v.rs))v.tab='track';if(v.tab==='scroll'&&!scList(v.scr.K)[v.scr.i])v.tab='track';if(v.tab==='meta'&&!sorc(c))v.tab='track';if(v.tab==='scp'&&!scList(v.scf?.K)?.[v.scf?.i])v.tab='track';
+ if(v.tab==='pal'&&!palBy(v.pi)||v.tab==='padd'&&!v.pal)v.tab='track';if(v.tab==='edit'&&v.ret==='pal'&&!palBy(v.pi))v.ret='track';if(v.tab==='res'&&!resOf(c,v.rs))v.tab='track';if(v.tab==='scroll'&&!scList(v.scr.K)[v.scr.i])v.tab='track';if(v.tab==='meta'&&!sorc(c))v.tab='track';if(v.tab==='scp'&&!scList(v.scf?.K)?.[v.scf?.i])v.tab='track';
  const f=document.activeElement,fk=el.contains(f)?JSON.stringify(f.dataset):0;
  if(big&&!v.sel){const r=ready().find(r=>r.s.own)||ready().find(r=>r.s.u);if(r)v.sel={n:r.s.n,c:r.c.id}}
  const p=pact(c),sl=spellSlots(c),left=sl.reduce((t,n,i)=>t+Math.max(0,n-c.used[i]),0);
@@ -693,6 +773,8 @@ function draw(id){fixBooks();paint();
  else if(v.tab==='feat')m=pane('feat',vFeats(),'',DONE);
  else if(v.tab==='hidden')m=pane('hidden',vHidden(v),'',DONE);
  else if(v.tab==='srd')m=pane('srd',`<div data-srd="1">${srdList(v)}</div>`,srdTop(v),srdFoot(v));
+ else if(v.tab==='pal')m=pane('pal'+v.pi,vPal(v),'',DONE);
+ else if(v.tab==='padd')m=pane('padd',vPadd(v),palTop(v),palFoot(v));
  else if(v.tab==='meta')m=pane('meta',vMetaPage(),'',DONE);
  else if(v.tab==='scp')m=pane('scp',`<div data-scl="1">${scRows(v)}</div>`,scTop(v),scFoot(v));
  else if(v.tab==='scroll')m=pane('scroll',vScroll(v),'',DONE);
@@ -701,13 +783,13 @@ function draw(id){fixBooks();paint();
  else if(v.tab==='stat')m=pane('stat:'+v.key,vStat(v),'',DONE);
  else if(wide)m='';
  else if(v.tab==='sheet')m=pane('sh:'+(v.sub||'stats'),vSheet(v),APP?'':vSheetTop(v));
- else if(v.tab==='track')m=big?pane('tr1',vHealth(v)+vSlots()+vRest())+pane('tr2',vUses(v)+vThings(v)):pane('track',(flat===2?'':vHealth(v)+vSlots())+vUses(v)+vRest()+vThings(v));
+ else if(v.tab==='track')m=big?pane('tr1',vHealth(v)+vSlots()+vRest())+pane('tr2',vPals(v)+vUses(v)+vThings(v)+palAdd(c)):pane('track',(flat===2?'':vHealth(v)+vSlots())+vPals(v)+vUses(v)+vRest()+vThings(v)+palAdd(c));
  else if(v.tab==='char')m=pane('char',vChar())+(big?pane('chs',vHealth(v)+vSlots()):'');
  else{const d=()=>pane('d:'+(v.sel?.n||''),vDetail(v));
   const list=()=>v.tab==='choose'?pane('ch:'+chooseState(v).c?.id+(chooseState(v).ls||[]).join('')+(v.tp||'')+(v.kp||'')+(v.kpr||'')+(v.kpd||'')+(v.bk1||''),vChoose(v),APP&&casters().length+extras().length?foldTop(vChooseTop(v),...chSay(v)):vChooseTop(v)):pane('sp'+(v.tf||'')+(v.kf||'')+(v.kfr||'')+(v.kfd||''),vSpells(v),ready().length?(APP?foldTop:x=>x)(timeBar('tf',v.tf)+conBar('kf',v.kf,v.kfr||'')+(bareF()?ndBar('kfd',!!v.kfd):''),spSay(v)):'');
   m=big?list()+d():v.open?d():list()}
  if(wide){drawWide(v,el,c,m);if(fk)[...el.querySelectorAll('button,input,select,textarea')].find(b=>JSON.stringify(b.dataset)===fk)?.focus({preventScroll:true});return}
- const at={edit:v.ret,stat:v.from,hidden:v.from,add:'choose',paste:'choose',feat:'char',srd:'sheet',meta:v.from,scroll:'track',res:'track',scp:v.scf?.from==='sheet'?'sheet':'track'}[v.tab]||v.tab;
+ const at={edit:v.ret==='pal'?'track':v.ret,pal:'track',padd:v.pfrom||'track',stat:v.from,hidden:v.from,add:'choose',paste:'choose',feat:'char',srd:'sheet',meta:v.from,scroll:'track',res:'track',scp:v.scf?.from==='sheet'?'sheet':'track'}[v.tab]||v.tab;
  const isBack=!big&&v.open&&/spells|choose/.test(v.tab),top=`<div class="top">${!big&&v.open&&/spells|choose/.test(v.tab)?`<button data-a="back">‹ Back</button>`:APP?`<button class="who" data-a="menu" aria-label="Home: characters and settings"><b>${esc(c.name||label(c))}</b> ▾</button>`:`<b>${esc(c.name||label(c))}</b>`}<span>${sum}</span></div>`,msgs=(unsaved?'<div class="msg con" role="alert">Changes are not being saved. Storage on this device is full or blocked.</div>':'')+
  (undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span>${undo.keep?`<button data-a="keep">Rolled ${undo.keep}: keep slot</button>`:''}<button data-a="undo">Undo</button></div>`:'')+(c.con.length?`<div class="msg cons"><span>Concentrating${conMax()>1?` ${c.con.length} of ${conMax()}`:''}</span><div>${c.con.map((x,i)=>`<button data-a="drop" data-i="${i}" aria-label="End concentration on ${esc(x.n)}"><b>${esc(x.n)}</b> <span aria-hidden="true">End</span></button>`).join('')}</div></div>`:''),
   body=`<div class="main ${big&&/spells|choose/.test(v.tab)?'two':''}">${m}</div>`,navs=`${(APP?NAV.map(([l,L])=>[l,L.map(([k,t])=>[k,k==='choose'?pickTab():t])]):[['Tabs',[['track','Track'],['sheet','Sheet'],['spells','Spells'],['choose','Prepare'],['char','Character']]]]).map(([l,L])=>`<nav aria-label="${l}">${L.map(([k,t])=>{const sub=APP&&SUBS.some(x=>x[0]===k);return`<button data-a="tab" data-v="${sub?'sheet':k}"${sub?` data-s="${k}"`:''} ${sub?at==='sheet'&&(v.sub||'stats')===k?'aria-current="page"':'':at===k?'aria-current="page"':''}>${t}</button>`}).join('')}</nav>`).join('')}`;
@@ -722,7 +804,7 @@ function vVital(c,v){const d=oneDc(),val=(k,l,f=x=>x)=>`<button class="tile" dat
 function drawWide(v,el,c,sub){const b=baseOf(v),land=wide==='land',S=v.sub||'stats',key=b==='sheet'?TWITH[S]||S:b;
  const sh=S=>vSheet({...v,sub:S,ft:null}),none=t=>`<p>${t}</p>`;let L='',R='',cls='';
  if(v.ft!=null){if(typeof v.ft==='string')v.gi=+v.ft.slice(2);else v.fi=v.ft;v.ft=null}
- if(key==='track'){L=pane('w:use',vUses({...v,tab:'track',rk:v.tab==='res'?null:v.rk})+vRest());R=()=>pane('w:things',vThings(v))}
+ if(key==='track'){L=pane('w:use',vPals(v)+vUses({...v,tab:'track',rk:v.tab==='res'?null:v.rk})+vRest()+palAdd(c));R=()=>pane('w:things',vThings(v))}
  else if(key==='spells'||key==='choose'){
   const seen=v.sel&&source(v.sel.c)&&spell(v.sel.n);if(!seen){const A=ready(),r=A.find(x=>x.s.u)||A[0];v.sel=r?{n:r.s.n,c:r.c.id}:null}
   const f=key==='choose'?vChooseTop(v):ready().length?timeBar('tf',v.tf)+conBar('kf',v.kf,v.kfr||'')+(bareF()?ndBar('kfd',!!v.kfd):''):'',q=chooseState(v),k=key==='choose'?'w:ch'+q.c?.id+(q.ls||[]).join('')+(v.tp||'')+(v.kp||'')+(v.kpr||'')+(v.kpd||'')+(v.bk1||''):'w:sp'+(v.tf||'')+(v.kf||'')+(v.kfr||'')+(v.kfd||''),h=key==='choose'?vChoose(v):vSpells(v);
@@ -765,7 +847,7 @@ function rekey(c,f){for(const k of['lim','freeUsed'])for(const x of Object.keys(
 function mergeSheet(old,N){
  let was={};try{was=tidy(JSON.parse(old.imp))}catch{}
  const id=x=>x.o||x.n,hid=k=>x=>!old.hid.includes(k+':'+id(x)),q=x=>id(x).toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim(),alike=(x,y)=>q(x)===q(y)||q(x)===q({n:y.n}),stale=[];
- if(old.bags)N.bags=old.bags;N.mods=old.mods;N.defs=old.defs;N.exb=old.exb;for(const m of N.classes){const o=old.classes.find(o=>o.id===m.id);if(o&&!m.sub){if(o.subn)m.subn=o.subn;if(o.alw?.length)m.alw=o.alw;if(o.later)m.later=o.later;if(o.cast)Object.assign(m,{cast:1,cl:o.cl,ca:o.ca});else if(o.subn&&canCast(m)){delete m.cast;delete m.cl;delete m.ca}}if(o&&m.id==='wizard'){m.bx=o.bx||[];m.book=[...new Set([...(o.book||[]),...(m.book||[]).filter(n=>!m.bx.includes(n))])]}if(o&&!m.sub&&/^(Eldritch|Arcane)/.test(o.sub))m.sub=o.sub;if(o&&isOwn(m)){m.ml=[...new Set([...(o.ml||[]),...(m.ml||[])])];if(o.me)for(const k of['nm','hd','ty','cl','ca','cn','pd','me'])if(o[k]!==undefined)m[k]=o[k]}if(o?.mm&&!m.mm?.length)m.mm=o.mm}N.hid=old.hid;N.moved=old.moved;
+ if(old.bags)N.bags=old.bags;if(old.pals)N.pals=old.pals;N.mods=old.mods;N.defs=old.defs;N.exb=old.exb;for(const m of N.classes){const o=old.classes.find(o=>o.id===m.id);if(o&&!m.sub){if(o.subn)m.subn=o.subn;if(o.alw?.length)m.alw=o.alw;if(o.later)m.later=o.later;if(o.cast)Object.assign(m,{cast:1,cl:o.cl,ca:o.ca});else if(o.subn&&canCast(m)){delete m.cast;delete m.cl;delete m.ca}}if(o&&m.id==='wizard'){m.bx=o.bx||[];m.book=[...new Set([...(o.book||[]),...(m.book||[]).filter(n=>!m.bx.includes(n))])]}if(o&&!m.sub&&/^(Eldritch|Arcane)/.test(o.sub))m.sub=o.sub;if(o&&isOwn(m)){m.ml=[...new Set([...(o.ml||[]),...(m.ml||[])])];if(o.me)for(const k of['nm','hd','ty','cl','ca','cn','pd','me'])if(o[k]!==undefined)m[k]=o[k]}if(o?.mm&&!m.mm?.length)m.mm=o.mm}N.hid=old.hid;N.moved=old.moved;
  const list=(a,b)=>{const m=a.map(x=>b.find(y=>y.me&&id(y)===id(x))||b.find(y=>y.me&&!a.some(z=>id(z)===id(y))&&alike(x,y))||x);return[...new Set(m),...b.filter(y=>y.me&&!m.includes(y))]};
  // The player's own wording stays. The report names what the sheet has worded differently since the last import.
  for(const x of N.sh.feat){const y=old.sh.feat.find(y=>y.me&&alike(x,y)),w=(was.sh?.feat||[]).find(w=>id(w)===id(x));if(y&&x.x&&(w?w.x!==x.x:y.x!==x.x))stale.push(y.n)}
@@ -836,7 +918,7 @@ function addImported(res){
  const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
  $('report').innerHTML=`<h2>${esc(res.name)} ${old?'is updated':'is imported'}</h2><p>${esc(res.found)}</p>${res.picks?.length?`<p><b>The sheet has different amounts.</b> Pick the ones to keep.</p>${res.picks.map(([k,a,b,l])=>`<div class="coinp" role="group" aria-label="${esc(l)}"><b>${esc(l)}</b>${[[a,'in the app'],[b,'on the sheet']].map(([n,w],i)=>`<button data-coinp="${esc(k)}" data-v="${n}" aria-pressed="${!i}">${n.toLocaleString('en-US')}<small>${w}</small></button>`).join('')}</div>`).join('')}`:''}${res.check.length?`<p><b>Please check</b></p><ul>${li(res.check)}</ul>`:''}<button id="rep-x">Close</button>`;$('report').hidden=false;all()}
 const COINNAME={CP:'Copper',SP:'Silver',EP:'Electrum',GP:'Gold',PP:'Platinum'};
-const fresh1=()=>{for(const v of Object.values(V))Object.assign(v,{sel:null,xp:undefined,open:false,scf:null,pg:{},lvl:{},tab:'track',pad:null,ft:null,cc:0,cls:null,tf:'',tp:'',kf:'',kp:'',kfr:'',kpr:'',kfd:'',kpd:'',bk1:'',mm:null})};
+const fresh1=()=>{for(const v of Object.values(V))Object.assign(v,{sel:null,xp:undefined,open:false,scf:null,pg:{},lvl:{},tab:'track',pad:null,pp:null,pc:null,ft:null,cc:0,cls:null,tf:'',tp:'',kf:'',kp:'',kfr:'',kpr:'',kfd:'',kpd:'',bk1:'',mm:null})};
 $('pdf').addEventListener('change',async e=>{const f=e.target.files[0],R=$('report');e.target.value='';if(!f||!SP.length)return;
  R.hidden=false;R.innerHTML='<p>Reading the sheet…</p>';
  try{addImported(sheetToCharacter(await readSheet(f),SP,tidy,st.lib))}
@@ -844,7 +926,7 @@ $('pdf').addEventListener('change',async e=>{const f=e.target.files[0],R=$('repo
 // Reaching a new highest level refills what comes back on a level up.
 function levelUp(){const c=ch(),n=c&&totalLevel(c);if(c&&n>c.tk.lvl){c.tk.lvl=n;rlClear(c,'level');for(const o of c.tk.own)if(o.back==='level')o.used=0;for(const k in c.freeUsed)if(freeBack(c,k)==='level')delete c.freeUsed[k]}}
 function all(){fixBooks();for(const c of st.chars){byHand(c);grow(c)}
- levelUp();
+ levelUp();palWatch();
  if(APP){draw('m');save();return}
  $('chars').innerHTML=st.chars.map((c,i)=>`<button id="ch-${i}" data-char="${i}" aria-pressed="${i===st.cur}">${esc(c.name?c.name+', '+label(c):label(c))}</button>`).join('');$('drop').hidden=!ch().imp;
  document.querySelectorAll('[data-size]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.size===st.size));
@@ -918,6 +1000,19 @@ async function readItem(v,files){
   const had=String(d.x||'').trim();d.x=r.x;if(!String(d.n||'').trim())d.n=r.n;draw(v.id);
   const L=[];if(r.gap)L.push('Two pictures did not share a line of text, so check for a gap.');if(had)L.push('This took the place of the text that was there. Tap Cancel to keep the old text.');
   say('Check the text, then save',L.map(x=>`<p>${x}</p>`).join(''))}
+ catch(x){if(on())say(x?.friendly||(navigator.onLine===false?'The text reader needs a connection the first time.':'The pictures could not be read.'),'<p>Nothing was changed.</p>')}
+ finally{if(on())SHOT.stop()}}
+// Pictures of a stat block. Everything that was found goes into the form, to check before saving.
+async function readPal(v,files){
+ const R=$('report'),me=++shots,on=()=>me===shots,d=v.draft,pages=[];
+ R.innerHTML='<p id="rep-t" style="font-weight:700">Getting the text reader. The first time, this is a 7 MB download.</p><p>Your pictures are read on this device. They are not sent anywhere.</p><button id="rep-x">Cancel</button>';R.hidden=false;
+ try{const w=await SHOT.reader();if(!on())return;
+  for(let i=0;i<files.length;i++){$('rep-t').textContent=files.length>1?`Reading picture ${i+1} of ${files.length}…`:'Reading the picture…';pages.push(await SHOT.shotWords(w,files[i]));if(!on())return}
+  if(v.tab!=='edit'||v.draft!==d)return void(R.hidden=true);
+  const q=SHOT.palText(pages),miss=[['n','name'],['ac','AC'],['hp','hit points'],['sp','speed']].filter(([k])=>!q[k]).map(x=>x[1]);
+  if(!q.x&&!q.hp)return say('No stat block was found','<p>Nothing was changed. You can still type it in.</p>');
+  const had=String(d.x||'').trim();for(const k of['n','m','ac','hp','sp','ini','x'])if(q[k]&&!(k==='n'&&String(d.n||'').trim()))d[k]=q[k];v.err='';draw(v.id);
+  say('Check the numbers, then save',(miss.length?`<p>Not found: ${miss.join(', ')}.</p>`:'')+(had?'<p>This took the place of the text that was there. Tap Cancel to keep the old text.</p>':''))}
  catch(x){if(on())say(x?.friendly||(navigator.onLine===false?'The text reader needs a connection the first time.':'The pictures could not be read.'),'<p>Nothing was changed.</p>')}
  finally{if(on())SHOT.stop()}}
 // Pictures of a subclass from a book: what was found goes on one page to check.
@@ -1002,7 +1097,7 @@ const pass={checkup(v){const say=t=>{newer=t;if(v.tab==='menu')draw(v.id)};newer
   const o=ch().gear[0];edit(v,{kind:'src',id:c.id,move:v.sel.n,was:nameOf(c),dest:o?o.k:'',n:'',uses:1,back:'long',slots:0,ab:c.ab})},
  gtog(v,d){v.ft=v.ft==='eq'+d.i?null:'eq'+d.i},ishot(v){v.shotFor='item';$('shot').click()},subshot(v){v.shotFor='sub';$('shot').click()},sub(v,d){v.sub=d.v;v.ft=null},ftog5(v,d){v.ft=v.ft===+d.i?null:+d.i},stat(v,d){if(v.tab!=='stat')v.from=v.tab;v.key=d.v;v.tab='stat';v.pg['stat:'+d.v]=0},
  open(v,d){v.sel={n:d.n,c:d.c};v.open=true;v.bk=''},
- lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.scf=null;if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.bk='';v.pad=null;v.ft=null;v.rk=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='scroll'||v.tab==='res')v.tab='track';else if(v.tab==='meta')v.tab=v.from;else if(v.tab==='scp'){v.tab=v.scf.from;v.scf=null}else if(v.scf&&/^(add|paste)$/.test(v.tab))v.tab='scp';else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab=v.am?'menu':'choose';else if(v.tab==='feat')v.tab='char';else if(v.tab==='srd')v.tab='sheet';else{v.open=false;if(v.bk)v.tab=v.bk}v.bk=''},
+ lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.scf=null;if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.bk='';v.pad=v.pp=v.pc=null;v.ft=null;v.rk=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='pal')v.tab='track';else if(v.tab==='padd')v.tab=v.pfrom||'track';else if(v.tab==='scroll'||v.tab==='res')v.tab='track';else if(v.tab==='meta')v.tab=v.from;else if(v.tab==='scp'){v.tab=v.scf.from;v.scf=null}else if(v.scf&&/^(add|paste)$/.test(v.tab))v.tab='scp';else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab=v.am?'menu':'choose';else if(v.tab==='feat')v.tab='char';else if(v.tab==='srd')v.tab='sheet';else{v.open=false;if(v.bk)v.tab=v.bk}v.bk=''},
  bkm(v,d){v.bk1=d.v;v.pg={...v.pg}},
  meta(v){v.from=v.tab;v.pg.meta=0;v.tab='meta'},mmt(v,d){const L=mmOn(v,v.sel.n),i=L.indexOf(d.n),c=sorc(),more=n=>/^(Empowered|Seeking)/.test(n);if(i>=0)L.splice(i,1);else{const one=L.filter(n=>!more(n));if(!more(d.n)&&one.length>=(c.lv>=7?2:1))L.splice(L.indexOf(one[0]),1);L.push(d.n)}v.mm={n:v.sel.n,L}},
  cc(v,d){v.cc=d.v},cl(v,d){const{ls}=chooseState(v),l=+d.v;v.cls=ls.includes(l)?ls.filter(x=>x!==l):[...ls,l]},cls(v,d){v.cls=d.v?[...chooseState(v).lv]:[]},tf(v,d){v[d.k]=v[d.k]===d.v?'':d.v},
@@ -1014,8 +1109,9 @@ const pass={checkup(v){const say=t=>{newer=t;if(v.tab==='menu')draw(v.id)};newer
  shot(v,d){viaMenu(v);v.shotFor='';v.pfor=v.scf?'':blankSel(v);$('shot').click()},
  skip(v){nextRead(v)},
  edit(v){v.am=0;v.queue=[];v.draft=toDraft(spell(v.sel.n));v.err='';v.read=null;v.pg.add=0;v.tab='add'}};
+Object.assign(pass,palPass);
 const DEL={};let tracked='';
-const act={...pass,
+const act={...pass,...palAct,
  attune(v,d){const c=ch(),o=c.sh.eq[d.i],a=statOf(c,'ac');mark(o.at?`No longer attuned to ${o.n}.`:`Attuned to ${o.n}.`);o.at=o.at?0:1;o.ra=1;if(o.at)wear(c,o);o.me=1;v.ft=null;const n=c.sh.eq.filter(x=>x.at).length;if(o.at&&n>attMax(c))undo.t+=` That makes ${n}, and you have ${attMax(c)} attunement slots.`;undo.t+=o.at?trackOn(c,o):trackOff(c,o);if(statOf(c,'ac')!==a)undo.t+=` AC is now ${statOf(c,'ac')}.`},
  bdel(v,d){const c=ch(),B=ownBags(c),b=B.find(b=>b.k===+d.i);if(!b?.k)return;mark(`${b.n} deleted.`);B.splice(B.indexOf(b),1);let n=0;for(const o of c.sh.eq)if(o.b===b.k){delete o.b;n++}if(n)undo.t+=` What was in it is in the ${B[0].n}.`},
  bmove(v,d){const c=ch(),o=c.sh.eq[d.i],k=+d.k;if(!o||bagOf(o).k===k)return;const b=bagsOf().find(b=>b.k===k);mark(o.w?`${o.n} goes back to ${b.n} when you put it away.`:`${o.n} moved to ${b.n}.`);stow(o,k)},
@@ -1139,10 +1235,10 @@ const act={...pass,
  tog(v,d){const c=ch(),p=d.t==='p',n=p?pact(c).n:spellSlots(c)[d.t],i=+d.i;undo=null;
   const u=Math.min(p?c.pactUsed:c.used[d.t],n),nu=i<n-u?u+1:u-1;if(p)c.pactUsed=nu;else c.used[d.t]=nu},
  arc(v,d){ch().arcUsed[d.v]=ch().arcUsed[d.v]?0:1},
- short(){const c=ch(),t=c.tk;mark('Short rest taken.');undo.t+=rlSay(rlClear(c,'short'));c.pactUsed=0;
+ short(){const c=ch(),t=c.tk;mark('Short rest taken.');palRest(c,'short');undo.t+=rlSay(rlClear(c,'short'));c.pactUsed=0;
   for(const f of feats5(c))if(f.back&&t.use[f.key])t.use[f.key]=f.back==='all'?0:Math.max(0,Math.min(f.max,t.use[f.key])-f.back);
   for(const o of t.own)if(o.back==='short')o.used=0;for(const k in c.freeUsed)if(freeBack(c,k)==='short')delete c.freeUsed[k];t.on=t.on.filter(o=>!/round|minute|1 hour/i.test(o.d))},
- long(){mark('Long rest. HP, slots and hit dice are back.');const c=ch(),t=c.tk;undo.t+=rlSay(rlClear(c,'long'));t.cur=null;t.tmp=t.ok=t.bad=0;t.hd={};t.use={};const R=[];for(const o of t.own)if(o.back==='short'||o.back==='long'){const q=o.back==='long'&&o.rc?regainOf(o.rc):null;if(!q)o.used=0;else if(!q.dice)o.used=Math.max(0,(o.used||0)-q.lo);else if(o.used>0){o.due=1;if(!offTrack(c,o))R.push(o.n)}}if(R.length)undo.t+=` Roll for the charges of ${R.join(' and ')}.`;if(t.own.some(o=>o.back==='dawn'&&o.used&&!offTrack(c,o))||Object.keys(c.freeUsed).some(k=>c.freeUsed[k]&&freeBack(c,k)==='dawn'))undo.t+=' Tap Dawn for your items.';{const m=maxHp(c);t.mh=t.mh.filter(o=>o.stay);if(m!==maxHp(c))undo.t+=` Your max HP is ${mhSum(c)?'now':'back to'} ${maxHp(c)}.`;const L=t.mh.filter(o=>!o.off&&(o.v||o.roll)).map(o=>o.n);if(L.length)undo.t+=` Still counting for max HP: ${L.join(', ')}. Tap End when it is over.`}t.on=t.on.filter(o=>/24 hour|day|dispel/i.test(o.d));c.pactUsed=0;c.used.fill(0);delete c.xs;c.arcUsed={};for(const k in c.freeUsed)if(/^(short|long)$/.test(freeBack(c,k)))delete c.freeUsed[k];c.con=[]},
+ long(){mark('Long rest. HP, slots and hit dice are back.');const c=ch(),t=c.tk;undo.t+=palRest(c,'long')+rlSay(rlClear(c,'long'));t.cur=null;t.tmp=t.ok=t.bad=0;t.hd={};t.use={};const R=[];for(const o of t.own)if(o.back==='short'||o.back==='long'){const q=o.back==='long'&&o.rc?regainOf(o.rc):null;if(!q)o.used=0;else if(!q.dice)o.used=Math.max(0,(o.used||0)-q.lo);else if(o.used>0){o.due=1;if(!offTrack(c,o))R.push(o.n)}}if(R.length)undo.t+=` Roll for the charges of ${R.join(' and ')}.`;if(t.own.some(o=>o.back==='dawn'&&o.used&&!offTrack(c,o))||Object.keys(c.freeUsed).some(k=>c.freeUsed[k]&&freeBack(c,k)==='dawn'))undo.t+=' Tap Dawn for your items.';{const m=maxHp(c);t.mh=t.mh.filter(o=>o.stay);if(m!==maxHp(c))undo.t+=` Your max HP is ${mhSum(c)?'now':'back to'} ${maxHp(c)}.`;const L=t.mh.filter(o=>!o.off&&(o.v||o.roll)).map(o=>o.n);if(L.length)undo.t+=` Still counting for max HP: ${L.join(', ')}. Tap End when it is over.`}t.on=t.on.filter(o=>/24 hour|day|dispel/i.test(o.d));c.pactUsed=0;c.used.fill(0);delete c.xs;c.arcUsed={};for(const k in c.freeUsed)if(/^(short|long)$/.test(freeBack(c,k)))delete c.freeUsed[k];c.con=[]},
  cid(v,d){const c=ch(),k=c.classes[d.i],ids=Object.keys(CLASSES).filter(x=>x===k.id||!c.classes.some(y=>y.id===x)&&(!isOwn({id:x})||!isOwn(k)&&x===freeOwn(c)));undo=null;k.id=ids[(ids.indexOf(k.id)+ +d.d+ids.length)%ids.length];k.sub='';delete k.subn;delete k.alw;delete k.later;for(const x of['book','bx','mm','cast','cl','ca','nm','hd','ty','cn','pd','ml','src','me'])delete k[x]},
  clv(v,d){const c=ch(),k=c.classes[d.i],n=k.lv+ +d.d;undo=null;if(n>=1&&(d.d<0||totalLevel(c)<20))k.lv=n},
  spc(v,d){const s=ch().species;undo=null;delete s.nm;s.id=cyc(Object.keys(SPECIES),s.id,d.d);s.lin=Object.keys(SPECIES[s.id].lins||{})[0]||'';elf()},
@@ -1182,7 +1278,7 @@ const act={...pass,
   if(v.scf){giveScroll(v,n);if(v.queue?.length){nextRead(v);return}v.read=null;return}
   if(v.queue?.length){nextRead(v);return}
   v.read=null;v.tab='choose';if(k){v.cc=k.id;v.cls=[l];v.sel={n,c:k.id};v.open=true}}};
-{const f=act.esave;act.esave=(v,d)=>{const c=ch(),was=usedIds(c);tracked='';f(v,d);tracked=trackNew(c,was)}}
+{const f=act.esave;act.esave=(v,d)=>{if(v.draft.kind==='pal')return palSave(v);const c=ch(),was=usedIds(c);tracked='';f(v,d);tracked=trackNew(c,was)}}
 // Anything called Delete asks first.
 let yes=null;
 function ask(n,why,go,verb='Delete'){yes=go;const q=verb==='Delete'?`Delete ${esc(n)}?`:esc(n);$('report').innerHTML=`<div role="alertdialog" aria-label="${q}"><h2>${q}</h2><p>${esc(why)}</p><button id="rep-y">${verb}</button><button id="rep-x">${verb==='Delete'?'Keep it':'Cancel'}</button></div>`;$('report').hidden=false;$('rep-x').focus({preventScroll:true})}
@@ -1195,6 +1291,7 @@ for(const[k,q]of Object.entries({
  rm:(v,d)=>{const k=ch().classes[d.i].id;return[k==='non-caster'?'this class':cname(ch().classes[d.i]),'Its levels and prepared spells go with it. '+UNDO]},
  reset:()=>APP?['Go back to the last import?','This undoes everything you changed or added on this character since then, and refills it. '+UNDO,'Go back']:null,
  mdel:(v,d)=>[ch().mods[d.i].n,UNDO],
+ pdel:(v,d)=>[palBy(d.i).n,UNDO,'Remove'],
  bdel:(v,d)=>[bagsOf().find(b=>b.k===+d.i).n,`What is in it goes to the ${bagsOf()[0].n}. `+UNDO],
  ddel:(v,d)=>[ch().defs[d.i].to.join(', '),UNDO],
  swd:(v,d)=>[d.n,(d.k.startsWith('eq:')?goesToo(ch().sh.eq[d.i]):'')+UNDO],
@@ -1222,7 +1319,7 @@ document.addEventListener('click',e=>{
  if(pass[d.a]){if(undo&&d.a!=='lvl')undo=null;pass[d.a](v,d);draw(v.id);return}
  act[d.a]?.(v,d);all()});
 document.addEventListener('change',e=>{if(e.target.dataset.col)return setCol(e.target.dataset.col,e.target.value);if(e.target.dataset.xp){V.m.xp=e.target.value;return}if(e.target.dataset.sv){const v=V[e.target.closest('[data-dev]').dataset.dev];v.srd[e.target.dataset.sv]=e.target.value;return draw(v.id)}if(e.target.dataset.bagof){act.bmove(V[e.target.closest('[data-dev]').dataset.dev],{i:e.target.dataset.bagof,k:e.target.value});return all()}if(e.target.dataset.a!=='src')return;const v=V[e.target.closest('[data-dev]').dataset.dev];v.cc=e.target.value;v.cls=null;draw(v.id)});
-document.addEventListener('input',e=>{const D=e.target.dataset;if(D.col)return setCol(D.col,e.target.value);if(D.rq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.rq=e.target.value;const B=el.querySelector('[data-refs]');B.innerHTML=refList(v,wide?refBtn(v):refRow);B.closest('.flow').scrollTop=0;return}if(D.sq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.srd.s=e.target.value;v.pg.srd=0;const B=el.querySelector('[data-srd]');B.innerHTML=srdList(v);B.closest('.flow').scrollTop=0;return}if(D.cq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.scq.s=e.target.value;v.pg.scp=0;const B=el.querySelector('[data-scl]');B.innerHTML=scRows(v);B.closest('.flow').scrollTop=0;return}if(D.sv)return;if(D.spn){const s=ch().species,n=e.target.value.trim();if(n)s.nm=n.slice(0,40);else delete s.nm;save();return}if(D.coin){ch().sh.coin[D.coin]=Math.max(0,parseInt(e.target.value.replace(/\D/g,''))||0);save();return}if(D.about){ch().sh.about[D.about]=e.target.value;save();return}if(e.target.dataset.name){const c=ch(),n=e.target.value,b=document.querySelector('.who b');c.name=n;if(b)b.textContent=n.trim()||label(c);save();return}if(e.target.dataset.note){ch().tk.notes=e.target.value;save();return}const f=e.target.dataset.f,el=e.target.closest('[data-dev]');if(f&&el)V[el.dataset.dev].draft[f]=e.target.value});
+document.addEventListener('input',e=>{const D=e.target.dataset;if(D.pf){const v=V[e.target.closest('[data-dev]').dataset.dev];v.pal[D.pf]=e.target.value;const F=e.target.closest('.pane').querySelector('[data-a=pput]');F.outerHTML=/<button class="go".*<\/button>/.exec(palFoot(v))[0];return}if(D.pq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.pal.f=e.target.value;v.pg.padd=0;const B=el.querySelector('[data-padl]');B.innerHTML=palList(v);B.closest('.flow').scrollTop=0;return}if(D.col)return setCol(D.col,e.target.value);if(D.rq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.rq=e.target.value;const B=el.querySelector('[data-refs]');B.innerHTML=refList(v,wide?refBtn(v):refRow);B.closest('.flow').scrollTop=0;return}if(D.sq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.srd.s=e.target.value;v.pg.srd=0;const B=el.querySelector('[data-srd]');B.innerHTML=srdList(v);B.closest('.flow').scrollTop=0;return}if(D.cq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.scq.s=e.target.value;v.pg.scp=0;const B=el.querySelector('[data-scl]');B.innerHTML=scRows(v);B.closest('.flow').scrollTop=0;return}if(D.sv)return;if(D.spn){const s=ch().species,n=e.target.value.trim();if(n)s.nm=n.slice(0,40);else delete s.nm;save();return}if(D.coin){ch().sh.coin[D.coin]=Math.max(0,parseInt(e.target.value.replace(/\D/g,''))||0);save();return}if(D.about){ch().sh.about[D.about]=e.target.value;save();return}if(e.target.dataset.name){const c=ch(),n=e.target.value,b=document.querySelector('.who b');c.name=n;if(b)b.textContent=n.trim()||label(c);save();return}if(e.target.dataset.note){ch().tk.notes=e.target.value;save();return}const f=e.target.dataset.f,el=e.target.closest('[data-dev]');if(f&&el)V[el.dataset.dev].draft[f]=e.target.value});
 // A row has one or two actions on each side. A short swipe shows them and a long one does the outer one at once.
 // To the left that is Hide and Delete, or the only one that fits the row. A long press shows the same.
 if(APP){
@@ -1266,7 +1363,7 @@ if(APP){
  // Lifting the finger after a swipe is not a tap.
  document.addEventListener('click',e=>{if(mute&&e.detail){e.stopPropagation();e.preventDefault()}mute=0},true)}
 // Return puts the keyboard away, so the buttons at the bottom show.
-document.addEventListener('keydown',e=>{if(APP&&e.key==='Enter'&&e.target.matches('input[data-f],input[data-sq],input[data-cq],input[data-rq]'))e.target.blur()});
+document.addEventListener('keydown',e=>{if(APP&&e.key==='Enter'&&e.target.matches('input[data-f],input[data-sq],input[data-pq],input[data-pf],input[data-cq],input[data-rq]'))e.target.blur()});
 // Filters: a swipe up hides them, a swipe down brings them back. Sideways they scroll with the page, so there only the strip works.
 if(APP){let y0=null,x0=0,till=0;
  document.addEventListener('touchstart',e=>{const f=!flat&&e.touches.length===1&&e.target.closest('.fold');y0=f?e.touches[0].clientY:null;x0=e.touches[0].clientX},{passive:true});
@@ -1282,7 +1379,7 @@ if(APP){const turn=()=>{if((relayout()||flatOf()!==flat)&&SP.length)draw('m')};a
  // The safe edges and the new size can settle a moment after the phone is turned.
  addEventListener('orientationchange',()=>{for(const t of[60,350,900])setTimeout(turn,t)})}
 if(APP){
- $('shot').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length&&SP.length)({item:readItem,sub:readSub}[V.m.shotFor]||readShots)(V.m,f)});
+ $('shot').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length&&SP.length)({item:readItem,sub:readSub,pal:readPal}[V.m.shotFor]||readShots)(V.m,f)});
  $('one').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const j=await readPart(f);if(!j.kind)throw oops('This is a full backup. Use “Restore a backup” for it.');importPart(j)}catch(x){say(x.friendly||'This file could not be read.','<p>Nothing was changed.</p>')}});
  $('bak').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -1299,6 +1396,7 @@ if(APP){
   checkNew=async()=>{try{await r.update();const w=r.installing;if(w)await new Promise(f=>{const t=setTimeout(f,3e4);w.addEventListener('statechange',()=>{if(w.state!=='installing'){clearTimeout(t);f()}})});ask();
    return r.waiting?'A new version is ready. Tap the button at the bottom to update.':w?'The new version did not finish loading. Try again on a better connection.':'You have the newest version.'}catch{return'Could not check. Try again when you are online.'}}}).catch(()=>{});
 }
+fetch('beasts.json').then(r=>r.json()).then(j=>{BEASTS=j;if(SP.length)all()}).catch(()=>{});
 fetch('items.json').then(r=>r.json()).then(j=>{ITEMS=j;if(SP.length)all()}).catch(()=>{});
 fetch('spells.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(async j=>{SP=j;all();await document.fonts?.ready;all()})
  .catch(()=>document.querySelectorAll('.scr').forEach(e=>e.innerHTML='<p style="padding:20px">The spell list did not load. Reload the page to try again.</p>'));
