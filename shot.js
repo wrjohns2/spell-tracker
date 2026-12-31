@@ -104,6 +104,41 @@ function itemText(pages){
  const k=L.findIndex((l,i)=>i<12&&KIND.test(l.t)),kind=[];if(k>=0){let j=k;kind.push(L[j].t);while(/\([^)]*$/.test(kind.join(' '))&&j<k+3&&L[j+1])kind.push(L[++j].t);last=Math.max(last,j)}
  const top=L.slice(0,k>=0?k:last>=0?Math.min(last,2):1).filter(l=>/[A-Za-z]{3}/.test(l.t)&&!SMALL.test(l.t)&&!META.test(l.t)),name=(k>=0||last>=0?top:[]).map(l=>l.p[0].map(w=>w.t).filter(w=>/[A-Za-z]{2}/.test(w)).join(' ')).join(' ').replace(/^(?:[a-z]\S*\s+)+(?=[A-Z])/,'').trim();
  return{n:name.slice(0,120),gap,x:[kind.join(' ').replace(/\s+/g,' '),...bodyOf(L.slice(last+1)).filter(t=>!/^Tags: /.test(t))].filter(Boolean).join('\n\n')}}
+// A page from a book can have two columns. Then the left one is read first.
+function columns(W){
+ const w=W.filter(o=>/[A-Za-z0-9]/.test(o.t));if(w.length<60)return[W];
+ const lo=Math.min(...w.map(o=>o.x0)),hi=Math.max(...w.map(o=>o.x1)),n=120,at=x=>Math.floor((x-lo)/(hi-lo+1)*n),C=Array(n).fill(0);for(const o of w)for(let i=at(o.x0);i<=at(o.x1);i++)C[i]++;
+ let best=null;for(let i=Math.floor(n*.3);i<n*.7;i++){let j=i;while(j<n*.75&&C[j]<=w.length*.004)j++;if(j>i&&(!best||j-i>best.w))best={w:j-i,x:lo+(i+j)/2/n*(hi-lo)};if(j>i)i=j}
+ if(!best)return[W];const side=o=>(o.x0+o.x1)/2<best.x,L=W.filter(side),R=W.filter(o=>!side(o));return Math.min(L.length,R.length)<w.length*.15?[W]:[L,R]}
+const SMALLW=/^(of|the|a|an|and|or|in|on|to|for|with|from|by|at)$/i;
+const titled=t=>/[a-z]{3}/.test(t.replace(/\b[a-z]+\b/g,m=>SMALLW.test(m)?'':m))?t:t.toLowerCase().split(' ').map((w,i)=>i&&SMALLW.test(w)?w:w.replace(/[a-z]/,c=>c.toUpperCase())).join(' ');
+const HEAD=/^(?:\W|[a-z]{1,2} )*level\s+(\d{1,2})\s*[:.;]\s*([A-Za-z].{2,60})$/i,ONLYCLASS=/^\W*(artificer|barbarian|bard|cleric|druid|fighter|monk|paladin|ranger|rogue|sorcerer|warlock|wizard)\W*$/i,KINDS=/\b(patron|domain|circle|college|oath|path|way|warrior|school|order|sorcery|bloodline|soul|knight|trickster|conclave)\b/i;
+// A subclass from the pages of a book: its name, its features under "Level 3: Name" headings, and the spells it always prepares.
+function subText(pages){
+ const L=pages.flatMap(({words,H})=>columns(words).flatMap(W=>{const l=linesOf(W,H).filter(l=>/[A-Za-z0-9]{2}|^\W*\d/.test(l.t)&&!phoneBar(l)),left=med(l.map(x=>x.x0).filter(x=>x<Math.min(...l.map(y=>y.x0))+(l[0]?.h||20)*6));const gaps=l.slice(1).map((x,i)=>x.c-l[i].c).filter(g=>g>0),pitch=med(gaps)||40;for(const x of l){x.left=left;x.pitch=pitch;x.t=x.t.replace(/\s+/g,' ').trim()}return l}));
+ const at=L.findIndex(l=>HEAD.test(l.t)),top=L.slice(0,at<0?0:at),up=t=>{const a=t.replace(/[^A-Za-z]/g,'');return a.length>3&&a.replace(/[A-Z]/g,'').length<a.length*.2};
+ const ci=top.findLastIndex(l=>ONLYCLASS.test(l.t)),ok=l=>l&&l.t.length<50&&/[A-Za-z]{3}/.test(l.t)&&!/[.,;]$/.test(l.t),nm=(ci>=0&&ok(top[ci+1])?top[ci+1]:null)||top.filter(l=>ok(l)&&KINDS.test(l.t)).sort((a,b)=>b.h-a.h)[0];
+ const F=[],S=[];let f=null,table=0,names=0,prev=null,rows=[],cells=[];
+ // The level can stand beside the middle of its spells, so each line goes to the nearest one, or stays with the line it carries on from.
+ const tail=f=>{if(table&&f&&rows.length){let q=null;for(const c of cells){if(!q||!/[,-]\W*$/.test(q.last))q=rows.reduce((a,b)=>Math.abs(b.y-c.y)<Math.abs(a.y-c.y)?b:a);q.t.push(c.t);q.last=c.t}
+  const K=rows.filter(r=>r.t.length&&r.lv<=20).map(r=>[r.lv,r.t.reduce((a,b)=>a+(/[,-]\W*$/.test(a)?' ':', ')+b)]);S.push(...K);if(K.length)f.P.push(K.map(([a,t])=>`Level ${a}: ${t}`).join('\n'))}rows=[];cells=[]};
+ for(let i=Math.max(0,at);at>=0&&i<L.length;i++){const l=L[i],m=HEAD.exec(l.t);
+  if(m){tail(f);table=0;let n=m[2];if(up(n)&&L[i+1]&&up(L[i+1].t)&&!HEAD.test(L[i+1].t)&&Math.abs(L[i+1].c-l.c)<l.h*2.2&&L[i+1].t.length<40)n+=' '+L[++i].t;F.push(f={lv:+m[1],n:titled(n.replace(/[^A-Za-z)!?]+$/,'')),P:[]});prev=null;continue}
+  if(/^\W*(?:[a-z]+ )?level\W+(?:[a-z]+ )?spells?(?: prepared)?\W*$/i.test(l.t)){table=1;names=l.w.findLast(w=>/spell/i.test(w.t)).x0;const q=f.P.at(-1);if(q&&/spells\W*$/i.test(q)&&q.length<60)f.P.pop();prev=null;continue}
+  if(table){const num=w=>/^\W*\d{1,2}(st|nd|rd|th)?\W*$/i.test(w.t);
+   if(l.w.every(w=>w.x0>=names-l.h||num(w))){const a=l.w.find(w=>w.x0<names-l.h),t=l.w.filter(w=>w.x0>=names-l.h).map(w=>w.t).join(' ');if(a)rows.push({lv:+/\d+/.exec(a.t)[0],y:(a.y0+a.y1)/2,t:[]});if(t)cells.push({t,y:l.c});continue}
+   tail(f);table=0;prev=null}
+  const t=dice(l.t.replace(/^[‘'|]\s*(?=[A-Z])/,'')),end=!prev||/[.!?:)”"]$/.test(prev.t);
+  if(!f.P.length||!prev||end&&(l.x0-l.left>l.h*.5||l.c-prev.c>l.pitch*1.25||up(l.t)))f.P.push(t);else f.P[f.P.length-1]=/[a-z]-$/.test(f.P.at(-1))?f.P.at(-1).slice(0,-1)+t:f.P.at(-1)+' '+t;
+  prev=l}
+ tail(f);
+ return{n:nm?titled(nm.t.replace(/^\W+|\W+$/g,'')):'',cls:ci>=0?ONLYCLASS.exec(top[ci].t)[1].toLowerCase():'',spells:S.map(([lv,t])=>[lv,t.split(/[,;]/).map(x=>x.replace(/^\W+|[^A-Za-z)]+$/g,'').trim()).filter(x=>x.length>2)]),feats:F.map(f=>({lv:f.lv,n:f.n,x:f.P.join('\n\n')}))}}
+// How often a feature can be used, when its text says so.
+function usesIn(x){const t=String(x).replace(/\s+/g,' ').replace(/’/g,"'");let m,q='';
+ if(m=/number of times equal to (?:your |half your )?(proficiency bonus|(?:strength|dexterity|constitution|intelligence|wisdom|charisma) modifier)/i.exec(t))q=m[1].toLowerCase().replace(' modifier','');
+ else if(m=/\b(twice|two times|three times|four times|\d+ times)\b[^.]{0,80}\b(rest|before|until)\b|\buse this feature (twice|three times)/i.exec(t)){const w=(m[1]||m[3]).toLowerCase();q=String({twice:2,'two times':2,'three times':3,'four times':4}[w]||parseInt(w))}
+ else if(/(can't|cannot|can not) (use|do so|cast)[^.]{0,60}again until|used only once|\bonce per (short|long)|\bonce[^.]{0,40}(until|before) you finish/i.test(t))q='1';
+ if(!q)return null;const R=[...t.matchAll(/[^.]*?\b(short or long|short or a long|short|long) rests?\b[^.]*/gi)],b=R.find(r=>/until|regain|recover|per\b/i.test(r[0]))||R[0];return{q,back:b?/^short/i.test(b[1])?'short':'long':'long'}}
 // ---- the reader itself, loaded only when it is first needed
 let engine=null,heard=null;const tell=f=>{heard=f},stop=()=>{const e=engine;engine=null;heard=null;e?.then(w=>w.terminate()).catch(()=>{})};
 function reader(){
@@ -121,4 +156,4 @@ async function shotWords(w,file){
  // Small text reads better enlarged.
  const h=med(r.words.map(o=>o.y1-o.y0));if(h&&h<17){const z=Math.min(3,28/h,Math.sqrt(12e6/area));if(z>1.2)r=await go(z)}
  return r}
-return{itemText,lines:(w,H)=>linesOf(w,H).filter(l=>!phoneBar(l)),readPage,shotSpells,shotWords,reader,tell,stop,alike,dice}})();
+return{alike,itemText,subText,usesIn,lines:(w,H)=>linesOf(w,H).filter(l=>!phoneBar(l)),readPage,shotSpells,shotWords,reader,tell,stop,dice}})();

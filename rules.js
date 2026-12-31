@@ -156,9 +156,11 @@ function features(ch){
 // Damage comes off temporary hit points first. Returns the save needed to keep concentrating.
 function hurt(h,n){const t=Math.min(h.tmp,n);h.tmp-=t;h.cur=Math.max(0,h.cur-(n-t));return Math.min(30,Math.max(10,Math.floor(n/2)))}
 // A number of uses can follow the character: "5 + level/2" rounds down. Returns null when it cannot be read.
+// An ability's modifier, with the player's own bonuses to that ability.
+const abilOf5=(ch,t)=>{const o=typeof abilNow==='function'&&ch.sh?abilNow(ch):ch.abil||{};return o[Object.keys(o).find(a=>a.toLowerCase().startsWith(t))]||0};
 function usesOf(text,ch){
- const T=String(text).toLowerCase().replace(/proficiency( bonus)?|prof\b/g,'pb').match(/\d+|level|pb|[-+*/()]|\S+/g)||[];let i=0;
- const atom=()=>{const t=T[i++];if(t==='('){const v=sum();return T[i++]===')'?v:NaN}return t==='level'?totalLevel(ch):t==='pb'?profBonus(ch):/^\d+$/.test(t||'')?+t:NaN};
+ const T=String(text).toLowerCase().replace(/proficiency( bonus)?|prof\b/g,'pb').replace(/\b(str|dex|con|int|wis|cha)(ength|terity|stitution|elligence|dom|risma)?( modifier)?\b/g,'$1').match(/\d+|level|pb|[-+*/()]|\S+/g)||[];let i=0;
+ const atom=()=>{const t=T[i++];if(t==='('){const v=sum();return T[i++]===')'?v:NaN}return t==='level'?totalLevel(ch):t==='pb'?profBonus(ch):/^(str|dex|con|int|wis|cha)$/.test(t||'')?abilOf5(ch,t):/^\d+$/.test(t||'')?+t:NaN};
  const prod=()=>{let v=atom();while(T[i]==='*'||T[i]==='/')v=T[i++]==='*'?v*atom():v/atom();return v};
  const sum=()=>{let v=prod();while(T[i]==='+'||T[i]==='-')v=T[i++]==='+'?v+prod():v-prod();return v};
  const v=Math.floor(sum());return i>=T.length&&Number.isFinite(v)?v:null}
