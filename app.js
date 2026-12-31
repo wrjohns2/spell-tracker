@@ -48,6 +48,22 @@ let unsaved=false;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));unsaved=false}catch{unsaved=true}};
 // Mocked screens: width and height at 96 px per inch, two panes or one, scrolling (LCD) or pages (e-ink), space taken by the frame.
 const DEV=APP?{m:{w:0,scroll:1,size:'app'}}:{i:{w:428,h:845,scroll:1,frame:24,size:'i'},p:{w:428,h:717,scroll:1,frame:42,size:'a'},w:{w:717,h:428,two:1,scroll:1,frame:80,size:'a'},s:{w:404,h:538,frame:40,size:'s'},l:{w:680,h:906,two:1,frame:40,size:'l'}};
+/* The tablet layout. Used by app.js when the screen is wide enough, so the phone never sees it.
+   Vitals stay in view on every tab, and whatever is tapped opens beside the list instead of over it. */
+const TNAV=[['track','Track'],['spells','Spells'],['choose','Prepare'],['atk','Attacks'],['stats','Stats'],['gear','Gear'],['feat','Features'],['cond','Conditions'],['char','Character']];
+// Pages of the phone's sheet that share a tab here.
+const TWITH={bonus:'atk',skills:'stats',about:'char'};
+let wide='';
+// The screen decides whether this is a tablet, and the window how it is held. The keyboard makes the window shorter,
+// so while someone is typing only a change of width counts, as when the tablet is turned.
+let laid=null,laidW=0;
+const typing=()=>/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||''),fits=()=>{const w=innerWidth,key=typing()&&laid!==null,land=key?w>=Math.max(screen.width,screen.height)*.8:w>innerHeight;
+ return Math.min(screen.width,screen.height)<500||w<560?'':land&&w>=840?'land':key||innerHeight>=560?'port':''};
+function relayout(){if(laid!==null&&typing()&&innerWidth===laidW)return false;const was=laid;laid=fits();laidW=innerWidth;return laid!==was}
+const layoutOf=()=>{if(laid===null)relayout();return laid};
+// The tab that an open editor or detail page belongs to.
+const baseOf=v=>{let t=v.tab;for(let i=0;i<8;i++){const n={edit:v.ret,stat:v.from,hidden:v.from,meta:v.from,add:'choose',paste:'choose',feat:'char',srd:'sheet',scroll:'track',res:'track',scp:v.scf?.from}[t];if(!n)break;t=n}return t};
+const TOPEN=new Set('res hidden stat cnew inew enew anew fnew mnew dnew dedit kedit sedit redit eedit aedit fedit mhedit medit gedit srcedit meta srd scopen scp scedit see menu featlist open add paste pasteFor edit gtog ftog5 cnd rlask'.split(' '));
 const V=Object.fromEntries(Object.keys(DEV).map(id=>[id,{id,tab:'track',pg:{},lvl:{}}]));
 if(!(st.v>=4)){st.size='a';st.look='lcd'}st.v=5;
 const ch=()=>st.chars[st.cur];
@@ -115,7 +131,7 @@ function rowInfo(c,s,k){
  else if(s.u&&k){const l=lines(s,k,mod(c))[0];f=l[1].length<13?`<b>${esc(l[1])}</b><small>${esc(short(l[0]))}</small>`:''}
  return f}
 function row(v,c,s,box,o,hk){
- const sel=DEV[v.id].two&&v.sel?.n===s.n&&v.sel.c===c.id,k=o?.lv||s.l;
+ const sel=(DEV[v.id].two||wide)&&v.sel?.n===s.n&&v.sel.c===c.id,k=o?.lv||s.l;
  const bits=[esc(short(s.t)),c.ex?esc(c.name):'',s.con?'conc.':'',s.rit?'ritual':'',o&&o.lv>s.l?`<b style="display:inline;font-size:13.5px">cast at ${o.lv}</b>`:'',o?.src==='free'&&o.left?'<b style="display:inline;font-size:13.5px">no slot</b>':o?.src==='chg'?`<b style="display:inline;font-size:13.5px">${charges(o.cost)}</b>`:''].filter(Boolean).join(', ');
  return `<div class="row"${hk?swp(hk,s.n,c.ex&&!alwaysPrepared(c).includes(s.n)?0:undefined):''}>${box||''}<button class="nm" data-a="open" data-n="${esc(s.n)}" data-c="${esc(c.id)}" ${sel?'aria-pressed="true"':''}><span><b>${esc(s.n)}</b><small>${bits}</small></span><span class="fx">${rowInfo(c,s,k)}</span></button></div>`}
 // Spell save DC and spell attack: one entry, or one per class or feature where they differ.
@@ -138,7 +154,7 @@ function vSpells(v){
   h+=row(v,c,s,'',defaultOption(c,castOptions(ch(),c,s)),spKey(c,s))}
  const rites=bookRites().filter(x=>inTime(x.s,'',v.kf,v.kfr)&&(!v.tf||v.tf==='l'));
  if(rites.length)h+='<h3>Rituals from your spellbook</h3><p><small>Not prepared. Read from the book, each takes 10 minutes longer and no slot.</small></p>'+rites.map(({c,s})=>row(v,c,s,'',null,spKey(c,s))).join('');
- return vDc()+extras().filter(c=>srcOff(c)&&chosen(c).length).map(c=>`<p><small>${esc(c.name)} is ${srcOff(c)}, so its spells are not listed.</small></p>`).join('')+hidBtn('spell')+(h||(r.length?`<p>None of your ready spells ${hasWhat(v.tf,v.kf,v.kfr)}.</p>`:isHidAny('spell')?'<p>Every spell is hidden.</p>':`<p>No spells yet. Open ${pickTab()} to pick some.</p>`))+(APP&&h?'<p style="padding-top:8px"><small>Swipe a spell left to hide it. Spells from items also show Delete, and a long swipe deletes them.</small></p>':'')}
+ return(wide&&oneDc()?'':vDc())+extras().filter(c=>srcOff(c)&&chosen(c).length).map(c=>`<p><small>${esc(c.name)} is ${srcOff(c)}, so its spells are not listed.</small></p>`).join('')+hidBtn('spell')+(h||(r.length?`<p>None of your ready spells ${hasWhat(v.tf,v.kf,v.kfr)}.</p>`:isHidAny('spell')?'<p>Every spell is hidden.</p>':`<p>No spells yet. Open ${pickTab()} to pick some.</p>`))+(APP&&h?'<p style="padding-top:8px"><small>Swipe a spell left to hide it. Spells from items also show Delete, and a long swipe deletes them.</small></p>':'')}
 const usedUp=b=>b===''?'Used up':`Used until ${b==='level'?'you level up':'the next '+b+' rest'}`;
 function vDetail(v){
  const c=v.sel&&source(v.sel.c),s=c&&spell(v.sel.n);
@@ -239,8 +255,8 @@ const head=(t,a,l)=>`<h3 class="hd"><span>${t}</span><button data-a="${a}">${l}<
 const head2=(t,B)=>`<h3 class="hd"><span>${t}</span><span class="hb">${B.map(([a,l])=>`<button data-a="${a}">${l}</button>`).join('')}</span></h3>`;
 // Class features with the player's own changes on top.
 const feats5=c=>features(c).map(f=>({...f,key:f.n,...c.tk.ovr?.[f.n]}));
-const backOf=o=>o.rc&&!o.back?`regains ${o.rc} at dawn, add by hand`:back(o.back)+(o.rc&&o.back==='long'?', '+o.rc:'');
-const back=b=>b==='all'||b==='short'?'short rest':b===1?'one per short rest':b==='level'?'level up':b===''?'add back by hand':'long rest';
+const backOf=o=>o.rc&&!o.back?`regains ${o.rc} at dawn, you add it`:back(o.back)+(o.rc&&o.back==='long'?', '+o.rc:'');
+const back=b=>b==='all'||b==='short'?'short rest':b===1?'one per short rest':b==='level'?'level up':b===''?'rests don’t refill it':'long rest';
 function vHealth(v){
  const c=ch(),t=c.tk,m=maxHp(c),n=curHp(c),p=v.pad,names={hurt:'Damage',heal:'Heal',temp:'Temporary',max:'Max HP'},base=m-mhSum(c);
  let h=`<div class="hp"><div class="big"><b>${n}</b><span>of ${m}${t.max?'':' (estimate)'}${mhSum(c)?`<br><small>normally ${base}</small>`:''}${t.tmp?`<br><b class="tmp">+${t.tmp} temporary</b>`:''}</span></div><div class="bar1" aria-hidden="true"><i style="width:${n/m*100}%"></i></div>`;
@@ -422,7 +438,8 @@ function giveScroll(v,n){const c=ch(),{K,i,from}=v.scf,L=scList(K),all=v.scq.all
 const canTrack=o=>{const f=srdItem(o.n);return!!f?.ch&&!ch().tk.own.some(y=>likeName(y.n,o.n)&&(y.sp?.length||!f.ch.sp))};
 // Tapping an item opens its text, or the editor when it has none yet.
 const gearRow=(v,o,i)=>{if(isHid('eq:'+idOf(o)))return'';const on=v.ft==='eq'+i;
- return`<div class="slots"${swp('eq:'+idOf(o),o.n,i)}${APP?` data-r="equip" data-ri="${i}" data-rl="${o.w?'Put away':'Equip'}"${o.ra===0?'':` data-r2="attune" data-rl2="${o.at?'Unattune':'Attune'}"`}`:''}><button class="nmb" data-a="gtog" data-i="${i}" aria-expanded="${on}"><b>${esc(o.n)}</b>${o.at?'<small class="att">● Attuned</small>':o.ra===1?'<small class="bad">Needs attunement</small>':''}</button><b class="qty">${o.ac?`<small>${isArmor(o)?'AC '+o.ac.v:sg(o.ac.v)+' AC'}</small>`:''}${o.q>1?'×'+o.q:o.sc&&!o.q?'<small>Used up</small>':''}<span aria-hidden="true"> ${on?'−':'+'}</span></b></div>${on?`<div class="eqx"><div class="half"><button data-a="equip" data-i="${i}">${o.w?'Put away':'Equip'}</button><button data-a="attune" data-i="${i}">${o.at?'Unattune':'Attune'}</button></div>${gives(o)}${isScroll(o)?scrollBox(v,o,'eq',i):''}<p class="pre">${esc(o.x||(o.sc||srdItem(o.n)?'':'No text yet. Edit the item to type it in or read it from a screenshot.'))}</p>${o.x||o.sc?'':freeText(o.n)}${canTrack(o)?`<button data-a="ctrack" style="margin-bottom:6px" data-i="${i}">Track its charges</button>`:''}<button data-a="eedit" data-i="${i}">Edit this item</button>${itemAdds(o.n,gearId(o))}</div>`:''}`};
+ return`<div class="slots"${swp('eq:'+idOf(o),o.n,i)}${APP?` data-r="equip" data-ri="${i}" data-rl="${o.w?'Put away':'Equip'}"${o.ra===0?'':` data-r2="attune" data-rl2="${o.at?'Unattune':'Attune'}"`}`:''}><button class="nmb" data-a="gtog" data-i="${i}" ${wide?`aria-pressed="${v.gi===i}"`:`aria-expanded="${on}"`}><b>${esc(o.n)}</b>${o.at?'<small class="att">● Attuned</small>':o.ra===1?'<small class="bad">Needs attunement</small>':''}</button><b class="qty">${o.ac?`<small>${isArmor(o)?'AC '+o.ac.v:sg(o.ac.v)+' AC'}</small>`:''}${o.q>1?'×'+o.q:o.sc&&!o.q?'<small>Used up</small>':''}${wide?'':`<span aria-hidden="true"> ${on?'−':'+'}</span>`}</b></div>${on?gearBody(v,o,i):''}`};
+const gearBody=(v,o,i)=>`<div class="eqx"><div class="half"><button data-a="equip" data-i="${i}">${o.w?'Put away':'Equip'}</button><button data-a="attune" data-i="${i}">${o.at?'Unattune':'Attune'}</button></div>${gives(o)}${isScroll(o)?scrollBox(v,o,'eq',i):''}<p class="pre">${esc(o.x||(o.sc||srdItem(o.n)?'':'No text yet. Edit the item to type it in or read it from a screenshot.'))}</p>${o.x||o.sc?'':freeText(o.n)}${canTrack(o)?`<button data-a="ctrack" style="margin-bottom:6px" data-i="${i}">Track its charges</button>`:''}<button data-a="eedit" data-i="${i}">Edit this item</button>${itemAdds(o.n,gearId(o))}</div>`;
 const badge=(c,k)=>{const r=rollOf(c,k);return r?` <i class="${r>0?'adv':'dis'}" role="img" aria-label="${r>0?'advantage':'disadvantage'}">${r>0?'A':'D'}</i>`:''};
 const inText=k=>{const n=statName(k);return TARGETS[k]&&k!=='ac'||ROLLS[k]?n[0].toLowerCase()+n.slice(1):n};
 const modText=m=>m.op==='adv'||m.op==='dis'?`${m.op==='adv'?'Advantage':'Disadvantage'} on ${m.to.map(inText).join(', ')}`:`${m.op==='set'?'Sets ':m.op==='min'?'At least '+m.v+' ':sg(m.v)+' to '}${m.to.map(inText).join(', ')}${m.op==='set'?' to '+m.v:''}`;
@@ -434,10 +451,10 @@ const vDefs=(c,s)=>head('Defenses','dnew','Add')+(SHOWN.map(k=>s.text[k]&&!isHid
  c.defs.map((o,i)=>`<div class="slots" ${APP?`data-h="def" data-hn="${esc(o.to.join(', '))}" data-l="ddel" data-li="${i}" data-ll="Delete"`:''}><button class="nmb" data-a="dedit" data-i="${i}"><b>${o.k==='adv'?'<i class="adv" role="img" aria-label="advantage">A</i> ':o.k==='dis'?'<i class="dis" role="img" aria-label="disadvantage">D</i> ':''}<span class="${/vul|dis/.test(o.k)?'bad':'att'}">${DEFS[o.k][0]}</span> ${esc(o.to.join(', '))}</b>${o.n?`<small>${esc(o.n)}</small>`:''}${o.on&&why(c,o)?`<small class="bad">Not counted: ${why(c,o)}</small>`:''}</button><button class="x" data-a="don" data-i="${i}" aria-pressed="${!!o.on}" aria-label="${esc(o.to.join(', '))}, ${o.on?'on':'off'}">${o.on?'On':'Off'}</button></div>`).join('')||'<p>Resistances, immunities, and saves you have advantage on.</p>')+hidBtn('text');
 function vSheet(v){const c=ch(),s=c.sh,S=v.sub||'stats',val=k=>statOf(c,k),mk1=k=>{const t=stat5(c,k);return t.mods.length?' <i class="dot" title="Has a bonus">•</i>':''};
  const big=(k,l,f=x=>x)=>`<button class="tile" data-a="stat" data-v="${k}"><small>${l}</small><b>${f(val(k))}${mk1(k)}${k.startsWith('pass:')?'':badge(c,k)}</b></button>`,pm={0:'',.5:[' half','½P','half proficient'],1:[' full','P','proficient'],2:[' ex','E','expertise']},pl=k=>{const x=pm[s.prof[k]||0];return x?` <i class="pf${x[0]}" role="img" aria-label="${x[2]}">${x[1]}</i>`:''};
- if(S==='stats')return`<div class="tiles">${big('ac','AC')}${big('init','Initiative',sg)}${big('speed','Speed')}<button class="tile" data-a="stat" data-v="pb"><small>Proficiency</small><b>${sg(val('pb'))}</b></button></div>
-  ${vDc()?`<div style="padding-top:6px">${vDc()}</div>`:''}
-  ${vDefs(c,s)}
-  <h3>Abilities and saves</h3><div class="abs">${ABIL.map(a=>`<div class="ab"><button data-a="stat" data-v="abil:${a}" aria-label="${a}"><small>${a.slice(0,3).toUpperCase()}${s.score[a]||stat5(c,'abil:'+a,0).mods.length?' '+scoreOf(c,a):''}</small><b>${sg(abMod(c,a))}${stat5(c,'abil:'+a,0).mods.length?' <i class="dot" title="Has a bonus">•</i>':''}</b></button><button data-a="stat" data-v="save:${a}" aria-label="${a} save"><small>Save${pl('save:'+a)}</small><b>${sg(val('save:'+a))}${mk1('save:'+a)}${badge(c,'save:'+a)}</b></button></div>`).join('')}</div>
+ if(S==='stats')return`<div class="tiles"${wide?' hidden':''}>${big('ac','AC')}${big('init','Initiative',sg)}${big('speed','Speed')}<button class="tile" data-a="stat" data-v="pb"><small>Proficiency</small><b>${sg(val('pb'))}</b></button></div>
+  ${vDc()&&!(wide&&oneDc())?`<div style="padding-top:6px">${vDc()}</div>`:''}
+  ${wide?'':vDefs(c,s)}
+  <h3>Abilities and saves</h3><div class="abs">${ABIL.map(a=>`<div class="ab"><button data-a="stat" data-v="abil:${a}" aria-label="${a}"><small>${a.slice(0,3).toUpperCase()}${s.score[a]||stat5(c,'abil:'+a,0).mods.length?' '+scoreOf(c,a):''}</small><b>${sg(abMod(c,a))}${stat5(c,'abil:'+a,0).mods.length?' <i class="dot" title="Has a bonus">•</i>':''}</b></button><button data-a="stat" data-v="save:${a}" aria-label="${a} save"><small>Save${pl('save:'+a)}</small><b>${sg(val('save:'+a))}${mk1('save:'+a)}${badge(c,'save:'+a)}</b></button></div>`).join('')}</div>${wide?vDefs(c,s):''}
   ${Object.entries(s.text).filter(([k])=>!SHOWN.includes(k)).map(([k,x])=>`<h4>${esc(k)}</h4><p class="pre">${esc(x)}</p>`).join('')}`;
  if(S==='skills')return`<h3>Skills</h3><div class="sk">${Object.keys(SKILL).map(n=>`<button data-a="stat" data-v="skill:${n}"><span>${n} <span class="nw"><i class="ab3">(${SKILL[n].slice(0,3).toUpperCase()})</i>${pl('skill:'+n)}</span></span><b>${mk1('skill:'+n)}${badge(c,'skill:'+n)} ${sg(val('skill:'+n))}</b></button>`).join('')}</div>
   <h3>Passive senses</h3><div class="tiles three">${['Perception','Insight','Investigation'].map(n=>big('pass:'+n,n)).join('')}</div>`;
@@ -445,7 +462,7 @@ function vSheet(v){const c=ch(),s=c.sh,S=v.sub||'stats',val=k=>statOf(c,k),mk1=k
  if(S==='cond')return vCond();
  if(S==='atk')return head('Attacks','anew','Add')+(s.atk.map((a,i)=>{if(isHid('atk:'+idOf(a)))return'';const n=attackNow(c,a);return`<div class="slots"${swp('atk:'+idOf(a),a.n,i)}><button class="nmb" data-a="aedit" data-i="${i}" aria-label="Edit ${esc(a.n)}"><b>${esc(a.n)}</b><small>${esc(a.x)}</small></button><span class="hit"><b>${badge(c,'hit')} ${esc(n.hit)}</b><small>${esc(n.dmg)}</small></span></div>`}).join('')||'<p>None yet.</p>')+hidBtn('atk')+hint('Swipe an attack '+LEFT,s.atk.length)+(vDc()?`<h3>Spells</h3><div style="padding-top:6px">${vDc()}</div>`:'');
  if(S==='gear')return`<h3>Money</h3><div class="coins">${COINS.map(k=>`<label>${k}<input data-coin="${k}" inputmode="numeric" value="${s.coin[k]||0}"></label>`).join('')}</div>${head2(`Gear <small class="${s.eq.filter(o=>o.at).length>attMax(c)?'bad':'att'}">${s.eq.filter(o=>o.at).length} of ${attMax(c)} attuned</small>`,[['srd','Add from SRD'],['enew','Add my own']])}${[[1,'Equipped'],[0,'Carried']].map(([w,t])=>{const R=s.eq.map((o,i)=>[o,i]).filter(([o])=>!!o.w===!!w).sort(([x],[y])=>!!y.at-!!x.at).map(([o,i])=>gearRow(v,o,i)).join('');return R?`<h4>${t}</h4>${R}`:''}).join('')||'<p>None yet.</p>'}${hidBtn('eq')}<p style="padding-top:8px"><small>Potions, scrolls and ammunition are on Track. ${APP?'Swipe an item right a little to see both Equip and Attune, or all the way to equip it or put it away. Swipe '+LEFT+' Items give their bonuses only while equipped, and attuned if they need it.':''}</small></p>`;
- if(S==='feat'){let g=null;return head('Features','fnew','Add')+(s.feat.map((f,i)=>{if(isHid('feat:'+idOf(f)))return'';const t=f.g!==g?`<h4>${esc(g=f.g)}</h4>`:'';return t+`<div class="ft"${swp('feat:'+idOf(f),f.n,i)}><button data-a="ftog5" data-i="${i}" aria-expanded="${v.ft===i}"><b>${esc(f.n)}</b><span aria-hidden="true">${v.ft===i?'−':'+'}</span></button>${v.ft===i?`<div>${f.x?textOf(f.x,featRoll(c,f)):'<p>The sheet has no text for this.</p>'}<button data-a="fedit" data-i="${i}">Edit this feature</button></div>`:''}</div>`}).join('')||'<p>None yet.</p>')+hidBtn('feat')+hint('Swipe a feature '+LEFT,s.feat.length)}
+ if(S==='feat'){let g=null;return head('Features','fnew','Add')+(s.feat.map((f,i)=>{if(isHid('feat:'+idOf(f)))return'';const t=f.g!==g?`<h4>${esc(g=f.g)}</h4>`:'';return t+`<div class="ft"${swp('feat:'+idOf(f),f.n,i)}><button data-a="ftog5" data-i="${i}" ${wide?`aria-pressed="${v.fi===i}"`:`aria-expanded="${v.ft===i}"`}><b>${esc(f.n)}</b>${wide?'':`<span aria-hidden="true">${v.ft===i?'−':'+'}</span>`}</button>${v.ft===i?`<div>${f.x?textOf(f.x,featRoll(c,f)):'<p>The sheet has no text for this.</p>'}<button data-a="fedit" data-i="${i}">Edit this feature</button></div>`:''}</div>`}).join('')||'<p>None yet.</p>')+hidBtn('feat')+hint('Swipe a feature '+LEFT,s.feat.length)}
  return Object.entries(ABOUT).map(([k,l])=>`<label>${l}${/traits|ideals|bonds|flaws|appear|allies|back(story)|notes/.test(k)?`<textarea data-about="${k}" rows="${Math.min(12,Math.max(2,Math.ceil((s.about[k]||'').length/42)))}">${esc(s.about[k]||'')}</textarea>`:`<input data-about="${k}" value="${esc(s.about[k]||'')}">`}</label>`).join('')}
 // One number: where it comes from and every way to change it.
 const rollNote=(c,k)=>{const on=allMods(c).filter(m=>live(c,m)&&hits(m,k)),A=on.some(m=>m.op==='adv'),D=on.some(m=>m.op==='dis');
@@ -569,14 +586,14 @@ async function awake(){try{if(st.awake&&document.visibilityState==='visible')loc
 const pane=(k,html,top='',foot='')=>`<div class="pane" data-p="${esc(k)}">${top?`<div class="fix">${top}</div>`:''}<div class="flow">${html}</div><div class="pg"></div>${foot?`<div class="foot">${foot}</div>`:''}</div>`;
 function draw(id){fixBooks();
  const v=V[id],el=document.querySelector(`[data-dev=${id}]`);
- if(APP&&(v.tab==='menu'||!st.chars.length)){v.tab='menu';el.innerHTML=`<div class="top"><b>5e Sheet</b><span>${st.chars.length?'<button data-a="tab" data-v="track">Close</button>':''}</span></div>${undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span><button data-a="undo">Undo</button></div>`:''}<div class="main">${pane('menu',vMenu(v))}</div>`;el.querySelectorAll('.pane').forEach(P=>page(v,P,0));return}
- const c=ch(),big=DEV[id].two;
+ if(!st.chars.length||APP&&v.tab==='menu'&&!layoutOf()){el.classList.remove('tab','land');wide='';v.tab='menu';el.innerHTML=`<div class="top"><b>5e Sheet</b><span>${st.chars.length?'<button data-a="tab" data-v="track">Close</button>':''}</span></div>${undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span><button data-a="undo">Undo</button></div>`:''}<div class="main">${pane('menu',vMenu(v))}</div>`;el.querySelectorAll('.pane').forEach(P=>page(v,P,0));return}
+ const c=ch(),big=DEV[id].two;wide=APP?layoutOf():'';el.classList.toggle('tab',!!wide);el.classList.toggle('land',wide==='land');
  if(v.tab==='res'&&!resOf(c,v.rs))v.tab='track';if(v.tab==='scroll'&&!scList(v.scr.K)[v.scr.i])v.tab='track';if(v.tab==='meta'&&!sorc(c))v.tab='track';if(v.tab==='scp'&&!scList(v.scf?.K)?.[v.scf?.i])v.tab='track';
  const f=document.activeElement,fk=el.contains(f)?JSON.stringify(f.dataset):0;
  if(big&&!v.sel){const r=ready().find(r=>r.s.own)||ready().find(r=>r.s.u);if(r)v.sel={n:r.s.n,c:r.c.id}}
  const p=pact(c),sl=spellSlots(c),left=sl.reduce((t,n,i)=>t+Math.max(0,n-c.used[i]),0);
  const sum=[v.tab==='sheet'||APP?`AC ${statOf(c,'ac')}`:'',v.tab==='track'?'':`HP ${curHp(c)}`,p.n?`Pact ${Math.max(0,p.n-c.pactUsed)}/${p.n}`:'',sl[0]?`Slots ${left}/${sl.reduce((a,b)=>a+b)}`:''].filter(Boolean).join(', ');
- let m;
+ let m='';
  if(v.tab==='add')m=pane('add',vAdd(v),'',addFoot(v));
  else if(v.tab==='paste')m=pane('paste',vPaste(v),'','<div class="act half"><button data-a="back">Cancel</button><button class="go" data-a="read">Read the spell</button></div>');
  else if(v.tab==='feat')m=pane('feat',vFeats(),'',DONE);
@@ -588,18 +605,49 @@ function draw(id){fixBooks();
  else if(v.tab==='res')m=pane('res'+v.rs.t+v.rs.k,vRes(v),'',DONE);
  else if(v.tab==='edit')m=pane('edit',vEdit(v),'','<div class="act half"><button data-a="back">Cancel</button><button class="go" data-a="esave">Save</button></div>');
  else if(v.tab==='stat')m=pane('stat:'+v.key,vStat(v),'',DONE);
+ else if(wide)m='';
  else if(v.tab==='sheet')m=pane('sh:'+(v.sub||'stats'),vSheet(v),APP?'':vSheetTop(v));
  else if(v.tab==='track')m=big?pane('tr1',vHealth(v)+vSlots()+vRest())+pane('tr2',vUses(v)+vThings(v)):pane('track',vHealth(v)+vSlots()+vUses(v)+vRest()+vThings(v));
  else if(v.tab==='char')m=pane('char',vChar())+(big?pane('chs',vHealth(v)+vSlots()):'');
  else{const d=()=>pane('d:'+(v.sel?.n||''),vDetail(v));
   const list=()=>v.tab==='choose'?pane('ch:'+chooseState(v).c?.id+(chooseState(v).ls||[]).join('')+(v.tp||'')+(v.kp||'')+(v.kpr||'')+(v.bk1||''),vChoose(v),vChooseTop(v)):pane('sp'+(v.tf||'')+(v.kf||'')+(v.kfr||''),vSpells(v),ready().length?timeBar('tf',v.tf)+conBar('kf',v.kf,v.kfr||''):'');
   m=big?list()+d():v.open?d():list()}
+ if(wide){drawWide(v,el,c,m);if(fk)[...el.querySelectorAll('button,input,select,textarea')].find(b=>JSON.stringify(b.dataset)===fk)?.focus({preventScroll:true});return}
  const at={edit:v.ret,stat:v.from,hidden:v.from,add:'choose',paste:'choose',feat:'char',srd:'sheet',meta:v.from,scroll:'track',res:'track',scp:v.scf?.from==='sheet'?'sheet':'track'}[v.tab]||v.tab;
  el.innerHTML=`<div class="top">${!big&&v.open&&/spells|choose/.test(v.tab)?`<button data-a="back">‹ Back</button>`:APP?`<button class="who" data-a="menu" aria-label="Characters and settings"><b>${esc(c.name||label(c))}</b> ▾</button>`:`<b>${esc(c.name||label(c))}</b>`}<span>${sum}</span></div>`+(unsaved?'<div class="msg con" role="alert">Changes are not being saved. Storage on this device is full or blocked.</div>':'')+
  (undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span>${undo.keep?`<button data-a="keep">Rolled ${undo.keep}: keep slot</button>`:''}<button data-a="undo">Undo</button></div>`:'')+(c.con.length?`<div class="msg cons"><span>Concentrating${conMax()>1?` ${c.con.length} of ${conMax()}`:''}</span><div>${c.con.map((x,i)=>`<button data-a="drop" data-i="${i}" aria-label="End concentration on ${esc(x.n)}"><b>${esc(x.n)}</b> <span aria-hidden="true">End</span></button>`).join('')}</div></div>`:'')+
  `<div class="main ${big&&/spells|choose/.test(v.tab)?'two':''}">${m}</div>${(APP?NAV.map(([l,L])=>[l,L.map(([k,t])=>[k,k==='choose'?pickTab():t])]):[['Tabs',[['track','Track'],['sheet','Sheet'],['spells','Spells'],['choose','Prepare'],['char','Character']]]]).map(([l,L])=>`<nav aria-label="${l}">${L.map(([k,t])=>{const sub=APP&&SUBS.some(x=>x[0]===k);return`<button data-a="tab" data-v="${sub?'sheet':k}"${sub?` data-s="${k}"`:''} ${sub?at==='sheet'&&(v.sub||'stats')===k?'aria-current="page"':'':at===k?'aria-current="page"':''}>${t}</button>`}).join('')}</nav>`).join('')}`;
  el.querySelectorAll('.pane').forEach(P=>page(v,P,0));
  if(fk)[...el.querySelectorAll('button,input,select,textarea')].find(b=>JSON.stringify(b.dataset)===fk)?.focus({preventScroll:true})}
+const oneDc=()=>{const o=dcs();return o.length>0&&o.every(g=>g.dc===o[0].dc&&g.atk===o[0].atk)?o[0]:null};
+// Hit points, the numbers asked for most, and every slot.
+function vVital(c,v){const d=oneDc(),val=(k,l,f=x=>x)=>`<button class="tile" data-a="stat" data-v="${k}"><small>${l}</small><b>${f(statOf(c,k))}${badge(c,k)}</b></button>`,
+  dc=d?`<button class="tile" data-a="stat" data-v="sdc"><small>Save DC</small><b>${d.dc}</b></button>`:'',at=d?`<button class="tile" data-a="stat" data-v="satk"><small>Spell atk</small><b>${sg(d.atk)}${badge(c,'satk')}</b></button>`:'',pb=`<button class="tile" data-a="stat" data-v="pb"><small>Prof.</small><b>${sg(profBonus(c))}</b></button>`;
+ return`<div class="vt">${vHealth(v)}<div class="tiles">${val('ac','AC')}${dc||(wide==='land'?pb:'')}${wide==='land'?'':at}${val('init','Initiative'.slice(0,wide==='land'?4:10),sg)}${val('speed','Speed')}${wide==='land'?'':pb}</div></div>${vSlots()}`}
+function drawWide(v,el,c,sub){const b=baseOf(v),land=wide==='land',S=v.sub||'stats',key=b==='sheet'?TWITH[S]||S:b;
+ const sh=S=>vSheet({...v,sub:S,ft:null}),none=t=>`<p>${t}</p>`;let L='',R='',cls='';
+ if(v.ft!=null){if(typeof v.ft==='string')v.gi=+v.ft.slice(2);else v.fi=v.ft;v.ft=null}
+ if(key==='track'){L=pane('w:use',vUses({...v,tab:'track',rk:v.tab==='res'?null:v.rk})+vRest());R=()=>pane('w:things',vThings(v))}
+ else if(key==='spells'||key==='choose'){
+  const seen=v.sel&&source(v.sel.c)&&spell(v.sel.n);if(!seen){const A=ready(),r=A.find(x=>x.s.u)||A[0];v.sel=r?{n:r.s.n,c:r.c.id}:null}
+  const f=key==='choose'?vChooseTop(v):ready().length?timeBar('tf',v.tf)+conBar('kf',v.kf,v.kfr||''):'',q=chooseState(v),k=key==='choose'?'w:ch'+q.c?.id+(q.ls||[]).join('')+(v.tp||'')+(v.kp||'')+(v.kpr||'')+(v.bk1||''):'w:sp'+(v.tf||'')+(v.kf||'')+(v.kfr||''),h=key==='choose'?vChoose(v):vSpells(v);
+  L=land||key==='choose'?pane(k,`<div class="fix">${f}</div>`+h):pane(k,h,f);R=()=>pane('d:'+(v.sel?.n||''),vDetail(v))}
+ else if(key==='atk'){L=pane('sh:atk',sh('atk'));R=()=>pane('sh:bonus',sh('bonus'))}
+ else if(key==='stats'){L=pane('sh:stats',sh('stats'));R=()=>pane('sh:skills',sh('skills'));cls='wr'}
+ else if(key==='gear'){const E=c.sh.eq,ok=i=>E[i]&&!isHid('eq:'+idOf(E[i]));if(!ok(v.gi))v.gi=E.findIndex((o,i)=>o.at&&ok(i));if(!ok(v.gi))v.gi=E.findIndex((o,i)=>o.w&&ok(i));if(!ok(v.gi))v.gi=E.findIndex((o,i)=>ok(i));
+  const o=E[v.gi];L=pane('sh:gear',sh('gear'));R=()=>pane('w:eq'+v.gi,o?`<h2>${esc(o.n)}</h2>${gearBody(v,o,v.gi)}`:none('Add an item, and its text shows here.'))}
+ else if(key==='feat'){const F=c.sh.feat,ok=i=>F[i]&&!isHid('feat:'+idOf(F[i]));if(!ok(v.fi))v.fi=F.findIndex((f,i)=>ok(i));const f=F[v.fi];
+  L=pane('sh:feat',sh('feat'));R=()=>pane('w:ft'+v.fi,f?`<h2>${esc(f.n)}</h2>${f.x?textOf(f.x,featRoll(c,f)):'<p>The sheet has no text for this.</p>'}<div class="act"><button data-a="fedit" data-i="${v.fi}">Edit this feature</button></div>`:none('Add a feature, and its text shows here.'))}
+ else if(key==='cond'){const i=v.ci||0;L=pane('w:cond','<h3>Conditions</h3>'+COND.map(([n],j)=>`<div class="ft"><button data-a="cnd" data-i="${j}" aria-pressed="${i===j}"><b>${n}</b></button></div>`).join(''));R=()=>pane('w:cd'+i,`<h2>${COND[i][0]}</h2>${COND[i][1]}`)}
+ else if(key==='char'){L=pane('char',vChar());R=()=>pane('sh:about','<h3>About</h3>'+sh('about'))}
+ else if(key==='menu'){const h=vMenu(v),i=h.indexOf('<h3>Backup');L=pane('menu',h.slice(0,i));R=()=>pane('menu2',h.slice(i))}
+ const right=sub?sub.replace('class="pane"','class="pane sub"'):R();
+ const con=c.con.length?`<div class="msg cons"><span>Concentrating${conMax()>1?` ${c.con.length} of ${conMax()}`:''}</span><div>${c.con.map((x,i)=>`<button data-a="drop" data-i="${i}" aria-label="End concentration on ${esc(x.n)}"><b>${esc(x.n)}</b> <span aria-hidden="true">End</span></button>`).join('')}</div></div>`:'';
+ const who=`<button class="who" data-a="menu" aria-label="Characters and settings"><b>${esc(c.name||label(c))}</b> ▾</button>`;
+ el.innerHTML=`<nav aria-label="Tabs">${TNAV.map(([k,t])=>{const s=SUBS.some(x=>x[0]===k);return`<button data-a="tab" data-v="${s?'sheet':k}"${s?` data-s="${k}"`:''} ${key===k?'aria-current="page"':''}>${k==='choose'?pickTab():t}</button>`}).join('')}</nav>
+  <section class="vit" aria-label="Vitals"><div class="top">${who}<span>${esc(c.name?label(c):'')}</span></div>${pane('w:vit',vVital(c,v))}</section>
+  <div class="work">${con}<div class="main two ${cls}">${L}${right}</div>${unsaved?'<div class="msg con" role="alert">Changes are not being saved. Storage on this device is full or blocked.</div>':''}${undo?`<div class="msg und" role="status"><span>${esc(undo.t)}</span>${undo.keep?`<button data-a="keep">Rolled ${undo.keep}: keep slot</button>`:''}<button data-a="undo">Undo</button></div>`:''}</div>`;
+ el.querySelectorAll('.pane').forEach(P=>page(v,P,0))}
 function page(v,P,by){
  const f=P.querySelector('.flow'),k=P.dataset.p,w=f.clientWidth;if(!w)return;
  if(DEV[v.id].scroll){f.scrollTop=v.pg[k]||0;return}
@@ -825,7 +873,7 @@ async function readShots(v,files){
   if(no.length)say(G?`${G} spell${G>1?'s':''} ready to check`:'Nothing to add',`<ul>${no.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`);else R.hidden=true}
  catch(x){if(on())say(x?.friendly||(navigator.onLine===false?'The text reader needs a connection the first time.':'The pictures could not be read.'),'<p>Nothing was changed. You can still paste the text or type it in.</p>')}
  finally{if(on())SHOT.stop()}}
-const pass={res(v,d){v.rk=null;v.rs={t:d.t,k:d.t==='own'||d.t==='item'?+d.k:d.k};v.tab='res';v.pg['res'+d.t+d.k]=0},rlask(v,d){const k=d.k+'|'+d.i;v.rk=v.rk===k?null:k},hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.drop=d.v},menu(v){v.scf=null;v.tab='menu';v.pg.menu=0},pad(v,d){v.pad={k:d.v,n:''}},key(v,d){v.pad.n=String(+(v.pad.n+d.v)).slice(0,3)},padx(v){v.pad=null},
+const pass={res(v,d){v.rk=null;v.rs={t:d.t,k:d.t==='own'||d.t==='item'?+d.k:d.k};v.tab='res';v.pg['res'+d.t+d.k]=0},rlask(v,d){const k=d.k+'|'+d.i;v.rk=v.rk===k?null:k},cnd(v,d){v.ci=+d.i},hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.drop=d.v},menu(v){v.scf=null;v.tab='menu';v.pg.menu=0},pad(v,d){v.pad={k:d.v,n:''}},key(v,d){v.pad.n=String(+(v.pad.n+d.v)).slice(0,3)},padx(v){v.pad=null},
  cset(v,d){const D=v.draft,was=D[d.k];D[d.k]=d.v;if(d.k==='at'&&d.v==='1')D.w='1';
   if(d.k==='act'&&d.v!==was){if(d.v){const g=armorOf(D.n||'');D.acv=g?.t===d.v?g.v:{light:11,medium:14,heavy:18,shield:2,plus:1}[d.v]}
    // Another suit is already on: this one is a spare until the player says otherwise.
@@ -854,7 +902,7 @@ const pass={res(v,d){v.rk=null;v.rs={t:d.t,k:d.t==='own'||d.t==='item'?+d.k:d.k}
  srcedit(v){const c=source(v.sel.c),g=c.own&&ch().gear.find(g=>'gear:'+g.k===c.id);if(g&&g.spells.length===1)return pass.gedit(v,{i:ch().gear.indexOf(g)});
   if(g){edit(v,{kind:'src',id:c.id,k:g.k,n:g.n,uses:g.will?'w':g.uses,back:g.back,slots:g.slots?1:0,ab:g.ab});return}
   const o=ch().gear[0];edit(v,{kind:'src',id:c.id,move:v.sel.n,was:nameOf(c),dest:o?o.k:'',n:'',uses:1,back:'long',slots:0,ab:c.ab})},
- gtog(v,d){v.ft=v.ft==='eq'+d.i?null:'eq'+d.i},ishot(v){v.shotFor='item';$('shot').click()},subshot(v){v.shotFor='sub';$('shot').click()},sub(v,d){v.sub=d.v;v.ft=null},ftog5(v,d){v.ft=v.ft===+d.i?null:+d.i},stat(v,d){v.from=v.tab;v.key=d.v;v.tab='stat';v.pg['stat:'+d.v]=0},
+ gtog(v,d){v.ft=v.ft==='eq'+d.i?null:'eq'+d.i},ishot(v){v.shotFor='item';$('shot').click()},subshot(v){v.shotFor='sub';$('shot').click()},sub(v,d){v.sub=d.v;v.ft=null},ftog5(v,d){v.ft=v.ft===+d.i?null:+d.i},stat(v,d){if(v.tab!=='stat')v.from=v.tab;v.key=d.v;v.tab='stat';v.pg['stat:'+d.v]=0},
  open(v,d){v.sel={n:d.n,c:d.c};v.open=true;v.bk=''},
  lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.scf=null;if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.bk='';v.pad=null;v.ft=null;v.rk=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='scroll'||v.tab==='res')v.tab='track';else if(v.tab==='meta')v.tab=v.from;else if(v.tab==='scp'){v.tab=v.scf.from;v.scf=null}else if(v.scf&&/^(add|paste)$/.test(v.tab))v.tab='scp';else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else if(v.tab==='srd')v.tab='sheet';else{v.open=false;if(v.bk)v.tab=v.bk}v.bk=''},
  bkm(v,d){v.bk1=d.v;v.pg={...v.pg}},
@@ -1055,6 +1103,7 @@ document.addEventListener('click',e=>{
  if(d.size){st.size=d.size;if(/[ai]/.test(d.size))st.look='lcd';return all()}
  if(d.look){st.look=d.look;return all()}
  const el=b.closest('[data-dev]');if(!el||!d.a)return;const v=V[el.dataset.dev];
+ if(wide&&TOPEN.has(d.a)&&!b.closest('.sub')&&v.tab!=='menu')v.tab=baseOf(v);
  if(d.a==='pg')return page(v,b.closest('.pane'),+d.d);
  if(pass[d.a]){if(undo&&d.a!=='lvl')undo=null;pass[d.a](v,d);draw(v.id);return}
  act[d.a]?.(v,d);all()});
@@ -1098,6 +1147,7 @@ document.addEventListener('touchstart',e=>{tx=e.target.closest('.flow')?e.touche
 document.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx,P=e.target.closest('.pane');if(P&&!P.closest('.scrolls')&&Math.abs(dx)>50)page(V[P.closest('[data-dev]').dataset.dev],P,dx<0?1:-1)},{passive:true});
 document.addEventListener('scroll',e=>{const f=e.target;if(f.classList?.contains('flow')&&f.closest('.scrolls'))V[f.closest('[data-dev]').dataset.dev].pg[f.closest('.pane').dataset.p]=f.scrollTop},true);
 addEventListener('resize',fit);
+if(APP)addEventListener('resize',()=>{if(relayout()&&SP.length)draw('m')});
 if(APP){
  $('shot').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length&&SP.length)({item:readItem,sub:readSub}[V.m.shotFor]||readShots)(V.m,f)});
  $('bak').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;

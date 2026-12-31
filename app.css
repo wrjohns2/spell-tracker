@@ -119,4 +119,39 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 #report #rep-y{background:#a3271f;color:#fff;margin-bottom:8px}
 #update{position:fixed;z-index:2;left:12px;right:12px;bottom:calc(107px + env(safe-area-inset-bottom));min-height:48px;border:0;border-radius:8px;background:#fff4ea;color:#2b0d12;font-weight:700}
 @media(max-width:380px){.sg{grid-template-columns:1fr!important}}
+/* tablet: vitals always in view, two working panes */
+.app .scr.tab>*{max-width:none;margin:0}
+.scr.tab{display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}
+.tab .vit{grid-row:1;border-bottom:2px solid var(--line);background:var(--soft)}
+.tab .vit .pane{padding:8px 12px 10px}.tab .vit .top{min-height:44px;padding-block:0;border-bottom:1px solid var(--line)}.tab .vit .who{min-height:44px;background:none}
+.tab .vit .flow{overflow:visible}.tab .vit .flow>:last-child{margin:0}.tab .vit h3{position:absolute;clip-path:inset(50%);height:1px;overflow:hidden}
+.tab .vt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 16px;align-items:start}.tab .vt .tiles{grid-template-columns:repeat(3,1fr)}
+.tab .vit .tile{min-height:56px;padding:4px 1px}.tab .vit .tile b{font-size:23px}
+.tab .sg{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 14px;padding-top:6px}
+.tab .work{grid-row:2;display:flex;flex-direction:column;min-height:0}.tab .work .msg.und{border-top:1.5px solid var(--line);border-bottom:0;background:var(--soft)}
+.tab .msg.cons{display:flex;justify-content:flex-start}.tab .cons>div{margin:0}
+.tab .main.two>.pane:first-child{flex:1 1 0}.tab .main.two>.pane+.pane{flex:1.12 1 0}.tab .main.wr>.pane+.pane{flex:1.3 1 0}
+.tab .pane{padding-top:6px}.tab .main .fix{padding-top:2px}
+.app .scr.tab nav{grid-row:3;display:flex;border-top:2px solid var(--line);padding:0}.app .scr.tab nav button{flex:1 0 auto;min-height:50px;font-size:15px;padding-inline:3px}
+.tab .abs{grid-template-columns:repeat(3,1fr);gap:8px 6px}
+.tab .ft>button[aria-pressed],.scr.tab .slots .nmb[data-a=gtog][aria-pressed=true]{padding-inline:8px;min-height:46px}.scr.tab .slots .nmb[data-a=gtog][aria-pressed=true]{background:var(--sel);color:var(--selt);border-radius:6px}.tab .nmb[aria-pressed=true] .att,.tab .nmb[aria-pressed=true] .bad{color:inherit}
+.tab .eqx{border:0;padding-top:4px}.tab .flow h2{margin-top:4px}
+.scr.land{grid-template:minmax(0,1fr)/88px 268px minmax(0,1fr)}
+.land .vit{grid-row:1;grid-column:2;border-bottom:0;border-right:2px solid var(--line);display:flex;flex-direction:column;min-height:0}.land .vit .top span{display:none}.land .vit .pane{min-height:0;padding:4px 12px 0}.land .vit .flow{overflow-y:auto;overflow-x:hidden}
+.land .work{grid-row:1;grid-column:3}.app .scr.land nav{grid-row:1;grid-column:1;display:grid;grid-template:repeat(9,1fr)/1fr;border:0;border-right:2px solid var(--line)}.app .scr.land nav button{min-height:0;font-size:15px}
+.land .vt{display:block}.land .vt .tiles{grid-template-columns:repeat(4,1fr);gap:5px}.land .vit .tile{min-height:50px;padding:2px 0}.land .vit .tile b{font-size:21px}
+.land .big{gap:8px}.land .big>b{font-size:40px}.land .q4 button{font-size:14px;padding:0 1px}.land .hp{padding-bottom:6px}.land .bar1{margin:3px 0 6px}
+.land .vit .sg{grid-template-columns:1fr 1fr;grid-auto-flow:dense;gap:3px 4px}.land .vit .sg>div:has(button:nth-child(3)){grid-column:1/-1}.scr.land .vit .sg button{flex:0 0 40px;min-height:36px}.land .vit .sg span{width:28px}
+.scr.tab .slots .cnt button{width:50px;padding:0;font-size:13px}.tab .cnt b{min-width:42px;font-size:18px}.tab .slots .cnt{gap:3px}.tab .slots{gap:6px}.tab .slots .nmb b{font-size:15.5px}
+.scr.tab .main .tb button{flex:1 1 auto;padding:2px;font-size:13.5px}.scr.tab .kb button{font-size:14px;padding:2px 4px;white-space:nowrap}.tab .kb button:last-child{flex-grow:1.3!important}
+.tab .lvs{display:grid;grid-template-columns:repeat(6,1fr)}.tab .lvs span{display:contents}.scr.tab .lvs button{font-size:15px;padding:0}
+.scr.tab .hb button{padding:0 7px;font-size:13px;white-space:nowrap}.tab .hb{flex:none}.tab .land .q4 button,.tab .q4 button{line-height:1.05}
+.scr.tab .box .seg button[data-a=lvl]{flex:1 0 46px;padding:2px 0}.tab .box .seg small{white-space:nowrap}
+.scr.tab .kb button,.scr.tab .kb button:last-child{flex:1 1 auto!important;font-size:13px;padding:2px 1px}
+/* safe edges, and the update button clear of the tabs */
+.app .scr.tab nav{padding-bottom:env(safe-area-inset-bottom)}.app .scr.land{padding-bottom:env(safe-area-inset-bottom)}.app .scr.land nav{padding-bottom:0}
+.scr.tab~#update{bottom:calc(62px + env(safe-area-inset-bottom))}.scr.land~#update{left:auto;right:16px;bottom:16px;padding:0 24px}
+.tab .dcr{flex-wrap:wrap;padding-bottom:4px}.tab .dcr>span{flex:1 1 100%;padding-bottom:0}.scr.tab .dcr .tile{flex:1 1 74px;min-height:46px}
+.tab .slots:has(>div:not(.cnt)>button:nth-child(4)){flex-wrap:wrap}.tab .slots:has(>div:not(.cnt)>button:nth-child(4))>:first-child{flex:1 1 100%!important;padding-bottom:0}
+.scr.tab:not(.land) .vt .tiles:not(:has(>:nth-child(5))){grid-template-columns:1fr 1fr}
 [hidden]{display:none!important}
