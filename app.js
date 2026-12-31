@@ -236,7 +236,7 @@ function vAdd(v){const d=v.draft,f=(k,ph)=>`<label>${FIELDS[k]}<input id="${v.id
  ${(cant?[0]:[0,1,2]).map(er).join('')}
  <label>What it does<textarea id="${v.id}-x" data-f="x" rows="5">${esc(d.x)}</textarea></label>
  <label>${cant?'Cantrip upgrade':'Using a higher-level slot'}<textarea id="${v.id}-up" data-f="up" rows="3">${esc(d.up)}</textarea></label>
- <div class="act"><button class="go" data-a="saveSpell">${v.queue?.length?'Save, then next':'Save spell'}</button><button data-a="${v.queue?.length?'skip':'back'}">${v.queue?.length?'Skip this one':'Cancel'}</button></div>`}
+ <div class="act"><button class="go" data-a="saveSpell">${v.queue?.length?'Save, then next':'Save spell'}</button><button data-a="${v.queue?.length?'skip':'back'}">${v.queue?.length?'Skip this one':'Cancel'}</button>${v.queue?.length?`<button data-a="saveAll">Save all ${v.queue.length+1} without checking</button>`:''}</div>`}
 const untag=t=>String(t||'').replace(/<\/p>/g,'\n').replace(/<[^>]*>/g,'').trim();
 const paras=t=>String(t||'').split(/\n+/).map(p=>p.trim()).filter(Boolean).map(p=>`<p>${p.replace(/[<>]/g,'')}</p>`).join('');
 const toDraft=s=>{const d={old:s.n,n:s.n,l:s.l,c:[...s.c],t:s.t,r:s.r,d:s.d,k:s.k,con:s.con,rit:s.rit||0,a:s.a,x:isBlank(s)?'':untag(s.x),up:untag(s.up)};
@@ -424,6 +424,7 @@ function takeRead(v,q){
   if(!isBlank(was))q.note.unshift(`This replaces the ${was.n} you already have.`)}
  if(!d.n)q.note.unshift('The name was not found, so type it in.');
  rowsIn(d,d.rows);v.draft=d;v.read=q.note;v.err='';v.pg.add=0;v.tab='add'}
+const blankSel=v=>v.open&&v.sel&&isBlank(spell(v.sel.n)||{x:''})?v.sel.n:'';
 const nextRead=v=>{v.pfor='';v.err='';v.read=null;const q=v.queue?.shift();if(q){takeRead(v,q);return true}v.tab='choose'};
 let shots=0;
 async function readShots(v,files){
@@ -467,7 +468,7 @@ const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.dr
  paste(v){v.queue=[];v.draft={raw:''};v.pfor='';v.err='';v.pg.paste=0;v.tab='paste'},
  pasteFor(v){pass.paste(v);v.pfor=v.sel.n},
  read(v){const q=readSpell(v.draft.raw||''),e=q.err||takeRead(v,q);v.err=e||''},
- shot(v,d){v.pfor=v.open&&v.sel&&isBlank(spell(v.sel.n)||{x:''})?v.sel.n:'';$('shot').click()},
+ shot(v,d){v.pfor=blankSel(v);$('shot').click()},
  skip(v){nextRead(v)},
  edit(v){v.queue=[];v.draft=toDraft(spell(v.sel.n));v.err='';v.read=null;v.pg.add=0;v.tab='add'}};
 const act={...pass,
@@ -551,6 +552,9 @@ const act={...pass,
  rm(v,d){const c=ch();mark('Class removed.');c.classes.splice(d.i,1)},
  reset(){mark('Character reset.');const o=(!APP&&samples()[st.cur])||(ch().imp&&(APP?cleanChar:tidy)(JSON.parse(ch().imp)));if(o)st.chars[st.cur]={...o,...(ch().imp?{imp:ch().imp}:{})};if(!APP&&st.cur===1&&!spell(HADAR.n))st.lib.push({...HADAR})},
  del(v){const n=v.sel.n;mark(`${n} deleted for every character.`);st.lib=st.lib.filter(s=>s.n!==n);for(const c of st.chars)for(const k in c.prep)c.prep[k]=c.prep[k].filter(x=>x!==n);for(const x of Object.values(V))if(x.sel?.n===n){x.sel=null;x.open=false}},
+ // Stops at the first one that needs a person.
+ saveAll(v){let n=0;for(;;){const more=v.queue?.length;v.err='';act.saveSpell(v);if(v.err)break;n++;if(!more)break}
+  say(`${n} spell${n===1?'':'s'} saved`,v.err?'<p>The one on the screen needs a fix before it can be saved.</p>':'<p>Open any of them to check it, or tap “Edit this spell” to fix it.</p>')},
  saveSpell(v){const d=v.draft,n=d.n.trim(),l=+d.l,bad=t=>{v.err=t;v.pg.add=0};undo=null;
   if(!n)return bad('Give the spell a name.');
   if(n!==d.old&&[...st.lib,...SP].some(s=>s.n.toLowerCase()===n.toLowerCase()&&s.n!==d.old))return bad('There is already a spell with that name.');
