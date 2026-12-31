@@ -482,7 +482,8 @@ function mergeSheet(old,N){
  T.own=[...T.own.filter(hid('own')).map(x=>{const y=O.own.find(y=>id(y)===id(x));return y?y.me?y:{...x,used:y.used}:x}),...O.own.filter(y=>!on(T.own,y))];
  T.items=[...O.items,...T.items.filter(hid('item')).filter(x=>!on(O.items,x)&&!on(old.sh.eq.filter(y=>y.me),x))];
  N.sh.eq=list(N.sh.eq.filter(hid('item')).filter(x=>!on(O.items,x)),old.sh.eq);for(const x of N.sh.eq){const y=old.sh.eq.find(y=>id(y)===id(x));if(y?.x&&!x.x)x.x=y.x;if(y&&y!==x)for(const k of['w','ra','ac'])if(y[k]!==undefined)x[k]=y[k]}if(old.sh.acg!==undefined)N.sh.acg=old.sh.acg
- for(const c of COINS)if(was.sh&&old.sh.coin[c]!==undefined&&old.sh.coin[c]!==was.sh.coin[c])N.sh.coin[c]=old.sh.coin[c];
+ // Money the player changed here stays, and the report offers the sheet's amount where the two differ.
+ const coins=[];for(const c of COINS)if(was.sh&&old.sh.coin[c]!==undefined&&old.sh.coin[c]!==was.sh.coin[c]){const a=old.sh.coin[c],b=N.sh.coin[c]||0;if(a!==b)coins.push([c,a,b]);N.sh.coin[c]=a}
  for(const k in ABOUT)if((old.sh.about[k]||'')!==(was.sh?.about[k]||''))N.sh.about[k]=old.sh.about[k];
  // Spell sources: names and settings stay, and so do spells that were moved.
  N.gear=N.gear.filter(hid('gear')).map(g=>{const o=old.gear.find(x=>x.k===g.k);return o?{...g,...(o.me?{n:o.n,uses:o.uses,back:o.back,slots:o.slots,me:1}:{}),ab:o.ab}:g});for(const h of old.hid)if(h.startsWith('gear:'))delete N.prep[h];
@@ -492,7 +493,7 @@ function mergeSheet(old,N){
  for(const o of old.gear)if(o.me&&!N.gear.some(g=>g.k===o.k)&&Object.values(old.moved).includes(o.k))N.gear.push({...o,spells:[]});
  for(const[n,k]of Object.entries(old.moved)){const g=N.gear.find(g=>g.k===k);if(!g)continue;let had=false;for(const x in N.prep)if(!Object.hasOwn(CLASSES,x)&&N.prep[x].includes(n)){had=true;if(x!=='gear:'+k)N.prep[x]=N.prep[x].filter(y=>y!==n)}
   if(!had)continue;for(const z of N.gear)if(z!==g)z.spells=z.spells.filter(y=>y!==n);if(!g.spells.includes(n))g.spells.push(n);const p=N.prep['gear:'+k]??=[];if(!p.includes(n)&&(old.prep['gear:'+k]||[]).includes(n))p.push(n)}
- N.gear=N.gear.filter(g=>g.spells.length);const F='feat:Other feat or trait';if(!(N.prep[F]||[]).length)N.feats=N.feats.filter(f=>'feat:'+f.id!==F);return{same,fresh}}
+ N.gear=N.gear.filter(g=>g.spells.length);const F='feat:Other feat or trait';if(!(N.prep[F]||[]).length)N.feats=N.feats.filter(f=>'feat:'+f.id!==F);return{same,fresh,coins}}
 // What the items the player added bring to the AC that the old sheet stood for. Once the sheet lists them, its own AC may count them already.
 function addedAc(old,N,fresh){let P;try{P=tidy(JSON.parse(old.imp))}catch{return 0}P.sh.val.ac=old.sh.val.ac;delete P.sh.acg;P.mods=[];P.defs=[];setGear(P);
  const id=x=>x.o||x.n,ab=old.abil,a=gearAc(P,ab).v,gain=L=>{const c={...P,sh:{...P.sh,eq:P.sh.eq.map(o=>({...o}))}};for(const y of L){const o={...y,at:1};c.sh.eq=c.sh.eq.filter(z=>id(z)!==id(y));c.sh.eq.push(o);wear(c,o)}return Math.max(0,gearAc(c,ab).v-a)};
@@ -506,7 +507,7 @@ function addImported(res){
  if(old){mark(`${res.name} updated.`);if(old.species.id===N.species.id){N.species.ab=old.species.ab;if(old.species.lin)N.species.lin=old.species.lin}
   let was;try{was=JSON.parse(old.imp).species}catch{}if(old.species.nm&&old.species.nm!==was?.nm)N.species.nm=old.species.nm;
   for(const f of N.feats)f.ab=old.feats.find(o=>o.id===f.id)?.ab||f.ab;
-  const M=mergeSheet(old,N);res.fresh=M.fresh;if(M.same.length)res.check.push(`Kept as one item, because the sheet only spells it differently: ${M.same.map(([y,n])=>`${y.n} (${n} on the sheet)`).join(', ')}.`);const o=old.tk,t=N.tk;if(curHp(old)<maxHp(old))t.cur=curHp(old);for(const k of['tmp','ok','bad','hd','use','on','mh','insp','notes','ovr','lvl'])if(o[k]!==undefined)t[k]=o[k];
+  const M=mergeSheet(old,N);res.fresh=M.fresh;res.coins=M.coins;if(M.same.length)res.check.push(`Kept as one item, because the sheet only spells it differently: ${M.same.map(([y,n])=>`${y.n} (${n} on the sheet)`).join(', ')}.`);const o=old.tk,t=N.tk;if(curHp(old)<maxHp(old))t.cur=curHp(old);for(const k of['tmp','ok','bad','hd','use','on','mh','insp','notes','ovr','lvl'])if(o[k]!==undefined)t[k]=o[k];
   
   for(const k of['used','pactUsed','arcUsed','freeUsed','con','hide','lim'])N[k]=old[k];res.found=res.found.replace('Everything starts full.','Your HP, spent uses, item counts, notes and changes were kept.');
   const l=old.classes.find(c=>c.id==='druid'),m=N.classes.find(c=>c.id==='druid');if(l&&m&&m.sub&&l.sub)m.sub=l.sub}
@@ -522,7 +523,8 @@ function addImported(res){
  st.lib=[...res.lib,...own];const c={...N,name:old?.name||N.name,imp:JSON.stringify({...N,...JSON.parse(clean),...JSON.parse(full)})};
  if(APP&&!old)undo=null;if(old)st.chars[i]=c;else st.chars.push(c);st.cur=old?i:st.chars.length-1;fresh1();
  const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
- $('report').innerHTML=`<h2>${esc(res.name)} ${old?'is updated':'is imported'}</h2><p>${esc(res.found)}</p>${res.check.length?`<p><b>Please check</b></p><ul>${li(res.check)}</ul>`:''}<button id="rep-x">Close</button>`;$('report').hidden=false;all()}
+ $('report').innerHTML=`<h2>${esc(res.name)} ${old?'is updated':'is imported'}</h2><p>${esc(res.found)}</p>${res.coins?.length?`<p><b>Your money is different on the sheet.</b> Pick the amount to keep.</p>${res.coins.map(([k,a,b])=>`<div class="coinp" role="group" aria-label="${COINNAME[k]}"><b>${COINNAME[k]}</b>${[[a,'in the app'],[b,'on the sheet']].map(([n,w],i)=>`<button data-coinp="${k}" data-v="${n}" aria-pressed="${!i}">${n.toLocaleString('en-US')}<small>${w}</small></button>`).join('')}</div>`).join('')}`:''}${res.check.length?`<p><b>Please check</b></p><ul>${li(res.check)}</ul>`:''}<button id="rep-x">Close</button>`;$('report').hidden=false;all()}
+const COINNAME={CP:'Copper',SP:'Silver',EP:'Electrum',GP:'Gold',PP:'Platinum'};
 const fresh1=()=>{for(const v of Object.values(V))Object.assign(v,{sel:null,open:false,pg:{},lvl:{},tab:'track',pad:null,ft:null,cc:0,cls:null,tf:'',tp:''})};
 $('pdf').addEventListener('change',async e=>{const f=e.target.files[0],R=$('report');e.target.value='';if(!f||!SP.length)return;
  R.hidden=false;R.innerHTML='<p>Reading the sheet…</p>';
@@ -801,6 +803,7 @@ document.addEventListener('click',e=>{
  if(yes&&!$('report').hidden&&!e.target.closest('#report')){yes=null;$('report').hidden=true;return}
  const b=e.target.closest('button');if(!b||!SP.length)return;const d=b.dataset;
  if(d.char){st.cur=+d.char;undo=null;fresh1();return all()}
+ if(d.coinp){ch().sh.coin[d.coinp]=+d.v;for(const x of b.parentNode.querySelectorAll('button'))x.setAttribute('aria-pressed',x===b);return all()}
  if(b.id==='rep-y'){const f=yes;yes=null;$('report').hidden=true;f?.();return}
  if(b.id==='rep-x'){yes=null;if($('rep-t')){shots++;SHOT.stop()}$('report').hidden=true;return}
  if(b.id==='drop'){if(b.dataset.sure){st.chars.splice(st.cur,1);st.cur=0;undo=null;fresh1();$('report').hidden=true;delete b.dataset.sure;b.textContent='Remove imported character';all()}else{b.dataset.sure=1;b.textContent='Tap again to remove'}return}
