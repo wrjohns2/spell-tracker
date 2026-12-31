@@ -82,7 +82,7 @@ function extraSources(ch){
   out.push({id:'species',ex:1,name:S.lins?sp.lin.includes(sp.id)?sp.lin:sp.lin+(sp.id==='Elf'?'':' '+sp.id):sp.id,ab:S.ab||sp.ab,fixed,groups:sp.lin==='High Elf'?[{lv:[0],n:1,ok:inList('wizard')}]:[]})}
  for(const f of ch.feats||[]){const F=FEATS[f.id];if(F&&!F.none&&F.need(ch))out.push({id:'feat:'+f.id,ex:1,name:f.id,ab:F.ab||f.ab,fixed:F.fixed||{},groups:(F.groups||[]).map(g=>({...g,n:g.n==='pb'?pb:g.n}))})}
  // Magic items that hold spells: the player keeps the ones the item really has, and each is cast from the item once a day.
- for(const g of ch.gear||[])out.push({id:'gear:'+g.k,ex:1,gear:g.slots?0:1,own:1,name:g.n,ab:g.ab,...(g.dc?{dc:g.dc}:{}),fixed:{},groups:[{lv:[0,1,2,3,4,5,6,7,8,9],n:g.spells.length,ok:s=>g.spells.includes(s.n),free:g.uses}]});
+ for(const g of ch.gear||[])out.push({id:'gear:'+g.k,ex:1,gear:g.slots?0:1,own:1,...(g.will?{will:1}:{}),name:g.n,ab:g.ab,...(g.dc?{dc:g.dc}:{}),fixed:{},groups:[{lv:[0,1,2,3,4,5,6,7,8,9],n:g.spells.length,ok:s=>g.spells.includes(s.n),free:g.will?0:g.uses}]});
  return out}
 const groupFor=(c,s)=>(c.groups||[]).find(g=>g.lv.includes(s.l)&&g.ok(s));
 const hasFeat=(ch,id)=>(ch.feats||[]).some(f=>f.id===id&&FEATS[id].need(ch));
@@ -107,6 +107,7 @@ function castOptions(ch,c,s){
  if(c.id==='warlock'&&s.l>5)return[{src:'arc',lv:s.l,left:ch.arcUsed[s.l]?0:1,max:1}];
  const o=[],p=pact(ch),sl=spellSlots(ch),fr=freeCasts(ch,c,s),q=charged(ch,c,s);
  if(q)for(let k=q.e[1];k<=q.e[2];k++)o.push({src:'chg',lv:chargeLv(q.e,s,k),cost:k,left:k?Math.floor(chargesLeft(ch,q.o)/k):1,max:1});
+ if(c.will&&!fr)o.push({src:'free',lv:s.l,left:1,max:1,will:1});
  if(fr)o.push({src:'free',lv:s.l,left:Math.max(0,fr-(ch.freeUsed?.[freeKey(c,s)]||0)),max:fr});
  if(c.gear)return o;
  sl.forEach((n,i)=>{if(n&&i+1>=s.l)o.push({src:'slot',lv:i+1,left:Math.max(0,n-(ch.used[i]||0)),max:n})});
@@ -132,7 +133,7 @@ const hitDice=ch=>ch.classes.map(c=>({id:c.id,die:dieOf(c),n:c.lv}));
 const guessHp=(ch,con=2)=>ch.classes.reduce((t,c,i)=>{const d=dieOf(c);return t+c.lv*(d/2+1+con)+(i?0:d/2-1)},0);
 const at=(l,o)=>{let v=0;for(const k in o)if(l>=k)v=o[k];return v};
 const USES={
- barbarian:l=>[['Rage',at(l,{1:2,3:3,6:4,12:5,17:6}),1]],
+ barbarian:l=>[['Rage',at(l,{1:2,3:3,6:4,12:5,17:6}),1],['Persistent Rage',at(l,{15:1}),0]],
  bard:(l,m)=>[['Bardic Inspiration',Math.max(1,m.Charisma),l>=5?'all':0]],
  cleric:l=>[['Channel Divinity',at(l,{2:2,6:3,18:4}),1],['Divine Intervention',at(l,{10:1}),0]],
  druid:l=>[['Wild Shape',at(l,{2:2,6:3,17:4}),1]],

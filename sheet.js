@@ -167,7 +167,7 @@ function readSheetStats(fields,F,ch){
  [['ac','ac'],['init','init'],['speed','speed'],['profbonus','pb'],['passive1','pass:Perception'],['passive2','pass:Insight'],['passive3','pass:Investigation']].forEach(([f,k])=>{const v=signed(F[f]);if(v!==undefined)s.val[k]=v});
  s.at={abil:{...ch.abil},prof:{...s.prof},pb:profBonus(ch)};
  for(const[k,v]of fields){const m=/^wpn name ?(\d*)$/.exec(k);if(m){const i=m[1]||'1';s.atk.push({n:v.slice(0,80),hit:F[`wpn${i} atkbonus`]||'',dmg:F[`wpn${i} damage`]||'',x:F[`wpn notes ${i}`]||''})}
-  const e=/^eq name ?(\d+)$/.exec(k);if(e&&!ch.tk.items.some(o=>o.n===v.slice(0,40))){const q=parseInt(F['eq qty'+e[1]]??F['eq qty '+e[1]])||1,o=s.eq.find(o=>o.n===v);if(o)o.q+=q;else s.eq.push({n:v.slice(0,120),q,at:0})}}
+  const e=/^eq name ?(\d+)$/.exec(k);if(e&&!ch.tk.items.some(o=>o.n===v.slice(0,40))){const q=qtyOf(F,e[1]),o=s.eq.find(o=>o.n===v);if(o)o.q+=q;else s.eq.push({n:v.slice(0,120),q,at:0})}}
  for(const[k,v]of fields)if(/^attuned name ?\d+$/.test(k)){const o=s.eq.find(o=>o.n===v);if(o)o.at=1;else s.eq.push({n:v.slice(0,120),q:1,at:1})}
  s.svg=inSheet(s.eq);
  for(const c of COINS)s.coin[c]=parseInt((F[c.toLowerCase()]||'0').replace(/,/g,''))||0;
@@ -177,7 +177,7 @@ function readSheetStats(fields,F,ch){
  const t={Defenses:F.defenses,'Save notes':F.savemodifiers,Senses:F.additionalsenses};for(const h of headings(F.proficiencieslang))t[title(h.h)||'Proficiencies']=h.l.join(' ').replace(/\s+/g,' ').trim();
  for(const k in t)if(t[k]?.trim())s.text[k]=t[k].trim();
  // Item bonuses to spells: how far the printed numbers are from the plain ones.
- for(const[k,v]of fields){const m=/^spellcastingclass(\d+)$/.exec(k);if(!m)continue;const c=ch.classes.find(c=>v.toLowerCase().includes((c.src||c.id).toLowerCase()));if(!c||!castAs(c).ab)continue;
-  const at=profBonus(ch)+(ch.abil[castAs(c).ab]||0),dc=signed(F['spellsavedc'+m[1]]),hit=signed(F['spellatkbonus'+m[1]]);
-  if(dc&&Math.abs(dc-8-at)<=5&&dc!==8+at)s.val['sdc:'+c.id]=dc-8-at;if(hit!==undefined&&Math.abs(hit-at)<=5&&hit!==at)s.val['satk:'+c.id]=hit-at}}
+ for(const[k,v]of fields){const m=/^spellcastingclass(\d+)$/.exec(k);if(!m)continue;v.split('/').forEach((name,i)=>{const c=ch.classes.find(c=>name.toLowerCase().includes((c.src||c.id).toLowerCase()));if(!c||!castAs(c).ab)return;const col=k=>{const x=String(F[k+m[1]]??'').split('/');return x[i]??x[0]};
+  const at=profBonus(ch)+(ch.abil[castAs(c).ab]||0),dc=signed(col('spellsavedc')),hit=signed(col('spellatkbonus'));
+  if(dc&&Math.abs(dc-8-at)<=5&&dc!==8+at)s.val['sdc:'+c.id]=dc-8-at;if(hit!==undefined&&Math.abs(hit-at)<=5&&hit!==at)s.val['satk:'+c.id]=hit-at})}}
 if(typeof module!=='undefined')module.exports={itemText,srdItem,findItems,pickedItem,setItems:x=>{ITEMS=x},rollOfText,readCharges,chargeText,abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
