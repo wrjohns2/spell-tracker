@@ -72,13 +72,17 @@ function extraSources(ch){
   out.push({id:'species',ex:1,name:S.lins?sp.lin.includes(sp.id)?sp.lin:sp.lin+(sp.id==='Elf'?'':' '+sp.id):sp.id,ab:S.ab||sp.ab,fixed,groups:sp.lin==='High Elf'?[{lv:[0],n:1,ok:inList('wizard')}]:[]})}
  for(const f of ch.feats||[]){const F=FEATS[f.id];if(F&&!F.none&&F.need(ch))out.push({id:'feat:'+f.id,ex:1,name:f.id,ab:F.ab||f.ab,fixed:F.fixed||{},groups:(F.groups||[]).map(g=>({...g,n:g.n==='pb'?pb:g.n}))})}
  // Magic items that hold spells: the player keeps the ones the item really has, and each is cast from the item once a day.
- for(const g of ch.gear||[])out.push({id:'gear:'+g.k,ex:1,gear:g.slots?0:1,own:1,name:g.n,ab:g.ab,fixed:{},groups:[{lv:[0,1,2,3,4,5,6,7,8,9],n:g.spells.length,ok:s=>g.spells.includes(s.n),free:g.uses}]});
+ for(const g of ch.gear||[])out.push({id:'gear:'+g.k,ex:1,gear:g.slots?0:1,own:1,name:g.n,ab:g.ab,...(g.dc?{dc:g.dc}:{}),fixed:{},groups:[{lv:[0,1,2,3,4,5,6,7,8,9],n:g.spells.length,ok:s=>g.spells.includes(s.n),free:g.uses}]});
  return out}
 const groupFor=(c,s)=>(c.groups||[]).find(g=>g.lv.includes(s.l)&&g.ok(s));
 const hasFeat=(ch,id)=>(ch.feats||[]).some(f=>f.id===id&&FEATS[id].need(ch));
+// An item whose spells share its charges. A counter on Track holds them: sp lists [spell, least charges, most, fixed level], g the spell source.
+const charged=(ch,c,s)=>{const o=(ch.tk?.own||[]).find(o=>o.g&&o.sp&&'gear:'+o.g===c.id),e=o&&o.sp.find(e=>e[0]===s.n);return e?{o,e}:null};
+const chargesOf=(ch,o)=>Math.max(0,(o.f?usesOf(o.f,ch):null)??o.max),chargesLeft=(ch,o)=>Math.max(0,chargesOf(ch,o)-(o.used||0));
+const chargeLv=(e,s,k)=>e[3]||Math.min(9,s.l+k-e[1]);
 // The player's own number of uses, set on Track, wins.
 function freeCasts(ch,c,s){
- if(!s.l)return 0;const o=ch.lim?.[freeKey(c,s)];if(o)return Math.max(0,(o.f?usesOf(o.f,ch):null)??o.max);
+ if(!s.l||charged(ch,c,s))return 0;const o=ch.lim?.[freeKey(c,s)];if(o)return Math.max(0,(o.f?usesOf(o.f,ch):null)??o.max);
  if(c.ex)return s.n in c.fixed?c.fixed[s.n]:(groupFor(c,s)?.free||0);
  const l=c.lv;
  if(c.id==='paladin')return(s.n==='Divine Smite'&&l>=2)||(s.n==='Find Steed'&&l>=5)?1:0;
@@ -91,7 +95,8 @@ const freeBack=(ch,key)=>ch.lim?.[key]?.back??(ch.gear||[]).find(g=>key.startsWi
 function castOptions(ch,c,s){
  if(!s.l)return[];
  if(c.id==='warlock'&&s.l>5)return[{src:'arc',lv:s.l,left:ch.arcUsed[s.l]?0:1,max:1}];
- const o=[],p=pact(ch),sl=spellSlots(ch),fr=freeCasts(ch,c,s);
+ const o=[],p=pact(ch),sl=spellSlots(ch),fr=freeCasts(ch,c,s),q=charged(ch,c,s);
+ if(q)for(let k=q.e[1];k<=q.e[2];k++)o.push({src:'chg',lv:chargeLv(q.e,s,k),cost:k,left:k?Math.floor(chargesLeft(ch,q.o)/k):1,max:1});
  if(fr)o.push({src:'free',lv:s.l,left:Math.max(0,fr-(ch.freeUsed?.[freeKey(c,s)]||0)),max:fr});
  if(c.gear)return o;
  sl.forEach((n,i)=>{if(n&&i+1>=s.l)o.push({src:'slot',lv:i+1,left:Math.max(0,n-(ch.used[i]||0)),max:n})});
@@ -99,7 +104,7 @@ function castOptions(ch,c,s){
  return o.sort((a,b)=>a.lv-b.lv||(a.src<b.src?-1:1))}
 function defaultOption(c,o){
  const ok=o.filter(x=>x.left),a=ok.length?ok:o;
- return a.find(x=>x.src==='free'&&x.left)||(c.id==='warlock'&&a.find(x=>x.src==='pact'))||a[0]}
+ return a.find(x=>(x.src==='free'||x.src==='chg')&&x.left)||(c.id==='warlock'&&a.find(x=>x.src==='pact'))||a[0]}
 // One upcast line: [label, base, increase per slot level, extras] or [label, {fromLevel:value}]
 function effect(e,L,k,mod){
  if(typeof e[1]==='object'){let v;for(const l in e[1])if(+l<=k)v=e[1][l];return v}

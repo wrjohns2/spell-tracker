@@ -54,6 +54,22 @@ function partsOf(c,k){const a=abilOf(k),p=c.sh.prof[profKey(k)]||0,L=[];if(k.sta
  if(p)L.push([{.5:'Half proficiency',1:'Proficiency',2:'Expertise, twice your proficiency'}[p]||'Proficiency',Math.floor(profBonus(c)*p),1]);
  if(k.startsWith('save:'))for(const[n,v,off]of gearSaves(c))L.push([n+(off?`, ${off}`:''),off?0:v,1]);
  return{L,v:L.reduce((t,x)=>t+x[1],0)}}
+// The free rules' entry for an item, however the player's sheet writes its name. ITEMS is filled from items.json.
+let ITEMS=[];
+const WEAPONS=/\b(club|dagger|greatclub|handaxe|javelin|light hammer|mace|quarterstaff|sickle|spear|dart|crossbow|shortbow|longbow|sling|battleaxe|flail|glaive|greataxe|greatsword|halberd|lance|longsword|maul|morningstar|pike|rapier|scimitar|shortsword|trident|warhammer|war pick|whip|blowgun|musket|pistol|weapon|sword|axe|bow|hammer)\b/;
+const plainName=n=>n.toLowerCase().replace(/[’‘]/g,"'").replace(/\s*\(.*?\)/g,'').trim().replace(/^\+\s?\d\s+/,'').replace(/,?\s*\+\s?\d.*$/,'').trim();
+function srdItem(name){const n=plainName(name),get=x=>ITEMS.find(o=>plainName(o.n)===x),plus=/\+\s?[123]\b/.test(name);if(!n||!ITEMS.length)return;
+ if(plus){if(n==='shield')return get('shield');if(/^(arrow|bolt|crossbow bolt|bullet|sling bullet|needle|ammunition)s?$/.test(n))return get('ammunition');if(armorOf(n)&&!/ of /.test(n)&&armorOf(n).t!=='plus'&&!get(n))return get('armor')}
+ const e=/^(armor|shield|weapon|ammunition)$/.test(n)?null:get(n);if(e)return e;
+ for(const[r,x]of[[/^luckstone$/,'stone of good luck'],[/^(potion of )?((greater|superior|supreme) )?healing( potion)?$|^potion of (greater|superior|supreme) healing$/,'potions of healing'],[/^belt of .*giant strength$/,'belt of giant strength'],[/^potion of .*giant strength$/,'potion of giant strength'],[/^ring of .*resistance$/,'ring of resistance'],[/^potion of .*resistance$/,'potion of resistance'],[/^ioun stone/,'ioun stone'],[/^spell scroll|^scroll of /,'spell scroll'],[/^mithral /,'mithral armor'],[/^adamantine /,'adamantine armor'],[/^vicious /,'vicious weapon'],[/^figurine of wondrous power/,'figurine of wondrous power']])if(r.test(n))return get(x);
+ const h=ITEMS.filter(o=>{const x=plainName(o.n);return x.length>9&&n.includes(x)}).sort((a,b)=>b.n.length-a.n.length)[0];if(h)return h;
+ return plus&&WEAPONS.test(n)&&!/ of /.test(n)?get('weapon'):undefined}
+// "1d6 + 4" as its lowest and highest result. A plain number is both.
+const rollOfText=t=>{t=String(t||'').replace(/[−–]/g,'-').trim();if(/^\d+$/.test(t))return{lo:+t,hi:+t};const m=/^(\d*)d(\d+)\s*(?:([+-])\s*(\d+))?$/i.exec(t);if(!m)return null;const n=+(m[1]||1),b=m[4]?(m[3]==='-'?-1:1)*m[4]:0;return n<1||n>20||m[2]<2||m[2]>100?null:{lo:Math.max(0,n+b),hi:Math.max(0,n*m[2]+b),dice:1}};
+// The spells of an item with charges, one per line: "Cure Wounds 1-4", "Fireball 5 (level 5)".
+const chargeText=L=>(L||[]).map(([n,a,b,l])=>`${n} ${a===b?a:a+'-'+b}${l?` (level ${l})`:''}`).join('\n');
+function readCharges(t){const out=[];for(const x of String(t||'').split(/[\n;]/).map(x=>x.trim()).filter(Boolean)){const m=/^(.+?)[\s:,]+(\d+)(?:\s*(?:-|–|to)\s*(\d+))?(?:\s*charges?)?(?:\s*\(level (\d)\))?$/i.exec(x),a=m&&+m[2],b=m&&+(m[3]??m[2]);
+ if(!m||b<a||b>99||b-a>8)return{err:x};out.push([m[1].trim(),a,b,...(m[4]?[+m[4]]:[])])}return{L:out}}
 // One suit of armor and one shield at a time.
 function wear(c,o){o.w=1;for(const x of c.sh.eq)if(x!==o&&x.w&&(isArmor(o)&&isArmor(x)||o.ac?.t==='shield'&&x.ac?.t==='shield'))x.w=0}
 // First look at items that have no equipped mark yet: attuned ones, weapons on the attack list, and the best armor and shield the sheet's AC allows.
@@ -136,4 +152,4 @@ function readSheetStats(fields,F,ch){
  for(const[k,v]of fields){const m=/^spellcastingclass(\d+)$/.exec(k);if(!m)continue;const c=ch.classes.find(c=>v.toLowerCase().includes(c.id));if(!c||!CLASSES[c.id].ab)continue;
   const at=profBonus(ch)+(ch.abil[CLASSES[c.id].ab]||0),dc=signed(F['spellsavedc'+m[1]]),hit=signed(F['spellatkbonus'+m[1]]);
   if(dc&&Math.abs(dc-8-at)<=5&&dc!==8+at)s.val['sdc:'+c.id]=dc-8-at;if(hit!==undefined&&Math.abs(hit-at)<=5&&hit!==at)s.val['satk:'+c.id]=hit-at}}
-if(typeof module!=='undefined')module.exports={abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
+if(typeof module!=='undefined')module.exports={srdItem,setItems:x=>{ITEMS=x},rollOfText,readCharges,chargeText,abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
