@@ -1,0 +1,73 @@
+// Turns the copied text of one spell into the fields of the spell form. Nothing leaves the page.
+const LABELS='Level|Casting Time|Range/Area|Range|Components|Component|Duration|School|Attack/Save|Damage/Effect';
+const SCHOOLS='Abjuration|Conjuration|Divination|Enchantment|Evocation|Illusion|Necromancy|Transmutation';
+const HIGHER=/(?:Using a Higher-Level Spell Slot|At Higher Levels|Cantrip Upgrade)\s*[.:]*\s*/i;
+const WORDS={one:1,a:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12};
+const upper=t=>t.replace(/(^|\s)([a-z])/g,(m,a,b)=>a+b.toUpperCase());
+function readSpell(raw){
+ const note=[],F={};
+ let t=raw.replace(/\r/g,'').replace(/[’‘]/g,"'").replace(/[\u00a0\t]/g,' ').replace(/[−–]/g,'-').replace(/[*_]{2,}/g,'');
+ t=t.replace(new RegExp('([^\\n])\\s+(?=(?:Casting Time|Range|Components?|Duration):)','g'),'$1\n');
+ const L=t.split('\n').map(x=>x.replace(/^#+\s*/,'').trim()),lab=new RegExp('^('+LABELS+')\\s*:?\\s*(.*)$','i');
+ const ord=/^(\d)(?:st|nd|rd|th)?$|^cantrip$/i;
+ let last=-1,first=-1;
+ // "Level 3 Conjuration (Warlock)" or "Evocation Cantrip (Wizard)"
+ L.forEach((x,i)=>{const m=new RegExp('^Level (\\d)[ -]+('+SCHOOLS+')(?:\\s*\\(([^)]*)\\))?','i').exec(x)||new RegExp('^(\\d)(?:st|nd|rd|th)[ -]level ('+SCHOOLS+')(?:\\s*\\(([^)]*)\\))?','i').exec(x),c=new RegExp('^('+SCHOOLS+') Cantrip(?:\\s*\\(([^)]*)\\))?','i').exec(x);
+  if(F.level===undefined&&(m||c)){F.level=m?+m[1]:0;F.school=m?m[2]:c[1];F.classes=(m?m[3]:c[2])||'';if(/ritual/i.test(F.classes))F.rit=1;last=Math.max(last,i);if(first<0)first=i}});
+ for(let i=0;i<L.length;i++){const m=lab.exec(L[i]);if(!m)continue;const k=m[1].toLowerCase().replace('/area','').replace(/^component$/,'components');
+  if(k in F&&k!=='level')continue;
+  let v=m[2],at=i;
+  if(k==='level'&&(F.level!==undefined||v&&!ord.test(v)))continue;
+  // A label run into a sentence is spell text, not a heading.
+  if(v&&!L[i].slice(m[1].length).trim().startsWith(':')&&k!=='level')continue;
+  if(!v){at=i+1;while(at<L.length&&!L[at])at++;if(at>=L.length||lab.test(L[at])&&!lab.exec(L[at])[2])continue;v=L[at];
+   // The concentration mark can sit on a line of its own.
+   if(k==='duration'&&/^(c|concentration)$/i.test(v)){let n=at+1;while(n<L.length&&!L[n])n++;v='Concentration, up to '+(L[n]||'').toLowerCase();at=n}}
+  if(k==='level'){if(!ord.test(v))continue;F.level=parseInt(v)||0}else F[k]=v;
+  if(first<0)first=i;last=Math.max(last,at);i=at}
+ if(last<0)return{err:'This does not look like a spell. Copy from the name down to the end of the description.'};
+ const nameOk=x=>x&&!ord.test(x)&&!lab.test(x)&&!/^(concentration|ritual|c|r|legacy)$/i.test(x)&&/[a-z]/i.test(x)&&x.length<60;
+ const name=(L.slice(0,first).find(nameOk)||'').replace(/\s*\(?(legacy)\)?$/i,'').trim();
+ // The description runs until the page furniture.
+ let body=L.slice(last+1);const end=body.findIndex(x=>/^(view details( page)?|tags:?|available for:?|spell tags:?|spell lists?\.?|source:?|(player's handbook|basic rules|free rules)\b.*)$/i.test(x)||/^(tags|available for|spell tags):/i.test(x));
+ const tail=body.slice(end<0?body.length:end).join(' ');if(end>=0)body=body.slice(0,end);
+ let mat='';body=body.filter(x=>{const m=/^\*\s*-?\s*\((.+)\)$/.exec(x);if(m)mat=m[1];return!m});
+ const parts=body.join('\n').split(HIGHER),text=parts[0].trim(),up=parts.slice(1).join(' ').trim();
+ const clean=v=>(v||'').replace(/\s*\*+/g,'').trim(),flat=text.replace(/\n+/g,' '),hi=up.replace(/\n+/g,' ');
+ const l=F.level;if(l===undefined)note.push('The level was not found.');
+ let k=clean(F.components);if(mat&&/M$/.test(k))k+=` (${mat})`;
+ let d=clean(F.duration);const con=/concentration/i.test(d);if(con&&!/up to/i.test(d))d='Concentration, up to '+d.replace(/concentration,?\s*/i,'').toLowerCase();
+ if(d&&!con&&!/instant/i.test(d)&&F.school&&'attack/save'in F)note.push('Check Concentration: a copy from a web page can lose its symbol.');
+ const ct=clean(F['casting time']),rit=F.rit||/ritual/i.test(ct)?1:0;
+ const known=Object.keys(CLASSES).filter(c=>CLASSES[c].prep),where=(F.classes||'')+' '+tail,c=known.filter(x=>new RegExp('\\b'+x+'\\b','i').test(where));
+ if(!c.length)note.push('No class was found, so pick who can use it.');
+ const AB={strength:'STR',dexterity:'DEX',constitution:'CON',intelligence:'INT',wisdom:'WIS',charisma:'CHA'};
+ const sv=/\b(STR|DEX|CON|INT|WIS|CHA)\b/i.exec(F['attack/save']||''),st=/\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw/i.exec(flat),at=/\b(ranged|melee) spell attack/i.exec(flat);
+ const a=[at?upper(at[1].toLowerCase())+' attack':'',sv?sv[1].toUpperCase()+' save':st?AB[st[1].toLowerCase()]+' save':''].filter(Boolean).join(' / ');
+ const rows=l===0?cantripRows(flat,hi):l?upcastRows(flat,hi,l):[];
+ if(up&&!rows.length)note.push('The higher-level text was kept, but no figures could be worked out from it.');
+ if(l===0&&up&&rows.length&&!rows[0][2])note.push('Its figures at levels 5, 11 and 17 were not found. Add them if the dice change.');
+ if(rows.guess)note.push('Check the upcast figures: this spell has more than one roll that grows.');
+ if(!text)note.push('No description was found.');
+ return{note,draft:{n:name,l:l??1,c,t:clean(ct.replace(/\s*(or|\()?\s*ritual\)?/i,'').replace(/^1 (?=(bonus )?action|reaction)/i,'')),r:clean(F.range),d,k,con:con?1:0,rit,a,s:upper((F.school||'').toLowerCase()),rows:[...rows],x:text,up}}}
+// Every dice roll in the description, with what it is for.
+function rolls(t){const out=[];
+ for(const m of t.matchAll(/(\d+d\d+)(\s*\+\s*\d+)?(?:\s+(?:extra\s+)?([A-Z][a-z]+(?:,? (?:or|and) [A-Z][a-z]+)?))?\s+(damage|Temporary Hit Points|Hit Points)/g))out.push({b:m[1]+(m[2]||'').replace(/\s*\+\s*/,' + '),lab:m[3]&&m[4]==='damage'?m[3]:m[4]==='damage'?'Damage':m[4]});
+ for(const m of t.matchAll(/([A-Z][a-z]+)? ?(damage|Hit Points) equal to (\d+d\d+)( plus your spellcasting ability modifier)?/g))out.push({b:m[3]+(m[4]?' + mod':''),lab:m[2]==='damage'?m[1]||'Damage':/Temporary/.test(m[1]||'')?'Temporary Hit Points':'Healing'});
+ const seen=new Set();return out.filter(r=>{const k=r.b+r.lab;return!seen.has(k)&&seen.add(k)})}
+function upcastRows(t,h,l){
+ const rs=rolls(t);let m,out=[];
+ if(m=/increases? by (\d+d\d+) for (?:each|every) (?:spell )?slot level above/i.exec(h)){const before=h.slice(0,m.index);
+  if(/ or /i.test(before)&&/your choice/i.test(before))out=[...rs.map(r=>[r.lab,r.b,'']),['Extra dice, your choice','',m[1]]];
+  else{const all=/\b(both|all|each|and)\b/i.test(before),named=rs.filter(r=>r.lab!=='Damage'&&new RegExp('\\b'+r.lab.split(' ')[0]+'\\b','i').test(before));
+   const every=/\b(both|all)\b/i.test(before)||/healing and damage|damage and healing/i.test(before);
+   const hit=every?rs:named.length?named:/healing|hit points/i.test(before)&&rs.some(r=>/Healing|Hit Points/.test(r.lab))?rs.filter(r=>/Healing|Hit Points/.test(r.lab)):all?rs:rs.slice(0,1);
+   out=rs.map(r=>[r.lab,r.b,hit.includes(r)?m[1]:'']);if(!rs.length)out=[['Extra dice','',m[1]]];out.guess=rs.length>1&&!all&&!named.length||(h.match(/\d+d\d+/g)||[]).length>1}}
+ else if(m=/increases? by (\d+) (?:feet )?for (?:each|every) (?:spell )?slot level above/i.exec(h)){
+  for(const x of t.matchAll(/\b(\d+) (Temporary Hit Points|Hit Points|(?:[A-Z][a-z]+ )?damage)/g))if(new RegExp(x[2].split(' ')[0],'i').test(h)&&!out.some(o=>o[0]===upper(x[2])))out.push([upper(x[2]),x[1],m[1]])}
+ else if(m=/(?:target|affect|choose) (?:up to )?(\w+) additional \w+ for (?:each|every) (?:spell )?slot level above/i.exec(h)){const n=/up to (\w+) (?:\w+ )?(?:creatures|targets|humanoids|beasts)/i.exec(t);out=[['Targets',String(n&&WORDS[n[1].toLowerCase()]||1),String(WORDS[m[1].toLowerCase()]||1)]]}
+ else if(rs.length&&!h)out=rs.map(r=>[r.lab,r.b,'']);
+ const g=out.guess;out=out.slice(0,3);out.guess=g;return out}
+function cantripRows(t,h){const m=/5(?:th level)?,? \((\w+)\),? 11(?:th level)?,? \((\w+)\),? and 17(?:th level)?,? \((\w+)\)/i.exec(h),r=rolls(t)[0];
+ return r?[[r.lab,r.b,m?m.slice(1).join(', '):'']]:[]}
+if(typeof module!=='undefined')module.exports={readSpell};

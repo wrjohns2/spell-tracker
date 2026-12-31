@@ -1,0 +1,135 @@
+// D&D 2024 (SRD 5.2) spellcasting rules. No page code here, so the device can reuse it.
+const FULL=[4,5,6,7,9,10,11,12,14,15,16,16,17,17,18,18,19,20,21,22];
+const HALF=[2,3,4,5,6,6,7,7,9,9,10,10,11,11,12,12,14,14,15,15];
+const from=(a,b,c)=>l=>l>=10?c:l>=4?b:a;               // cantrips known at levels 1, 4, 10
+const CLASSES={
+ bard:{ab:'Charisma',type:'full',cant:from(2,3,4),prep:FULL,always:{20:['Power Word Heal','Power Word Kill']},subs:{}},
+ cleric:{ab:'Wisdom',type:'full',cant:from(3,4,5),prep:FULL,always:{},subs:{'Life Domain':{3:['Aid','Bless','Cure Wounds','Lesser Restoration'],5:['Mass Healing Word','Revivify'],7:['Aura of Life','Death Ward'],9:['Greater Restoration','Mass Cure Wounds']}}},
+ druid:{ab:'Wisdom',type:'full',cant:from(2,3,4),prep:FULL,always:{1:['Speak with Animals']},subs:{
+  'Land, arid':{3:['Blur','Burning Hands','Fire Bolt'],5:['Fireball'],7:['Blight'],9:['Wall of Stone']},
+  'Land, polar':{3:['Fog Cloud','Hold Person','Ray of Frost'],5:['Sleet Storm'],7:['Ice Storm'],9:['Cone of Cold']},
+  'Land, temperate':{3:['Misty Step','Shocking Grasp','Sleep'],5:['Lightning Bolt'],7:['Freedom of Movement'],9:['Tree Stride']},
+  'Land, tropical':{3:['Acid Splash','Ray of Sickness','Web'],5:['Stinking Cloud'],7:['Polymorph'],9:['Insect Plague']}}},
+ paladin:{ab:'Charisma',type:'half',cant:()=>0,prep:HALF,always:{2:['Divine Smite'],5:['Find Steed']},subs:{'Oath of Devotion':{3:['Protection from Evil and Good','Shield of Faith'],5:['Aid','Zone of Truth'],9:['Beacon of Hope','Dispel Magic'],13:['Freedom of Movement','Guardian of Faith'],17:['Commune','Flame Strike']}}},
+ ranger:{ab:'Wisdom',type:'half',cant:()=>0,prep:HALF,always:{1:["Hunter's Mark"]},subs:{}},
+ sorcerer:{ab:'Charisma',type:'full',cant:from(4,5,6),prep:[2,4,6,7,9,10,11,12,14,15,16,16,17,17,18,18,19,20,21,22],always:{},subs:{'Draconic':{3:['Alter Self','Chromatic Orb','Command',"Dragon's Breath"],5:['Fear','Fly'],7:['Arcane Eye','Charm Monster'],9:['Legend Lore','Summon Dragon']}}},
+ warlock:{ab:'Charisma',type:'pact',cant:from(2,3,4),prep:[2,3,4,5,6,7,8,9,10,10,11,11,12,12,13,13,14,14,15,15],always:{9:['Contact Other Plane']},subs:{'Fiend':{3:['Burning Hands','Command','Scorching Ray','Suggestion'],5:['Fireball','Stinking Cloud'],7:['Fire Shield','Wall of Fire'],9:['Geas','Insect Plague']}}},
+ wizard:{ab:'Intelligence',type:'full',cant:from(3,4,5),prep:[4,5,6,7,9,10,11,12,14,15,16,16,17,18,19,21,22,23,24,25],always:{},subs:{}},
+ ...Object.fromEntries(['barbarian','fighter','monk','rogue'].map(id=>[id,{type:'none',cant:()=>0,prep:null,always:{},subs:{}}])),
+ 'non-caster':{type:'none',cant:()=>0,prep:null,always:{},subs:{}}};
+const SLOTS=['2','3','42','43','432','433','4331','4332','43331','43332','433321','433321','4333211','4333211','43332111','43332111','433321111','433331111','433332111','433332211'];
+const half=n=>Math.ceil(n/2);
+const totalLevel=ch=>ch.classes.reduce((t,c)=>t+c.lv,0);
+const profBonus=ch=>2+Math.floor((totalLevel(ch)-1)/4);
+// Slots for spell levels 1 to 9. A lone half caster comes out the same as its own class table.
+function spellSlots(ch){
+ let f=0,h=0;for(const c of ch.classes){const t=CLASSES[c.id].type;if(t==='full')f+=c.lv;if(t==='half')h+=c.lv}
+ const n=Math.min(20,f+half(h));return [...(n?SLOTS[n-1]:'').padEnd(9,'0')].map(Number)}
+function pact(ch){const w=ch.classes.find(c=>c.id==='warlock');if(!w)return{n:0,lv:0};
+ const l=w.lv;return{n:l>=17?4:l>=11?3:l>=2?2:1,lv:Math.min(5,half(l))}}
+// Highest spell level each class can prepare, worked out as if single-classed.
+const maxSpell=c=>({full:Math.min(9,half(c.lv)),half:half(half(c.lv)),pact:Math.min(5,half(c.lv)),none:0})[CLASSES[c.id].type];
+const arcana=c=>c.id==='warlock'?[6,7,8,9].filter(l=>c.lv>=2*l-1):[];
+function alwaysPrepared(c){if(c.ex)return Object.keys(c.fixed);const k=CLASSES[c.id],out=[];
+ for(const t of[k.always,k.subs[c.sub]||{}])for(const l in t)if(c.lv>=l)out.push(...t[l]);return out}
+const listsFor=c=>c.id==='bard'&&c.lv>=10?['bard','cleric','druid','wizard']:[c.id];
+// Species, feats and features that give spells. Free casts come back on a long rest.
+const INT_WIS_CHA=['Intelligence','Wisdom','Charisma'];
+const SPECIES={
+ Aasimar:{ab:'Charisma',all:{1:['Light']}},Dragonborn:{},Dwarf:{},
+ Elf:{pick:1,lins:{Drow:{1:['Dancing Lights'],3:['Faerie Fire'],5:['Darkness']},'High Elf':{3:['Detect Magic'],5:['Misty Step']},'Wood Elf':{1:['Druidcraft'],3:['Longstrider'],5:['Pass without Trace']}}},
+ Gnome:{pick:1,lins:{'Forest Gnome':{1:['Minor Illusion','Speak with Animals']},'Rock Gnome':{1:['Mending','Prestidigitation']}}},
+ Goliath:{},Halfling:{},Human:{},Orc:{},
+ Tiefling:{pick:1,all:{1:['Thaumaturgy']},lins:{Abyssal:{1:['Poison Spray'],3:['Ray of Sickness'],5:['Hold Person']},Chthonic:{1:['Chill Touch'],3:['False Life'],5:['Ray of Enfeeblement']},Infernal:{1:['Fire Bolt'],3:['Hellish Rebuke'],5:['Darkness']}}},
+ 'Other species':{}};
+const inList=l=>s=>s.c.includes(l),school=(...a)=>s=>a.includes(s.s);
+const has=(id,lv)=>ch=>ch.classes.some(c=>c.id===id&&c.lv>=lv),lvl=n=>ch=>totalLevel(ch)>=n;
+const caster=ch=>ch.classes.some(c=>['full','half'].includes(CLASSES[c.id].type));
+const initiate=l=>({need:()=>true,groups:[{lv:[0],n:2,ok:inList(l)},{lv:[1],n:1,ok:inList(l),free:1}]});
+// groups: spells the player chooses. fixed: spells it always gives. free: casts without a slot.
+const FEATS={
+ 'Magic Initiate (Cleric)':initiate('cleric'),'Magic Initiate (Druid)':initiate('druid'),'Magic Initiate (Wizard)':initiate('wizard'),
+ 'Fey-Touched':{req:'Level 4',need:lvl(4),fixed:{'Misty Step':1},groups:[{lv:[1],n:1,ok:school('Divination','Enchantment'),free:1}]},
+ 'Shadow-Touched':{req:'Level 4',need:lvl(4),fixed:{Invisibility:1},groups:[{lv:[1],n:1,ok:school('Illusion','Necromancy'),free:1}]},
+ 'Telekinetic':{req:'Level 4',need:lvl(4),fixed:{'Mage Hand':0}},
+ 'Telepathic':{req:'Level 4',need:lvl(4),fixed:{'Detect Thoughts':1}},
+ 'Ritual Caster':{req:'Level 4',need:lvl(4),groups:[{lv:[1],n:'pb',ok:s=>!!s.rit,free:0}],note:'One quick ritual per long rest.'},
+ 'Spell Sniper':{req:'Level 4, spellcaster',need:ch=>totalLevel(ch)>=4&&ch.classes.some(c=>CLASSES[c.id].prep),none:1,note:'Attack spells reach 60 feet farther.'},
+ 'Boon of Spell Recall':{req:'Level 19, Spellcasting',need:ch=>totalLevel(ch)>=19&&caster(ch),none:1,note:'After casting with a level 1 to 4 slot you can keep it if the d4 matches.'},
+ 'Divine Order: Thaumaturge':{req:'Cleric',need:has('cleric',1),ab:'Wisdom',groups:[{lv:[0],n:1,ok:inList('cleric')}]},
+ 'Primal Order: Magician':{req:'Druid',need:has('druid',1),ab:'Wisdom',groups:[{lv:[0],n:1,ok:inList('druid')}]},
+ 'Blessed Warrior':{req:'Paladin 2',need:has('paladin',2),ab:'Charisma',groups:[{lv:[0],n:2,ok:inList('cleric')}]},
+ 'Druidic Warrior':{req:'Ranger 2',need:has('ranger',2),ab:'Wisdom',groups:[{lv:[0],n:2,ok:inList('druid')}]},
+ 'Pact of the Tome':{req:'Warlock',need:has('warlock',1),ab:'Charisma',groups:[{lv:[0],n:3,ok:()=>true},{lv:[1],n:2,ok:s=>!!s.rit}]},
+ 'Other feat or trait':{need:()=>true,groups:[{lv:[0,1,2,3,4,5,6,7,8,9],n:9,ok:()=>true,free:1}],note:'For anything not listed. Each leveled spell gets one free cast.'}};
+// Each source of spells beyond a class, shaped like a class entry so the screens treat them alike.
+function extraSources(ch){
+ const out=[],t=totalLevel(ch),pb=profBonus(ch),sp=ch.species,S=sp&&SPECIES[sp.id];
+ if(S&&(S.all||S.lins)){const fixed={};
+  for(const T of[S.all||{},S.lins?.[sp.lin]||{}])for(const l in T)if(t>=l)for(const n of T[l])fixed[n]=n==='Speak with Animals'?pb:1;
+  out.push({id:'species',ex:1,name:S.lins?sp.lin.includes(sp.id)?sp.lin:sp.lin+(sp.id==='Elf'?'':' '+sp.id):sp.id,ab:S.ab||sp.ab,fixed,groups:sp.lin==='High Elf'?[{lv:[0],n:1,ok:inList('wizard')}]:[]})}
+ for(const f of ch.feats||[]){const F=FEATS[f.id];if(F&&!F.none&&F.need(ch))out.push({id:'feat:'+f.id,ex:1,name:f.id,ab:F.ab||f.ab,fixed:F.fixed||{},groups:(F.groups||[]).map(g=>({...g,n:g.n==='pb'?pb:g.n}))})}
+ return out}
+const groupFor=(c,s)=>(c.groups||[]).find(g=>g.lv.includes(s.l)&&g.ok(s));
+const hasFeat=(ch,id)=>(ch.feats||[]).some(f=>f.id===id&&FEATS[id].need(ch));
+function freeCasts(ch,c,s){
+ if(!s.l)return 0;
+ if(c.ex)return s.n in c.fixed?c.fixed[s.n]:(groupFor(c,s)?.free||0);
+ const l=c.lv;
+ if(c.id==='paladin')return(s.n==='Divine Smite'&&l>=2)||(s.n==='Find Steed'&&l>=5)?1:0;
+ if(c.id==='ranger'&&s.n==="Hunter's Mark")return l>=17?6:l>=13?5:l>=9?4:l>=5?3:2;
+ return c.id==='warlock'&&s.n==='Contact Other Plane'&&l>=9?1:0}
+const freeKey=(c,s)=>c.id+'|'+s.n;
+// Ways to cast: every slot of the spell's level or higher. An arcanum only casts at its own level.
+function castOptions(ch,c,s){
+ if(!s.l)return[];
+ if(c.id==='warlock'&&s.l>5)return[{src:'arc',lv:s.l,left:ch.arcUsed[s.l]?0:1,max:1}];
+ const o=[],p=pact(ch),sl=spellSlots(ch),fr=freeCasts(ch,c,s);
+ if(fr)o.push({src:'free',lv:s.l,left:Math.max(0,fr-(ch.freeUsed?.[freeKey(c,s)]||0)),max:fr});
+ sl.forEach((n,i)=>{if(n&&i+1>=s.l)o.push({src:'slot',lv:i+1,left:Math.max(0,n-(ch.used[i]||0)),max:n})});
+ if(p.n&&p.lv>=s.l)o.push({src:'pact',lv:p.lv,left:Math.max(0,p.n-ch.pactUsed),max:p.n});
+ return o.sort((a,b)=>a.lv-b.lv||(a.src<b.src?-1:1))}
+function defaultOption(c,o){
+ const ok=o.filter(x=>x.left),a=ok.length?ok:o;
+ return a.find(x=>x.src==='free'&&x.left)||(c.id==='warlock'&&a.find(x=>x.src==='pact'))||a[0]}
+// One upcast line: [label, base, increase per slot level, extras] or [label, {fromLevel:value}]
+function effect(e,L,k,mod){
+ if(typeof e[1]==='object'){let v;for(const l in e[1])if(+l<=k)v=e[1][l];return v}
+ const up=k-L;if(typeof e[1]==='number')return String(e[1]+e[2]*up);
+ const d=x=>{const m=/^(\d*)d(\d+)$/i.exec(x||'');return m?[+(m[1]||1),+m[2]]:null},b=d(e[1]),i=d(e[2]);
+ let v=e[1];if(i&&up)v=b&&b[1]===i[1]?b[0]+i[0]*up+'d'+b[1]:(e[1]?e[1]+' + ':'')+i[0]*up+'d'+i[1];
+ if(!v)return'none';
+ let flat=0;for(const x of e.slice(3))flat+=x==='m'?mod:+x;
+ return v+(flat?(flat>0?' + ':' − ')+Math.abs(flat):'')}
+// Hit dice, and class features with a set number of uses. back: what a short rest returns ('all' or a number). Everything returns on a long rest.
+const HIT_DIE={barbarian:12,fighter:10,paladin:10,ranger:10,sorcerer:6,wizard:6};
+const hitDice=ch=>ch.classes.map(c=>({id:c.id,die:HIT_DIE[c.id]||8,n:c.lv}));
+// First level in full, then the fixed average. con: Constitution modifier.
+const guessHp=(ch,con=2)=>ch.classes.reduce((t,c,i)=>{const d=HIT_DIE[c.id]||8;return t+c.lv*(d/2+1+con)+(i?0:d/2-1)},0);
+const at=(l,o)=>{let v=0;for(const k in o)if(l>=k)v=o[k];return v};
+const USES={
+ barbarian:l=>[['Rage',at(l,{1:2,3:3,6:4,12:5,17:6}),1]],
+ bard:(l,m)=>[['Bardic Inspiration',Math.max(1,m.Charisma),l>=5?'all':0]],
+ cleric:l=>[['Channel Divinity',at(l,{2:2,6:3,18:4}),1],['Divine Intervention',at(l,{10:1}),0]],
+ druid:l=>[['Wild Shape',at(l,{2:2,6:3,17:4}),1]],
+ fighter:l=>[['Second Wind',at(l,{1:2,4:3,10:4}),1],['Action Surge',at(l,{2:1,17:2}),'all'],['Indomitable',at(l,{9:1,13:2,17:3}),0]],
+ monk:l=>[['Focus Points',l>1?l:0,'all'],['Uncanny Metabolism',at(l,{2:1}),0]],
+ paladin:(l,m,s)=>[['Lay On Hands',5*l,0],['Channel Divinity',at(l,{3:2,11:3}),1],['Holy Nimbus',s==='Oath of Devotion'&&l>=20?1:0,0]],
+ ranger:(l,m)=>[['Tireless',l>=10?Math.max(1,m.Wisdom):0,0],["Nature's Veil",l>=14?Math.max(1,m.Wisdom):0,0]],
+ rogue:l=>[['Stroke of Luck',at(l,{20:1}),'all']],
+ sorcerer:l=>[['Sorcery Points',l>1?l:0,0],['Innate Sorcery',2,0],['Sorcerous Restoration',at(l,{5:1}),0]],
+ warlock:(l,m,s)=>[['Magical Cunning',at(l,{2:1}),0],["Dark One's Own Luck",s==='Fiend'&&l>=6?Math.max(1,m.Charisma):0,0],['Hurl Through Hell',s==='Fiend'&&l>=14?1:0,0]],
+ wizard:l=>[['Arcane Recovery',1,0]]};
+const TRAITS={Dragonborn:[['Breath Weapon','pb',0]],Dwarf:[['Stonecunning','pb',0]],Goliath:[['Giant Ancestry','pb',0]],Orc:[['Adrenaline Rush','pb','all'],['Relentless Endurance',1,0]],Aasimar:[['Healing Hands',1,0]]};
+function features(ch){
+ const out=[],add=(n,max,back)=>{if(!max)return;const o=out.find(x=>x.n===n);if(o)o.max=Math.max(o.max,max);else out.push({n,max,back})};
+ // "This class's Channel Divinity": a cleric and paladin keeps two separate pools.
+ const two=['cleric','paladin'].every(id=>ch.classes.some(c=>c.id===id));
+ for(const c of ch.classes)for(const[n,m,b]of USES[c.id]?.(c.lv,ch.abil,c.sub)||[])add(two&&n==='Channel Divinity'?`${n}, ${c.id}`:n,m,b);
+ for(const[n,m,b]of TRAITS[ch.species?.id]||[])add(n,m==='pb'?profBonus(ch):m,b);
+ return out}
+// Damage comes off temporary hit points first. Returns the save needed to keep concentrating.
+function hurt(h,n){const t=Math.min(h.tmp,n);h.tmp-=t;h.cur=Math.max(0,h.cur-(n-t));return Math.min(30,Math.max(10,Math.floor(n/2)))}
+const cantripTier=ch=>{const t=totalLevel(ch);return t>=17?3:t>=11?2:t>=5?1:0};
+const needsConc=(s,k)=>!!s.con&&!(s.n==='Bestow Curse'&&k>=5)&&!(s.n==='Major Image'&&k>=4);
+if(typeof module!=='undefined')module.exports={INT_WIS_CHA,listsFor,SPECIES,FEATS,extraSources,freeCasts,groupFor,CLASSES,spellSlots,pact,maxSpell,arcana,alwaysPrepared,castOptions,defaultOption,effect,cantripTier,needsConc,profBonus,totalLevel,hitDice,guessHp,features,hurt};
