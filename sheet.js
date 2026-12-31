@@ -6,7 +6,7 @@ const ABOUT={background:'Background',alignment:'Alignment',size:'Size',age:'Age'
 // What a bonus can apply to. "save" and "skill" cover every save and every skill.
 const TARGETS={ac:'AC',save:'All saves',init:'Initiative',speed:'Speed',skill:'All skills',hp:'Maximum HP',sdc:'Spell save DC',satk:'Spell attacks',hit:'Weapon attacks',dmg:'Weapon damage',att:'Attunement slots'};
 // Three items at once, plus whatever a boon or feature adds.
-const attMax=c=>Math.max(0,stat5(c,'att',3).v);
+const attMax=c=>Math.max(0,stat5(c,'att',c.classes.some(k=>k.id==='artificer'&&k.lv>=14)?5:3).v);
 // What advantage or disadvantage can apply to.
 const ROLLS={init:'Initiative',save:'All saves',skill:'All skills',hit:'Weapon attacks',satk:'Spell attacks',conc:'Concentration'};
 const rollKeys=()=>[...Object.keys(ROLLS),...ABIL.map(a=>'save:'+a),...Object.keys(SKILL).map(n=>'skill:'+n)];

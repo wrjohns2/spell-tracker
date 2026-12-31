@@ -15,20 +15,25 @@ const CLASSES={
  sorcerer:{ab:'Charisma',type:'full',cant:from(4,5,6),prep:[2,4,6,7,9,10,11,12,14,15,16,16,17,17,18,18,19,20,21,22],always:{},subs:{'Draconic':{3:['Alter Self','Chromatic Orb','Command',"Dragon's Breath"],5:['Fear','Fly'],7:['Arcane Eye','Charm Monster'],9:['Legend Lore','Summon Dragon']}}},
  warlock:{ab:'Charisma',type:'pact',cant:from(2,3,4),prep:[2,3,4,5,6,7,8,9,10,10,11,11,12,12,13,13,14,14,15,15],always:{9:['Contact Other Plane']},subs:{'Fiend':{3:['Burning Hands','Command','Scorching Ray','Suggestion'],5:['Fireball','Stinking Cloud'],7:['Fire Shield','Wall of Fire'],9:['Geas','Insect Plague']}}},
  wizard:{ab:'Intelligence',type:'full',cant:from(3,4,5),prep:[4,5,6,7,9,10,11,12,14,15,16,16,17,18,19,21,22,23,24,25],always:{},subs:{}},
+ // Not in the free rules. The numbers follow the version Wizards of the Coast published for playtest in 2025.
+ artificer:{ab:'Intelligence',type:'half',cant:l=>l>=14?4:l>=10?3:2,prep:HALF,always:{1:['Mending']},subs:{}},
  ...Object.fromEntries(['barbarian','fighter','monk','rogue'].map(id=>[id,{type:'none',cant:()=>0,prep:null,always:{},subs:{}}])),
  'non-caster':{type:'none',cant:()=>0,prep:null,always:{},subs:{}}};
 // Eldritch Knights and Arcane Tricksters cast like a wizard, at a third of their level. Alone they round up, as their own tables do; with another caster they round down.
 CLASSES.fighter.subs={'Eldritch Knight':{}};CLASSES.rogue.subs={'Arcane Trickster':{3:['Mage Hand']}};
 const THIRD={ab:'Intelligence',type:'third',cant:l=>l>=10?3:2,prep:[0,0,3,4,4,4,5,6,6,7,8,8,9,10,10,11,11,11,12,13]};
-const isThird=c=>!c.ex&&c.lv>=3&&(c.id==='fighter'&&/eldritch knight/i.test(c.sub||c.subn||'')||c.id==='rogue'&&/arcane trickster/i.test(c.sub||c.subn||''));
-const castAs=c=>isThird(c)?THIRD:CLASSES[c.id],listId=c=>isThird(c)?'wizard':c.id;
+// Spell names an artificer can choose from. The ones missing from the free rules show once the player adds them.
+const ARTIFICER="Acid Splash;Dancing Lights;Elementalism;Fire Bolt;Guidance;Light;Mage Hand;Message;Poison Spray;Prestidigitation;Ray of Frost;Resistance;Shocking Grasp;Spare the Dying;Thorn Whip;Thunderclap;True Strike;Alarm;Cure Wounds;Detect Magic;Disguise Self;Expeditious Retreat;Faerie Fire;False Life;Feather Fall;Grease;Identify;Jump;Longstrider;Purify Food and Drink;Sanctuary;Aid;Alter Self;Arcane Lock;Arcane Vigor;Blur;Continual Flame;Darkvision;Dragon's Breath;Enhance Ability;Enlarge/Reduce;Heat Metal;Homunculus Servant;Invisibility;Lesser Restoration;Levitate;Magic Mouth;Magic Weapon;Protection from Poison;Rope Trick;See Invisibility;Spider Climb;Web;Blink;Create Food and Water;Dispel Magic;Elemental Weapon;Fly;Glyph of Warding;Haste;Protection from Energy;Revivify;Water Breathing;Water Walk;Arcane Eye;Fabricate;Freedom of Movement;Leomund's Secret Chest;Mordenkainen's Faithful Hound;Mordenkainen's Private Sanctum;Otiluke's Resilient Sphere;Stone Shape;Stoneskin;Summon Construct;Animate Objects;Bigby's Hand;Circle of Power;Creation;Greater Restoration;Wall of Stone".split(';');
+// A homebrew subclass can cast too (cast), with its own list (cl) and ability (ca).
+const canCast=c=>/^(fighter|rogue|barbarian|monk)$/.test(c.id),isThird=c=>!c.ex&&c.lv>=3&&(!!c.cast&&!c.sub&&canCast(c)||c.id==='fighter'&&/eldritch knight/i.test(c.sub||c.subn||'')||c.id==='rogue'&&/arcane trickster/i.test(c.sub||c.subn||''));
+const castAs=c=>isThird(c)?{...THIRD,ab:!c.sub&&c.ca||THIRD.ab}:CLASSES[c.id],listId=c=>isThird(c)?!c.sub&&c.cl||'wizard':c.id;
 const SLOTS=['2','3','42','43','432','433','4331','4332','43331','43332','433321','433321','4333211','4333211','43332111','43332111','433321111','433331111','433332111','433332211'];
 const half=n=>Math.ceil(n/2);
 const totalLevel=ch=>ch.classes.reduce((t,c)=>t+c.lv,0);
 const profBonus=ch=>2+Math.floor((totalLevel(ch)-1)/4);
 // Slots for spell levels 1 to 9. A lone half caster comes out the same as its own class table.
 function spellSlots(ch){
- let f=0,h=0,o=0;for(const c of ch.classes){const t=castAs(c).type;if(t==='full')f+=c.lv;if(t==='half')h+=c.lv;if(t==='third')o+=c.lv}
+ let f=0,h=0,o=0;for(const c of ch.classes){const t=castAs(c).type;if(t==='full')f+=c.lv;if(t==='half'){if(c.id==='artificer')f+=half(c.lv);else h+=c.lv}if(t==='third')o+=c.lv}
  const n=Math.min(20,f+half(h)+(f||h?Math.floor(o/3):Math.ceil(o/3)));return [...(n?SLOTS[n-1]:'').padEnd(9,'0')].map((x,i)=>+x+(ch.xs?.[i]||0))}
 function pact(ch){const w=ch.classes.find(c=>c.id==='warlock');if(!w)return{n:0,lv:0};
  const l=w.lv;return{n:l>=17?4:l>=11?3:l>=2?2:1,lv:Math.min(5,half(l))}}
@@ -137,7 +142,8 @@ const USES={
  rogue:l=>[['Stroke of Luck',at(l,{20:1}),'all']],
  sorcerer:l=>[['Sorcery Points',l>1?l:0,0],['Innate Sorcery',2,0],['Sorcerous Restoration',at(l,{5:1}),0]],
  warlock:(l,m,s)=>[['Magical Cunning',at(l,{2:1}),0],["Dark One's Own Luck",s==='Fiend'&&l>=6?Math.max(1,m.Charisma):0,0],['Hurl Through Hell',s==='Fiend'&&l>=14?1:0,0]],
- wizard:l=>[['Arcane Recovery',1,0]]};
+ wizard:l=>[['Arcane Recovery',1,0]],
+ artificer:(l,m)=>{const n=Math.max(1,m.Intelligence);return[["Tinker's Magic",n,0],['Drain Magic Item',at(l,{6:1}),0],['Transmute Magic Item',at(l,{6:1}),0],['Flash of Genius',l>=7?n:0,l>=20?'all':l>=14?1:0],['Spell-Storing Item',l>=11?Math.max(2,2*m.Intelligence):0,0]]}};
 const TRAITS={Dragonborn:[['Breath Weapon','pb',0]],Dwarf:[['Stonecunning','pb',0]],Goliath:[['Giant Ancestry','pb',0]],Orc:[['Adrenaline Rush','pb','all'],['Relentless Endurance',1,0]],Aasimar:[['Healing Hands',1,0]]};
 function features(ch){
  const out=[],add=(n,max,back)=>{if(!max)return;const o=out.find(x=>x.n===n);if(o)o.max=Math.max(o.max,max);else out.push({n,max,back})};
@@ -157,4 +163,4 @@ function usesOf(text,ch){
  const v=Math.floor(sum());return i>=T.length&&Number.isFinite(v)?v:null}
 const cantripTier=ch=>{const t=totalLevel(ch);return t>=17?3:t>=11?2:t>=5?1:0};
 const needsConc=(s,k)=>!!s.con&&!(s.n==='Bestow Curse'&&k>=5)&&!(s.n==='Major Image'&&k>=4);
-if(typeof module!=='undefined')module.exports={INT_WIS_CHA,listsFor,SPECIES,FEATS,extraSources,freeCasts,groupFor,CLASSES,castAs,isThird,listId,spellSlots,pact,maxSpell,arcana,alwaysPrepared,castOptions,defaultOption,effect,cantripTier,needsConc,profBonus,totalLevel,hitDice,guessHp,features,hurt,usesOf,freeBack};
+if(typeof module!=='undefined')module.exports={INT_WIS_CHA,listsFor,SPECIES,FEATS,extraSources,freeCasts,groupFor,CLASSES,castAs,isThird,canCast,ARTIFICER,listId,spellSlots,pact,maxSpell,arcana,alwaysPrepared,castOptions,defaultOption,effect,cantripTier,needsConc,profBonus,totalLevel,hitDice,guessHp,features,hurt,usesOf,freeBack};
