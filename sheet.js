@@ -92,7 +92,7 @@ function itemText(n){const f=srdItem(n);if(!f)return null;let{m,x}=f,t=f.n;const
  if(at.length===f.v.length){const j=pick(at.map(k=>L[k][1]));if(j>=0){rare=L[at[j]][2]||rare;x=B.filter((b,k)=>k<at[0]||b.startsWith('<table')||k>=at[j]&&k<(at[j+1]??B.length)).join('')}}
  if(RAR.test(rare))m=m.replace(/Rarity Varies/i,rare);return{n:t,m,x}}
 // Two spellings of one item: "+1 Shield" and "Shield, +1", or "Flame Tongue Longsword" and "Flame Tongue (Longsword)". A different bonus or variant is a different item.
-const itemKey=n=>n.toLowerCase().replace(/[’‘']/g,'').replace(/\s*\+\s*(?=\d)/g,' +').replace(/[^a-z0-9+]+/g,' ').split(' ').filter(w=>w&&!/^(of|the|a|an|and|armor)$/.test(w)).map(w=>w.length>3?w.replace(/s$/,''):w).sort();
+const itemKey=n=>n.toLowerCase().replace(/(\d)(?:st|nd|rd|th)[- ]level/,'level $1').replace(/[’‘']/g,'').replace(/\s*\+\s*(?=\d)/g,' +').replace(/[^a-z0-9+]+/g,' ').split(' ').filter(w=>w&&!/^(of|the|a|an|and|armor)$/.test(w)).map(w=>w.length>3?w.replace(/s$/,''):w).sort();
 function sameItem(a,b){const A=itemKey(a),B=itemKey(b);if(!A.length||!B.length)return a===b;const flat=n=>n.toLowerCase().replace(/[^a-z0-9+]/g,'');if(A.join()===B.join()||flat(a)===flat(b))return true;
  const f=srdItem(a);if(!f||f!==srdItem(b)||f.v)return false;const plus=L=>L.filter(w=>/^\+?\d+$/.test(w)&&w[0]==='+').join();if(plus(A)!==plus(B))return false;
  return!f.b&&!f.p&&!f.o||A.every(w=>B.includes(w))||B.every(w=>A.includes(w))}

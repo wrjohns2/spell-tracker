@@ -213,7 +213,8 @@ function vUses(v){
 function vThings(v){
  const c=ch(),t=c.tk;let h='';
  if(t.on.length)h+='<h3>Active now</h3>'+t.on.map((o,i)=>`<div class="slots"><span><b>${esc(o.n)}</b><small>${esc(o.d)}</small></span><button class="x" data-a="off" data-i="${i}">End</button></div>`).join('');
- h+=head('Consumables','inew','Add')+(t.items.map((o,i)=>isHid('item:'+idOf(o))?'':`<div class="slots"${swp('item:'+idOf(o),o.n,i)}><button class="nmb" data-a="redit" data-t="item" data-k="${i}" aria-label="Edit ${esc(o.n)}"><b>${esc(o.n)}</b></button><div class="cnt"><button data-a="qty" data-i="${i}" data-d="-1" aria-label="Use one ${esc(o.n)}" ${o.q?'':'disabled'}>Use</button><b>${o.q}</b><button data-a="qty" data-i="${i}" data-d="1" aria-label="Add one ${esc(o.n)}">Add</button></div></div>`).join('')||'<p>None yet.</p>')+hidBtn('item');
+ const cons=[...t.items.map((o,i)=>[o,i,'item']),...c.sh.eq.map((o,i)=>[o,i,'eq']).filter(([o])=>o.sc)];
+ h+=head('Consumables','inew','Add')+(cons.map(([o,i,K])=>{if(isHid(K+':'+idOf(o)))return'';const s=o.sc&&spell(o.sc),sc=isScroll(o);return`<div class="slots"${swp(K+':'+idOf(o),o.n,i)}><button class="nmb" ${sc?`data-a="scopen" data-t="${K}" data-i="${i}"`:`data-a="redit" data-t="item" data-k="${i}" aria-label="Edit ${esc(o.n)}"`}><b>${esc(o.n)}</b>${s?`<small>${esc(scBits(o,s))}</small>`:sc?'<small>No spell chosen yet</small>':''}</button><div class="cnt">${s?`<button data-a="sccast" data-row="1" data-t="${K}" data-i="${i}" aria-label="Cast ${esc(s.n)} from the scroll" ${o.q?'':'disabled'}>Cast</button>`:`<button data-a="qty" data-t="${K}" data-i="${i}" data-d="-1" aria-label="Use one ${esc(o.n)}" ${o.q?'':'disabled'}>Use</button>`}<b>${o.q}</b><button data-a="qty" data-t="${K}" data-i="${i}" data-d="1" aria-label="Add one ${esc(o.n)}">Add</button></div></div>`}).join('')||'<p>None yet.</p>')+hidBtn('item');
  return h+`<div class="slots"><span><b>Heroic Inspiration</b></span><div><button data-a="insp" aria-pressed="${!!t.insp}" aria-label="Heroic Inspiration"></button></div></div>
  <label style="margin-top:10px">Notes<textarea rows="3" data-note="1">${esc(t.notes)}</textarea></label><p><small>Tap a name to rename it, change its number or delete it.${APP?' Swipe a row '+LEFT:''}</small></p>`}
 const vRest=()=>'<div class="act half"><button data-a="short">Short rest</button><button data-a="long">Long rest</button></div>';
@@ -243,7 +244,7 @@ const chargeFill=d=>{const L=d.k===undefined?ch().sh.eq.filter(canTrack).map(o=>
 function vEdit(v){const d=v.draft,K=d.kind,N='inputmode="numeric"';
  const h=t=>`<h2>${t}</h2>${oops1(v)}`;
  if(K==='own'||K==='use'||K==='lim')return h(d.k===undefined?'Add a resource':'Edit this resource')+(K==='lim'?`<p><b>${esc(d.n)}</b>, from ${esc(d.from)}. These are uses without a spell slot.</p>`:K==='use'?`<p>${esc(d.k)}, from your class or species.</p>`:field(d,'n','Name'))+field(d,'q','Number of uses',K==='use'?N:'autocapitalize="off" autocomplete="off"')+(K!=='use'?'<p><small>A number, or a sum such as 5 + level/2. Level is your total level, and it rounds down.</small></p>'+(K==='own'&&(d.k===undefined||/hero point/i.test(d.n))?`<div class="act"><button data-a="hero">${d.k===undefined?'Fill in Hero Points for me':'Use 5 + half your level, back on a level up'}</button></div>`:''):'')+(K==='own'?chargeFill(d):'')+'<div class="cap">Comes back on</div>'+segs('back',K==='use'?[['1','One per short rest'],['all','Short rest'],['0','Long rest']]:BACKSEG,d)+(K==='own'?(d.back==='long'?field(d,'rc','How much comes back','placeholder="All of it" autocapitalize="off" autocomplete="off"')+'<p><small>Leave it empty for all, or write a number or a roll such as 1d6 + 4.</small></p>':'')+`<label>Spells that share it, one per line<textarea data-f="sp" rows="${Math.max(3,Math.min(12,String(d.sp||'').split('\n').length+1))}" placeholder="Cure Wounds 1-4">${esc(d.sp||'')}</textarea></label><p><small>For a staff or wand. Write the charges after the name. With 1-4, each extra charge casts it one level higher.</small></p>`:'')+ends(K==='lim'?'Hide this spell and its uses':K==='use'?'Hide this resource':d.k!==undefined&&'Delete this resource')+((K==='use'?ch().tk.ovr:K==='lim'?ch().lim:{})?.[d.k]?`<div class="act"><button data-a="eclear">Go back to ${K==='lim'?'the usual number':'the rules'}</button></div>`:'');
- if(K==='item'||K==='eq'){const free=!String(d.x||'').trim()&&freeText(d.n||''),mine=(APP?'<div class="act"><button data-a="ishot">Read its text from screenshots</button></div>':'')+`<label>What it does<textarea data-f="x" rows="${Math.min(16,Math.max(5,Math.ceil((d.x||'').length/42)))}">${esc(d.x||'')}</textarea></label>`;
+ if(K==='item'||K==='eq'){const W=d.k!==undefined&&(K==='item'?ch().tk.items:ch().sh.eq)[d.k],free=!String(d.x||'').trim()&&freeText(W?.sc&&W.sl!==undefined?scName(W.sl):d.n||''),mine=(APP?'<div class="act"><button data-a="ishot">Read its text from screenshots</button></div>':'')+`<label>What it does<textarea data-f="x" rows="${Math.min(16,Math.max(5,Math.ceil((d.x||'').length/42)))}">${esc(d.x||'')}</textarea></label>`;
   return h(d.k===undefined?K==='item'?'Add a consumable':'Add an item':'Edit this item')+field(d,'n','Name')+field(d,'q','How many you have',N)+(free||'')+'<div class="cap">Keep it on</div>'+segs('to',[['item','Track, as a consumable'],['eq','Gear']],d)+(d.to==='eq'?itemSegs(d):'')+(free?`<details class="cd"><summary>Write my own text instead</summary>${mine}</details>`:mine)+ends(d.k!==undefined&&'Delete this item')}
  if(K==='mh')return h('Edit this change to max HP')+field(d,'n','What it is from')+segs('up',[['1','Raises it'],['0','Lowers it']],d)+field(d,'q','By how much',N)+'<div class="cap">On a long rest</div>'+segs('stay',[['0','It ends'],['1','It stays']],d)+'<p><small>A lowered maximum returns on a long rest, unless a curse or poison says it does not.</small></p>';
  if(K==='atk')return h(d.k===undefined?'Add an attack':'Edit this attack')+field(d,'n','Name')+`<div class="half">${field(d,'hit','To hit or DC','placeholder="+5"')}${field(d,'dmg','Damage','placeholder="1d8+3 slashing"')}</div>`+field(d,'x','Notes')+'<p><small>Leave out bonuses you have added to the Bonuses list. They are worked in for you.</small></p>'+ends(d.k!==undefined&&'Delete this attack');
@@ -277,10 +278,46 @@ function srdOpen(o,q){const r=pickedItem(o,q),same=L=>L.map(x=>[x,x]),to=q.to||r
  <div class="srd">${r.ac?`<p><b>${isArmor(r)?'AC '+r.ac.v:sg(r.ac.v)+' AC'}</b></p>`:''}${o.x}</div></div>`}
 function srdList(v){const q=v.srd,L=findItems(q.s,q.t);return`<p class="srdn" role="status"><small>${L.length===1?'1 item':L.length+' items'}</small></p>`+L.map(o=>{const on=q.n===o.n;return`<div class="slots"><button class="nmb" data-a="srdp" data-n="${esc(o.n)}" aria-pressed="${on}"><b>${esc(o.n)}</b><small>${o.m}</small></button><span aria-hidden="true" class="tick">${on?'✓':''}</span></div>${on?srdOpen(o,q):''}`}).join('')+(L.length?'':'<p>Nothing matches. Try fewer letters or another kind. An item that is not in the free rules goes in with “Add my own”.</p>')}
 const srdFoot=v=>{const o=v.srd.n&&ITEMS.find(o=>o.n===v.srd.n);return`<div class="act half"><button data-a="back">Cancel</button><button class="go" data-a="srdadd" ${o?'':'disabled'}>${o?'Add '+esc(pickedItem(o,v.srd).n):'Add'}</button></div>`};
+// A spell scroll holds one spell (sc) at one level (sl). It can sit in Gear or with the consumables; Track lists it either way.
+const SCROLLDC=[[13,5],[13,5],[13,5],[15,7],[15,7],[17,9],[17,9],[18,10],[18,10],[19,11]];
+const isScroll=o=>!!o&&(!!o.sc||srdItem(o.n)?.n==='Spell Scroll'),scList=(K,c=ch())=>K==='item'?c.tk.items:c.sh.eq;
+const nameLv=n=>{const m=/level (\d)|(\d)(?:st|nd|rd|th)?[- ]level/i.exec(n);return/cantrip/i.test(n)?0:m?+(m[1]||m[2]):null};
+const scLv=(o,s)=>Math.max(s.l,o.sl??nameLv(o.n)??s.l),scName=l=>`Spell Scroll (${l?'Level '+l:'Cantrip'})`;
+// Whose spell it is: the class that has it on its list and casts the highest level, if any does.
+function reader1(s,l){const top=c=>Math.max(0,maxSpell(c),...arcana(c)),L=casters().filter(c=>listsFor(c).some(x=>s.c.includes(x))||alwaysPrepared(c).includes(s.n)).sort((a,b)=>top(b)-top(a)||mod(b)-mod(a)),c=L[0];return{c,off:!c&&s.c.length>0,over:!!c&&l>top(c)}}
+const scFacts=(s,l)=>{const[dc,at]=SCROLLDC[l],roll=(s.a||'').replace(/(Ranged|Melee|Spell) attack/,`$1 attack ${sg(at)}`).replace(/save$/,`save, DC ${dc}`);
+ return`<dl><dt>Time</dt><dd>${esc(s.t)}</dd><dt>Range</dt><dd>${esc(s.r)}</dd><dt>Lasts</dt><dd>${esc(s.d)}${needsConc(s,l)&&!/concentration/i.test(s.d)?', concentration':''}</dd><dt>Needs</dt><dd>${esc(s.k.replace(/,?\s*M\b.*$/s,'')||'Nothing')}${/\bM\b/.test(s.k)?', no materials from a scroll':''}</dd>${roll?`<dt>Roll</dt><dd>${esc(roll)}</dd>`:''}</dl>`};
+const scLines=(s,l)=>{const r=reader1(s,l).c;return s.cu?`<div class="fxr"><span>${esc(s.cu[0])}</span><b>${esc(s.cu[1][cantripTier(ch())])}</b></div>`:lines(s,l,r?mod(r):0).map(([a,now])=>`<div class="fxr"><span>${esc(a)}</span><b class="${now.length>14?'lg':''}">${esc(now)}</b></div>`).join('')};
+const scBits=(o,s)=>{const l=scLv(o,s),[dc,at]=SCROLLDC[l];return[short(s.t),needsConc(s,l)?'concentration':'',short(s.r),/attack/.test(s.a)?sg(at)+' to hit':'',/save/.test(s.a)?'DC '+dc:''].filter(Boolean).join(', ')};
+const scEnds=(s,l)=>{const held=needsConc(s,l)?ch().con.filter(x=>x.n!==s.n):[];return held.length>=conMax()?held:[]};
+function scrollBox(v,o,K,i){const s=o.sc&&spell(o.sc),at=`data-t="${K}" data-i="${i}"`;
+ if(!s)return`${o.sc?`<p>${esc(o.sc)} is not in the app any more.</p>`:''}<button class="go" style="margin-bottom:6px" data-a="scp" ${at}>Choose its spell</button>`;
+ const l=scLv(o,s),r=reader1(s,l),held=scEnds(s,l),end=held.find(x=>x.n===v.drop)||held[0],fx=scLines(s,l),a=r.c&&(r.c.ab||CLASSES[r.c.id].ab);
+ return`<div class="srd"><p><b>${esc(s.n)}</b><br>${s.l?`Level ${s.l} ${esc(s.s.toLowerCase())}`:esc(s.s)+' cantrip'}${l>s.l?`, cast at level ${l}`:''}</p></div>
+ <div class="box">${fx}${r.off?`<p>${esc(s.n)} is not on your class’s spell list. By the rules you cannot read this scroll.</p>`:r.over?`<p>This is above the level you can cast. First make ${a==='Intelligence'?'an':'a'} ${a} check, ${sg(mod(r.c))} against DC ${10+l}. If it fails, the scroll is spent.</p>`:''}<div class="cast"><button class="go" data-a="sccast" ${at} ${o.q?'':'disabled'}>${o.q?`Cast from the scroll${o.q>1?` (${o.q} left)`:''}`:'Used up'}</button>${r.over&&o.q?`<button data-a="scfail" ${at}>Check failed</button>`:''}</div>${held.length>1?`<div class="cap" style="margin-top:8px">You are concentrating on ${held.length}. Casting this ends:</div><div class="seg" style="margin:0">${held.map(x=>`<button data-a="cdrop" data-v="${esc(x.n)}" aria-pressed="${x===end}">${esc(x.n)}</button>`).join('')}</div>`:end?`<small>Casting ends your concentration on ${esc(end.n)}.</small>`:''}</div>
+ ${scFacts(s,l)}${isBlank(s)?`<p>There is no text for this spell yet. Tap “Change its spell” to add it from a screenshot.</p>`:rich(s.x)+(l>s.l&&s.up?`<h4>Using a higher-level slot</h4>${rich(s.up)}`:'')+rich(s.x2||'')}
+ <button data-a="scp" style="margin:6px 0" ${at}>Change its spell</button>${freeText(scName(l)).replace('<div class="srd">','<details class="cd"><summary>Rules for spell scrolls</summary><div class="srd">').replace(/<p><small>From[\s\S]*$/,'</div></details>')}`}
+function vScroll(v){const{K,i}=v.scr,o=scList(K)[i],s=o.sc&&spell(o.sc);
+ return`<h2>${esc(o.n)}</h2>${scrollBox(v,o,K,i)}${o.x?`<p class="pre">${esc(o.x)}</p>`:s?'':freeText(o.n)}<div class="act"><button data-a="scedit" data-t="${K}" data-i="${i}">Edit this item</button></div>`}
+// Choosing the spell: level, name, or a new spell from pictures or text.
+const scTop=v=>`<label class="sq"><span class="vh">Name of the spell</span><input type="search" data-cq="1" value="${esc(v.scq.s)}" placeholder="Name of the spell" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label><div class="seg lvs">${Array.from({length:10},(_,l)=>`<button data-a="scl" data-v="${l}" aria-pressed="${v.scq.l===l}" aria-label="${l?'Level '+l:'Cantrips'}">${l||'C'}</button>`).join('')}<span><button data-a="scl" data-v="" aria-pressed="${v.scq.l===null}">All</button></span></div>`;
+function scRows(v){const q=v.scq,l=x=>x.toLowerCase().replace(/[’‘]/g,"'"),W=l(q.s).split(/[\s,]+/).filter(Boolean),hit=[...st.lib,...SP].filter(s=>W.every(w=>l(s.n).includes(w))),L=hit.filter(s=>q.l===null||s.l===q.l).sort((a,b)=>a.l-b.l||a.n.localeCompare(b.n)),o=scList(v.scf.K)[v.scf.i],lv=o.sl??nameLv(o.n);
+ return`<p class="srdn" role="status"><small>${L.length===1?'1 spell':L.length+' spells'}</small></p>`+L.map(s=>{const on=q.n===s.n,k=Math.max(s.l,lv??s.l);return`<div class="slots"><button class="nmb" data-a="scs" data-n="${esc(s.n)}" aria-pressed="${on}"><b>${esc(s.n)}</b><small>${q.l===null?(s.l?'Level '+s.l:'Cantrip')+', ':''}${esc(short(s.t))}${s.con?', concentration':''}${reader1(s,k).off?', not on your list':''}</small></button><span aria-hidden="true" class="tick">${on?'✓':''}</span></div>${on?`<div class="eqx srdx">${o.q>1?`<div class="cap">You have ${o.q} of these</div><div class="seg" style="margin-bottom:8px">${[['','One holds this spell'],['1',`All ${o.q} do`]].map(([x,t])=>`<button data-a="sca" data-v="${x}" aria-pressed="${q.all===x}">${t}</button>`).join('')}</div>`:''}${lv!==null&&s.l>lv?`<p>This is a level ${s.l} spell, so the scroll becomes level ${s.l}.</p>`:k>s.l?`<p>The scroll is level ${k}, so it casts this at level ${k}.</p>`:''}${scLines(s,k)}${scFacts(s,k)}${rich(s.x)}</div>`:''}`}).join('')+(L.length?'':`<p>${hit.length?'Nothing at this level. Tap All to look at every level.':'Not in the app yet. Add it with one of the buttons below.'}</p>`)+`<div class="cap">Not in the list?</div>${APP?'<div class="act"><button data-a="shot">Add it from a screenshot</button></div>':''}<div class="act half"><button data-a="paste">Paste its text</button><button data-a="add">Type it in</button></div>`}
+const scFoot=v=>`<div class="act half"><button data-a="back">Cancel</button><button class="go" data-a="scset" ${v.scq.n?'':'disabled'}>${v.scq.n?'Use '+esc(v.scq.n):'Use this spell'}</button></div>`;
+const openScp=(v,K,i,from)=>{const o=scList(K)[i],l=o.sl??nameLv(o.n);v.scf={K,i,from};v.scq={s:'',l,n:null,all:''};v.pg.scp=0;v.open=false;v.tab='scp'};
+// The spell goes on the scroll and into its name. One out of several becomes a row of its own.
+function giveScroll(v,n){const c=ch(),{K,i,from}=v.scf,L=scList(K),all=v.scq.all,s=spell(n);let o=L[i];v.scf=null;v.tab=from;if(!o||!s)return;
+ const lv=Math.max(s.l,o.sl??nameLv(o.n)??s.l),nm=srdItem(o.n)?.n==='Spell Scroll'?`Spell Scroll: ${s.n}${lv>s.l?` (Level ${lv})`:''}`:o.n,one=o.q>1&&!all,id=idOf(o);let onPdf=false;try{const P=JSON.parse(c.imp);onPdf=[...P.sh.eq,...P.tk.items].some(x=>idOf(x)===id)}catch{}
+ mark(`${s.n} is on the scroll.`);
+ const twin=L.find(y=>y!==o&&y.sc===s.n&&scLv(y,s)===lv);
+ if(twin&&(one||!onPdf)){twin.q+=one?1:o.q;twin.me=1;if(one){o.q--;o.me=1}else L.splice(i,1);o=twin;undo.t=`You now have ${o.q} scrolls of ${s.n}.`}
+ else if(one){o.q--;o.me=1;const y={...o,n:nm,q:1,me:1,sc:s.n,sl:lv,of:o.of||id};delete y.o;L.splice(i+1,0,y);undo.t=`${s.n} is on one scroll. ${o.q} left as ${o.q>1?'they were':'it was'}.`;o=y}
+ else{if(nm!==o.n){o.of??=id;if(onPdf)o.o=id;else delete o.o;c.hide=c.hide.map(k=>k===K+':'+id?K+':'+(o.o||nm):k);o.n=nm}Object.assign(o,{sc:s.n,sl:lv,me:1})}
+ const j=L.indexOf(o);v.pg.scroll=0;if(from==='sheet'&&K==='eq'){v.sub='gear';v.ft='eq'+j}else{v.scr={K,i:j};v.tab='scroll'}}
 const canTrack=o=>{const f=srdItem(o.n);return!!f?.ch&&!ch().tk.own.some(y=>likeName(y.n,o.n)&&(y.sp?.length||!f.ch.sp))};
 // Tapping an item opens its text, or the editor when it has none yet.
 const gearRow=(v,o,i)=>{if(isHid('eq:'+idOf(o)))return'';const on=v.ft==='eq'+i;
- return`<div class="slots"${swp('eq:'+idOf(o),o.n,i)}${APP?` data-r="equip" data-ri="${i}" data-rl="${o.w?'Put away':'Equip'}"${o.ra===0?'':` data-r2="attune" data-rl2="${o.at?'Unattune':'Attune'}"`}`:''}><button class="nmb" data-a="gtog" data-i="${i}" aria-expanded="${on}"><b>${esc(o.n)}</b>${o.at?'<small class="att">● Attuned</small>':o.ra===1?'<small class="bad">Needs attunement</small>':''}</button><b class="qty">${o.ac?`<small>${isArmor(o)?'AC '+o.ac.v:sg(o.ac.v)+' AC'}</small>`:''}${o.q>1?'×'+o.q:''}<span aria-hidden="true"> ${on?'−':'+'}</span></b></div>${on?`<div class="eqx"><div class="half"><button data-a="equip" data-i="${i}">${o.w?'Put away':'Equip'}</button><button data-a="attune" data-i="${i}">${o.at?'Unattune':'Attune'}</button></div>${gives(o)}<p class="pre">${esc(o.x||(srdItem(o.n)?'':'No text yet. Edit the item to type it in or read it from a screenshot.'))}</p>${o.x?'':freeText(o.n)}${canTrack(o)?`<button data-a="ctrack" style="margin-bottom:6px" data-i="${i}">Track its charges</button>`:''}<button data-a="eedit" data-i="${i}">Edit this item</button>${itemAdds(o.n,gearId(o))}</div>`:''}`};
+ return`<div class="slots"${swp('eq:'+idOf(o),o.n,i)}${APP?` data-r="equip" data-ri="${i}" data-rl="${o.w?'Put away':'Equip'}"${o.ra===0?'':` data-r2="attune" data-rl2="${o.at?'Unattune':'Attune'}"`}`:''}><button class="nmb" data-a="gtog" data-i="${i}" aria-expanded="${on}"><b>${esc(o.n)}</b>${o.at?'<small class="att">● Attuned</small>':o.ra===1?'<small class="bad">Needs attunement</small>':''}</button><b class="qty">${o.ac?`<small>${isArmor(o)?'AC '+o.ac.v:sg(o.ac.v)+' AC'}</small>`:''}${o.q>1?'×'+o.q:o.sc&&!o.q?'<small>Used up</small>':''}<span aria-hidden="true"> ${on?'−':'+'}</span></b></div>${on?`<div class="eqx"><div class="half"><button data-a="equip" data-i="${i}">${o.w?'Put away':'Equip'}</button><button data-a="attune" data-i="${i}">${o.at?'Unattune':'Attune'}</button></div>${gives(o)}${isScroll(o)?scrollBox(v,o,'eq',i):''}<p class="pre">${esc(o.x||(o.sc||srdItem(o.n)?'':'No text yet. Edit the item to type it in or read it from a screenshot.'))}</p>${o.x||o.sc?'':freeText(o.n)}${canTrack(o)?`<button data-a="ctrack" style="margin-bottom:6px" data-i="${i}">Track its charges</button>`:''}<button data-a="eedit" data-i="${i}">Edit this item</button>${itemAdds(o.n,gearId(o))}</div>`:''}`};
 const badge=(c,k)=>{const r=rollOf(c,k);return r?` <i class="${r>0?'adv':'dis'}" role="img" aria-label="${r>0?'advantage':'disadvantage'}">${r>0?'A':'D'}</i>`:''};
 const inText=k=>{const n=statName(k);return TARGETS[k]&&k!=='ac'||ROLLS[k]?n[0].toLowerCase()+n.slice(1):n};
 const modText=m=>m.op==='adv'||m.op==='dis'?`${m.op==='adv'?'Advantage':'Disadvantage'} on ${m.to.map(inText).join(', ')}`:`${m.op==='set'?'Sets ':m.op==='min'?'At least '+m.v+' ':sg(m.v)+' to '}${m.to.map(inText).join(', ')}${m.op==='set'?' to '+m.v:''}`;
@@ -377,7 +414,7 @@ function vMenu(v){
  <h3>This app</h3><div class="slots"><span><b>Concentration spells at once</b><small>The 2024 rules allow 1. Set it to your table's rule.</small></span><div>${[1,2,3].map(n=>`<button data-a="cmax" data-v="${n}" aria-pressed="${n===conMax()}" aria-label="${n} at once">${n}</button>`).join('')}</div></div><div class="slots"><span><b>Keep the screen on</b><small>While the app is open. Uses more battery.</small></span><div><button data-a="awake" aria-pressed="${!!st.awake}" aria-label="Keep the screen on">${st.awake?'On':'Off'}</button></div></div>
  <p style="padding-top:8px"><small>Version ${esc(document.body.dataset.v||'preview')}. This work includes material from the System Reference Document 5.2 (“SRD 5.2”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd" target="_blank" rel="noopener">dndbeyond.com/srd</a>. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0/legalcode</a>. Spell text has been reformatted and the upcast figures were worked out from it. Pictures are read with <a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">Tesseract</a> (Apache License 2.0).</small></p>`}
 // A backup is a file, so everything in it is checked before it is used.
-const mine5=o=>({...(o?.me?{me:1}:{}),...(typeof o?.o==='string'?{o:o.o.slice(0,200)}:{})});
+const mine5=o=>({...(typeof o?.sc==='string'&&o.sc?{sc:o.sc.slice(0,200)}:{}),...(Number.isInteger(o?.sl)&&o.sl>=0&&o.sl<10?{sl:o.sl}:{}),...(typeof o?.of==='string'?{of:o.of.slice(0,200)}:{}),...(o?.me?{me:1}:{}),...(typeof o?.o==='string'?{o:o.o.slice(0,200)}:{})});
 function cleanSheet(x){
  const s=blankSheet();if(!x||typeof x!=='object')return s;const T=(v,n=300)=>typeof v==='string'?v.slice(0,n):'',N=v=>Number.isFinite(+v)?Math.max(-9999,Math.min(1e7,+v)):0,L=v=>(Array.isArray(v)?v:[]).slice(0,400),nums=o=>Object.fromEntries(Object.entries(o&&typeof o==='object'?o:{}).slice(0,80).map(([k,v])=>[k,N(v)]));
  for(const k of['score','prof','val','coin'])s[k]=nums(x[k]);if(Number.isFinite(x.acg))s.acg=N(x.acg);if(Array.isArray(x.svg))s.svg=L(x.svg).filter(n=>typeof n==='string').map(n=>T(n));if(x.at&&typeof x.at==='object')s.at={abil:nums(x.at.abil),prof:nums(x.at.prof),pb:N(x.at.pb)};
@@ -427,6 +464,7 @@ function draw(id){
  const v=V[id],el=document.querySelector(`[data-dev=${id}]`);
  if(APP&&(v.tab==='menu'||!st.chars.length)){v.tab='menu';el.innerHTML=`<div class="top"><b>5e Sheet</b><span>${st.chars.length?'<button data-a="tab" data-v="track">Close</button>':''}</span></div>${undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span><button data-a="undo">Undo</button></div>`:''}<div class="main">${pane('menu',vMenu(v))}</div>`;el.querySelectorAll('.pane').forEach(P=>page(v,P,0));return}
  const c=ch(),big=DEV[id].two;
+ if(v.tab==='scroll'&&!scList(v.scr.K)[v.scr.i])v.tab='track';if(v.tab==='scp'&&!scList(v.scf?.K)?.[v.scf?.i])v.tab='track';
  const f=document.activeElement,fk=el.contains(f)?JSON.stringify(f.dataset):0;
  if(big&&!v.sel){const r=ready().find(r=>r.s.own)||ready().find(r=>r.s.u);if(r)v.sel={n:r.s.n,c:r.c.id}}
  const p=pact(c),sl=spellSlots(c),left=sl.reduce((t,n,i)=>t+Math.max(0,n-c.used[i]),0);
@@ -437,6 +475,8 @@ function draw(id){
  else if(v.tab==='feat')m=pane('feat',vFeats(),'',DONE);
  else if(v.tab==='hidden')m=pane('hidden',vHidden(v),'',DONE);
  else if(v.tab==='srd')m=pane('srd',`<div data-srd="1">${srdList(v)}</div>`,srdTop(v),srdFoot(v));
+ else if(v.tab==='scp')m=pane('scp',`<div data-scl="1">${scRows(v)}</div>`,scTop(v),scFoot(v));
+ else if(v.tab==='scroll')m=pane('scroll',vScroll(v),'',DONE);
  else if(v.tab==='edit')m=pane('edit',vEdit(v),'','<div class="act half"><button data-a="back">Cancel</button><button class="go" data-a="esave">Save</button></div>');
  else if(v.tab==='stat')m=pane('stat:'+v.key,vStat(v),'',DONE);
  else if(v.tab==='sheet')m=pane('sh:'+(v.sub||'stats'),vSheet(v),APP?'':vSheetTop(v));
@@ -445,7 +485,7 @@ function draw(id){
  else{const d=()=>pane('d:'+(v.sel?.n||''),vDetail(v));
   const list=()=>v.tab==='choose'?pane('ch:'+chooseState(v).c?.id+(chooseState(v).ls||[]).join('')+(v.tp||''),vChoose(v),vChooseTop(v)):pane('sp'+(v.tf||''),vSpells(v),ready().length?timeBar('tf',v.tf):'');
   m=big?list()+d():v.open?d():list()}
- const at={edit:v.ret,stat:v.from,hidden:v.from,add:'choose',paste:'choose',feat:'char',srd:'sheet'}[v.tab]||v.tab;
+ const at={edit:v.ret,stat:v.from,hidden:v.from,add:'choose',paste:'choose',feat:'char',srd:'sheet',scroll:'track',scp:v.scf?.from==='sheet'?'sheet':'track'}[v.tab]||v.tab;
  el.innerHTML=`<div class="top">${!big&&v.open&&/spells|choose/.test(v.tab)?`<button data-a="back">‹ Back</button>`:APP?`<button class="who" data-a="menu" aria-label="Characters and settings"><b>${esc(c.name||label(c))}</b> ▾</button>`:`<b>${esc(c.name||label(c))}</b>`}<span>${sum}</span></div>`+(unsaved?'<div class="msg con" role="alert">Changes are not being saved. Storage on this device is full or blocked.</div>':'')+
  (undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span>${undo.keep?`<button data-a="keep">Rolled ${undo.keep}: keep slot</button>`:''}<button data-a="undo">Undo</button></div>`:'')+(c.con.length?`<div class="msg cons"><span>Concentrating${conMax()>1?` ${c.con.length} of ${conMax()}`:''}</span><div>${c.con.map((x,i)=>`<button data-a="drop" data-i="${i}" aria-label="End concentration on ${esc(x.n)}"><b>${esc(x.n)}</b> <span aria-hidden="true">End</span></button>`).join('')}</div></div>`:'')+
  `<div class="main ${big&&/spells|choose/.test(v.tab)?'two':''}">${m}</div>${(APP?NAV:[['Tabs',[['track','Track'],['sheet','Sheet'],['spells','Spells'],['choose','Prepare'],['char','Character']]]]).map(([l,L])=>`<nav aria-label="${l}">${L.map(([k,t])=>{const sub=APP&&SUBS.some(x=>x[0]===k);return`<button data-a="tab" data-v="${sub?'sheet':k}"${sub?` data-s="${k}"`:''} ${sub?at==='sheet'&&(v.sub||'stats')===k?'aria-current="page"':'':at===k?'aria-current="page"':''}>${t}</button>`}).join('')}</nav>`).join('')}`;
@@ -477,13 +517,13 @@ function mergeSheet(old,N){
  for(const[k,g]of[['atk','atk'],['feat','feat']])N.sh[k]=list(N.sh[k].filter(hid(g)),old.sh[k]);
  // An item the player added can turn up on a later sheet under another spelling. It stays one item, the player's.
  const had=new Set([...(was.sh?.eq||[]),...(was.tk?.items||[])].map(id)),mineI=[...old.sh.eq.filter(y=>y.me),...old.tk.items].filter(y=>!had.has(id(y))),sheetI=new Set([...N.sh.eq,...N.tk.items].map(id)),same=[],fresh=[],mineAll=new Set([...old.sh.eq,...old.tk.items].map(id)),taken=new Set();
- for(const x of[...N.sh.eq,...N.tk.items]){const i=id(x),known=had.has(i);let y=mineI.find(y=>id(y)===i);if(!y){if(mineAll.has(i)||old.hid.includes('item:'+i))continue;y=mineI.find(y=>!sheetI.has(id(y))&&!taken.has(y)&&sameItem(y.n,x.n));if(!y)continue;taken.add(y);if(!known)same.push([y,x.n]);x.o=id(y)}if(!known)fresh.push(y)}
+ for(const x of[...N.sh.eq,...N.tk.items]){const i=id(x),known=had.has(i);let y=mineI.find(y=>id(y)===i);if(!y){if(mineAll.has(i)||old.hid.includes('item:'+i))continue;y=mineI.find(y=>!sheetI.has(id(y))&&!taken.has(y)&&(sameItem(y.n,x.n)||!!y.of&&sameItem(y.of,x.n)));if(!y)continue;taken.add(y);if(!known)same.push([y,x.n]);x.o=id(y)}if(!known)fresh.push(y)}
  // Counts on Track are the player's own. An item stays on whichever list it was moved to.
  const T=N.tk,O=old.tk,on=(L,x)=>L.some(y=>id(y)===id(x));
  T.own=[...T.own.filter(hid('own')).map(x=>{const y=O.own.find(y=>id(y)===id(x));return y?y.me?y:{...x,used:y.used}:x}),...O.own.filter(y=>!on(T.own,y))];
  // Consumables work like money: a count changed here stays and is offered in the report, one left alone follows the sheet.
  const picks=[],sheetL=[...T.items,...N.sh.eq],wasL=[...(was.tk?.items||[]),...(was.sh?.eq||[])];
- for(const y of O.items){if(old.hide.includes('item:'+id(y)))continue;const x=sheetL.find(x=>id(x)===id(y)),w=wasL.find(w=>id(w)===(x?x.n:id(y)))||wasL.find(w=>id(w)===id(y));if(x?x.q===y.q:!w||!y.q)continue;if(x&&w&&w.q===y.q)y.q=x.q;else picks.push(['item:'+id(y),y.q,x?x.q:0,y.n])}
+ for(const y of[...O.items,...old.sh.eq.filter(y=>y.sc||y.me&&isScroll(y))]){const P=O.items.includes(y)?'item:':'eq:';if(old.hide.includes(P+id(y)))continue;const x=sheetL.find(x=>id(x)===id(y)),w=wasL.find(w=>id(w)===(x?x.n:id(y)))||wasL.find(w=>id(w)===id(y)),parts=[...O.items,...old.sh.eq].reduce((a,z)=>a+(z!==y&&z.of===id(y)&&!z.o?z.q:0),0);if(x?x.q===y.q+parts:!w||!y.q)continue;if(x&&w&&w.q===y.q&&!y.sc)y.q=x.q;else picks.push([P+id(y),y.q,x?Math.max(0,x.q-parts):0,y.n])}
  T.items=[...O.items,...T.items.filter(hid('item')).filter(x=>!on(O.items,x)&&!on(old.sh.eq.filter(y=>y.me),x))];
  N.sh.eq=list(N.sh.eq.filter(hid('item')).filter(x=>!on(O.items,x)),old.sh.eq);for(const x of N.sh.eq){const y=old.sh.eq.find(y=>id(y)===id(x));if(y?.x&&!x.x)x.x=y.x;if(y&&y!==x)for(const k of['w','ra','ac'])if(y[k]!==undefined&&!(k==='w'&&x.at&&!y.at))x[k]=y[k]}if(old.sh.acg!==undefined)N.sh.acg=old.sh.acg
  // Money the player changed here stays, and the report offers the sheet's amount where the two differ.
@@ -531,7 +571,7 @@ function addImported(res){
  const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
  $('report').innerHTML=`<h2>${esc(res.name)} ${old?'is updated':'is imported'}</h2><p>${esc(res.found)}</p>${res.picks?.length?`<p><b>The sheet has different amounts.</b> Pick the ones to keep.</p>${res.picks.map(([k,a,b,l])=>`<div class="coinp" role="group" aria-label="${esc(l)}"><b>${esc(l)}</b>${[[a,'in the app'],[b,'on the sheet']].map(([n,w],i)=>`<button data-coinp="${esc(k)}" data-v="${n}" aria-pressed="${!i}">${n.toLocaleString('en-US')}<small>${w}</small></button>`).join('')}</div>`).join('')}`:''}${res.check.length?`<p><b>Please check</b></p><ul>${li(res.check)}</ul>`:''}<button id="rep-x">Close</button>`;$('report').hidden=false;all()}
 const COINNAME={CP:'Copper',SP:'Silver',EP:'Electrum',GP:'Gold',PP:'Platinum'};
-const fresh1=()=>{for(const v of Object.values(V))Object.assign(v,{sel:null,open:false,pg:{},lvl:{},tab:'track',pad:null,ft:null,cc:0,cls:null,tf:'',tp:''})};
+const fresh1=()=>{for(const v of Object.values(V))Object.assign(v,{sel:null,open:false,scf:null,pg:{},lvl:{},tab:'track',pad:null,ft:null,cc:0,cls:null,tf:'',tp:''})};
 $('pdf').addEventListener('change',async e=>{const f=e.target.files[0],R=$('report');e.target.value='';if(!f||!SP.length)return;
  R.hidden=false;R.innerHTML='<p>Reading the sheet…</p>';
  try{addImported(sheetToCharacter(await readSheet(f),SP,tidy,st.lib))}
@@ -598,7 +638,7 @@ function takeRead(v,q){
  if(!d.n)q.note.unshift('The name was not found, so type it in.');
  rowsIn(d,d.rows);v.draft=d;v.read=q.note;v.err='';v.pg.add=0;v.tab='add'}
 const blankSel=v=>v.open&&v.sel&&isBlank(spell(v.sel.n)||{x:''})?v.sel.n:'';
-const nextRead=v=>{v.pfor='';v.err='';v.read=null;const q=v.queue?.shift();if(q){takeRead(v,q);return true}v.tab='choose'};
+const nextRead=v=>{v.pfor='';v.err='';v.read=null;const q=v.queue?.shift();if(q){takeRead(v,q);return true}v.tab=v.scf?'scp':'choose'};
 let shots=0;
 // Pictures of one item: the text goes into the editor to check.
 async function readItem(v,files){
@@ -624,16 +664,16 @@ async function readShots(v,files){
   for(const s of spells){const q=s.q,name=s.name||'A spell';
    if(q.err){no.push(`${name} could not be read. Try a picture that shows its name, level and casting time.`);continue}
    const cut=/…$/.test(q.draft.n||''),stem=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');if(want&&(!q.draft.n||cut&&stem(want).startsWith(stem(q.draft.n))))q.draft.n=want;else if(cut)q.note.unshift('D&D Beyond cut the name off in this picture. Type the rest of it.');
-   const f=q.draft.n&&findSpell(q.draft.n,SP);if(f){no.push(`${f.n} is already in the app, with its full text.`);continue}
+   const f=q.draft.n&&findSpell(q.draft.n,SP);if(f&&v.scf){giveScroll(v,f.n);no.push(`${f.n} is on the scroll, with the text from the free rules.`);continue}if(f){no.push(`${f.n} is already in the app, with its full text.`);continue}
    const old=q.draft.n&&findSpell(q.draft.n,st.lib);
-   if(!q.draft.c.length&&!old?.c.length&&c&&!c.ex){q.draft.c=[c.id];q.note=q.note.map(x=>/^No class/.test(x)?`No class was found, so it is set to ${nameOf(c)}.`:x)}
+   if(v.scf)q.note=q.note.filter(x=>!/^No class/.test(x));else if(!q.draft.c.length&&!old?.c.length&&c&&!c.ex){q.draft.c=[c.id];q.note=q.note.map(x=>/^No class/.test(x)?`No class was found, so it is set to ${nameOf(c)}.`:x)}
    good.push(q)}
   for(const i of lost)no.push(`${files.length>1?`Picture ${i+1} does`:'This picture does'} not look like a spell. The top of the spell, with its name and casting time, has to be in one of the pictures.`);
   const G=good.length;v.queue=good;if(G)nextRead(v);all();
   if(no.length)say(G?`${G} spell${G>1?'s':''} ready to check`:'Nothing to add',`<ul>${no.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`);else R.hidden=true}
  catch(x){if(on())say(x?.friendly||(navigator.onLine===false?'The text reader needs a connection the first time.':'The pictures could not be read.'),'<p>Nothing was changed. You can still paste the text or type it in.</p>')}
  finally{if(on())SHOT.stop()}}
-const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.drop=d.v},menu(v){v.tab='menu';v.pg.menu=0},pad(v,d){v.pad={k:d.v,n:''}},key(v,d){v.pad.n=String(+(v.pad.n+d.v)).slice(0,3)},padx(v){v.pad=null},
+const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.drop=d.v},menu(v){v.scf=null;v.tab='menu';v.pg.menu=0},pad(v,d){v.pad={k:d.v,n:''}},key(v,d){v.pad.n=String(+(v.pad.n+d.v)).slice(0,3)},padx(v){v.pad=null},
  cset(v,d){const D=v.draft,was=D[d.k];D[d.k]=d.v;if(d.k==='at'&&d.v==='1')D.w='1';
   if(d.k==='act'&&d.v!==was){if(d.v){const g=armorOf(D.n||'');D.acv=g?.t===d.v?g.v:{light:11,medium:14,heavy:18,shield:2,plus:1}[d.v]}
    // Another suit is already on: this one is a spare until the player says otherwise.
@@ -642,6 +682,9 @@ const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.dr
  srdt(v,d){const t=v.srd.t;v.srd.t=!d.v?[]:t.includes(d.v)?t.filter(x=>x!==d.v):[...t,d.v];v.pg.srd=0},
  srdp(v,d){const q=v.srd;v.srd={s:q.s,t:q.t,n:q.n===d.n?null:d.n}},
  srdv(v,d){v.srd[d.k]=d.v},
+ scopen(v,d){v.scr={K:d.t,i:+d.i};v.pg.scroll=0;v.tab='scroll'},
+ scp(v,d){openScp(v,d.t,+d.i,v.tab)},scs(v,d){v.scq.n=v.scq.n===d.n?null:d.n;v.scq.all=''},sca(v,d){v.scq.all=d.v},scl(v,d){v.scq.l=d.v===''||v.scq.l===+d.v?null:+d.v;v.pg.scp=0},
+ scedit(v,d){(d.t==='item'?pass.redit:pass.eedit)(v,{t:'item',k:d.i,i:d.i});v.ret='track'},
  cfill(v,d){const f=srdItem(d.n);if(f?.ch)Object.assign(v.draft,fillOf(d.n,f))},
  see(v,d){v.tab='spells';v.sel={n:d.n,c:d.c};v.open=true;v.bk='track'},
  hero(v){Object.assign(v.draft,{q:HERO.q,back:HERO.back},v.draft.k===undefined?{n:HERO.n}:{})},
@@ -660,14 +703,14 @@ const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.dr
   const o=ch().gear[0];edit(v,{kind:'src',id:c.id,move:v.sel.n,was:nameOf(c),dest:o?o.k:'',n:'',uses:1,back:'long',slots:0,ab:c.ab})},
  gtog(v,d){v.ft=v.ft==='eq'+d.i?null:'eq'+d.i},ishot(v){v.shotFor='item';$('shot').click()},sub(v,d){v.sub=d.v;v.ft=null},ftog5(v,d){v.ft=v.ft===+d.i?null:+d.i},stat(v,d){v.from=v.tab;v.key=d.v;v.tab='stat';v.pg['stat:'+d.v]=0},
  open(v,d){v.sel={n:d.n,c:d.c};v.open=true;v.bk=''},
- lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.bk='';v.pad=null;v.ft=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else if(v.tab==='srd')v.tab='sheet';else{v.open=false;if(v.bk)v.tab=v.bk}v.bk=''},
+ lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.scf=null;if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.bk='';v.pad=null;v.ft=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='scroll')v.tab='track';else if(v.tab==='scp'){v.tab=v.scf.from;v.scf=null}else if(v.scf&&/^(add|paste)$/.test(v.tab))v.tab='scp';else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else if(v.tab==='srd')v.tab='sheet';else{v.open=false;if(v.bk)v.tab=v.bk}v.bk=''},
  cc(v,d){v.cc=d.v},cl(v,d){const{ls}=chooseState(v),l=+d.v;v.cls=ls.includes(l)?ls.filter(x=>x!==l):[...ls,l]},cls(v,d){v.cls=d.v?[...chooseState(v).lv]:[]},tf(v,d){v[d.k]=v[d.k]===d.v?'':d.v},
- add(v){v.queue=[];const{c,cl}=chooseState(v);v.draft=rowsIn({n:'',l:cl??1,c:c&&!c.ex?[c.id]:[],t:'Action',r:'60 feet',d:'Instantaneous',k:'V, S',con:0,rit:0,a:'',x:'',up:''},[]);v.err='';v.read=null;v.pg.add=0;v.tab='add'},
+ add(v){v.queue=[];const{c,cl}=v.scf?{cl:v.scq.l??1}:chooseState(v);v.draft=rowsIn({n:v.scf?v.scq.s:'',l:cl??1,c:c&&!c.ex?[c.id]:[],t:'Action',r:'60 feet',d:'Instantaneous',k:'V, S',con:0,rit:0,a:'',x:'',up:''},[]);v.err='';v.read=null;v.pg.add=0;v.tab='add'},
  dc(v,d){const a=v.draft.c,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
  paste(v){v.queue=[];v.draft={raw:''};v.pfor='';v.err='';v.pg.paste=0;v.tab='paste'},
  pasteFor(v){pass.paste(v);v.pfor=v.sel.n},
  read(v){const q=readSpell(v.draft.raw||''),e=q.err||takeRead(v,q);v.err=e||''},
- shot(v,d){v.shotFor='';v.pfor=blankSel(v);$('shot').click()},
+ shot(v,d){v.shotFor='';v.pfor=v.scf?'':blankSel(v);$('shot').click()},
  skip(v){nextRead(v)},
  edit(v){v.queue=[];v.draft=toDraft(spell(v.sel.n));v.err='';v.read=null;v.pg.add=0;v.tab='add'}};
 const DEL={};let tracked='';
@@ -698,7 +741,7 @@ const act={...pass,
   mark(`${r.n} added to ${to==='item'?'Track':'Gear'}.`);const u=undo;v.sub='gear';v.ret='sheet';const L=to==='item'?c.tk.items:c.sh.eq,had=L.find(y=>y.n===r.n)||L.find(y=>sameItem(y.n,r.n));
   if(had){had.q++;had.me=1;u.t=`${to==='item'?'':'That was already in your gear. '}${had.n}: you now have ${had.q}.`;v.tab='sheet';undo=u;return}
   else{v.draft={kind:to,to,n:r.n,q:'1',at:w===2?'1':'0',w:w?'1':'0',ra:String(r.ra),act:r.ac?.t||'',acv:r.ac?String(r.ac.v):'',inc:'0',x:''};act.esave(v)}
-  undo=u;undo.t+=tracked;const e=c.sh.eq.at(-1);if(statOf(c,'ac')!==was)undo.t+=` AC is now ${statOf(c,'ac')}.`;const n=c.sh.eq.filter(x=>x.at).length;if(w===2&&n>attMax(c))undo.t+=` That makes ${n} attuned, and you have ${attMax(c)} slots.`;if(to==='eq'){v.ft='eq'+(c.sh.eq.length-1);v.pg['sh:gear']=0}},
+  undo=u;undo.t+=tracked;const e=c.sh.eq.at(-1);if(statOf(c,'ac')!==was)undo.t+=` AC is now ${statOf(c,'ac')}.`;const n=c.sh.eq.filter(x=>x.at).length;if(w===2&&n>attMax(c))undo.t+=` That makes ${n} attuned, and you have ${attMax(c)} slots.`;if(to==='eq'){v.ft='eq'+(c.sh.eq.length-1);v.pg['sh:gear']=0}if(o.n==='Spell Scroll')openScp(v,to,L.length-1,'sheet')},
  chg(v,d){const o=ch().tk.own[d.k];spend(v,{o,e:o.sp[d.i]},+d.v)},
  dawn(v,d){const c=ch(),o=c.tk.own[d.k];o.used=Math.min(o.used,ownMax(c,o));mark(`${o.n} regained ${Math.min(o.used,+d.v)}.`);o.used=Math.max(0,o.used-d.v);delete o.due},
  ctrack(v,d){const c=ch(),o=c.sh.eq[d.i],f=srdItem(o.n);mark(`${o.n} is on Track, with its charges${f.ch.sp?' and spells':''}.${inUse(o)?'':` They show once you ${needsAt(o)?'attune to':'equip'} it.`}`);const y=putCharges(c,o,f);c.hide=c.hide.filter(k=>k!=='own:'+idOf(y));if(inUse(o))v.tab='track';v.ft=null},
@@ -707,7 +750,12 @@ const act={...pass,
  keep(){ch().used[undo.keep-1]--;undo=null},
  tuse(v,d){const[o,k]=slotOf(ch(),d),n=+d.m,u=Math.min(o[k]||0,n);undo=null;o[k]=+d.i<n-u?u+1:u-1},
  tstep(v,d){const[o,k]=slotOf(ch(),d),n=+d.m;undo=null;o[k]=Math.max(0,Math.min(n,Math.min(o[k]||0,n)+ +d.d))},
- qty(v,d){const o=ch().tk.items[d.i];undo=null;o.q=Math.max(0,o.q+ +d.d)},
+ qty(v,d){const o=scList(d.t||'item')[d.i];undo=null;o.q=Math.max(0,o.q+ +d.d);if(d.t==='eq')o.me=1},
+ // From the row on Track, a cast that would end another spell opens the scroll first, so that the player sees which.
+ sccast(v,d){const o=scList(d.t)[d.i],s=o&&spell(o.sc);if(!s||!o.q)return;const l=scLv(o,s);if(d.row&&(scEnds(s,l).length||reader1(s,l).over))return pass.scopen(v,d);
+  mark(`${s.n} cast from the scroll.`);o.q--;o.me=1;undo.t+=o.q?` ${o.q} left.`:' That was the last one.';running(s,l,v.drop)},
+ scfail(v,d){const o=scList(d.t)[d.i];if(!o?.q)return;mark(`The check failed, and the scroll is spent.${o.q>1?` ${o.q-1} left.`:''}`);o.q--;o.me=1},
+ scset(v){if(v.scq.n)giveScroll(v,v.scq.n)},
  off(v,d){const a=ch().tk.on,w=statOf(ch(),'ac');mark(`${a[d.i].n} ended.`);a.splice(d.i,1);acSay(w)},
  fx(v,d){const x=fxOf(ch()).find(x=>x.n===d.n);undo=null;if(x)x.off=x.off?0:1},
  insp(){const t=ch().tk;undo=null;t.insp=t.insp?0:1},
@@ -742,7 +790,7 @@ const act={...pass,
   const keep=(L,o)=>{const was=L[d.k];if(was){o.o=was.o||was.n;if(o.o===o.n)delete o.o;L[d.k]={...was,...o};if(!o.o)delete L[d.k].o}else L.push(o)};
   if(K==='own'||K==='lim'){const f=String(d.q).trim().slice(0,60),m=usesOf(f,c);if(m===null)return bad('Write a number, or a sum such as 5 + level/2.');if(m<1||m>9999)return bad(`That comes to ${m}. It has to be at least 1.`);let rc='',S=[];if(K==='own'){rc=d.back==='long'?String(d.rc||'').trim().slice(0,20):'';if(rc&&!rollOfText(rc))return bad('Write how much comes back as a number or a roll such as 1d6 + 4.');const z=readCharges(d.sp);if(z.err)return bad(`“${z.err}” needs its charges after the name, such as Cure Wounds 1-4.`);S=z.L.map(e=>[findSpell(e[0],[...st.lib,...SP])?.n||e[0],...e.slice(1)])}if(K==='lim'){c.lim[d.k]={max:m,...(/^\d+$/.test(f)?{}:{f}),back:d.back};c.freeUsed[d.k]=Math.min(m,c.freeUsed[d.k]||0)}else{keep(t.own,{n,max:m,f:/^\d+$/.test(f)?'':f,back:d.back,rc,sp:S,used:Math.min(m,t.own[d.k]?.used||0),me:1});linkCharges(c,t.own[d.k===undefined?t.own.length-1:d.k],d.dc)}}
   else if(K==='use'){if(!whole||q<1)return bad('Write the number of uses as digits, 1 or more.');(t.ovr??={})[d.k]={max:q,back:d.back==='all'?'all':+d.back}}
-  else if(K==='item'||K==='eq'){if(!whole||q<0)return bad('Write how many as digits.');const clr=()=>{for(const L of[t.items,s.eq])for(const o of L)if(o.x==='')delete o.x},from=K==='item'?t.items:s.eq,x=String(d.x||'').trim(),o=d.to==='item'?{n,q,x}:{n,q,at:d.ra==='1'?+d.at:0,x},w=from[d.k];if(d.to==='eq'&&d.act&&!/^\s*\d{1,2}\s*$/.test(d.acv))return bad('Write the AC as digits.');if(d.to==='eq'&&d.ra===''&&/requires? attunement/i.test(x))d.ra='1';if(d.to===K&&w&&w.n===n&&w.q===q&&(K==='item'||+(w.at||0)===+d.at)){if(x)w.x=x;else delete w.x}else if(d.to===K)keep(from,{...o,me:1});else{const was=from.splice(d.k,d.k===undefined?0:1)[0];if(was)o.o=was.o||was.n;(d.to==='item'?t.items:s.eq).push({...o,me:1})}clr();if(d.to==='eq')putGear(c,d,d.to===K&&w?w:null,n)}
+  else if(K==='item'||K==='eq'){if(!whole||q<0)return bad('Write how many as digits.');const clr=()=>{for(const L of[t.items,s.eq])for(const o of L)if(o.x==='')delete o.x},from=K==='item'?t.items:s.eq,x=String(d.x||'').trim(),o=d.to==='item'?{n,q,x}:{n,q,at:d.ra==='1'?+d.at:0,x},w=from[d.k];if(d.to==='eq'&&d.act&&!/^\s*\d{1,2}\s*$/.test(d.acv))return bad('Write the AC as digits.');if(d.to==='eq'&&d.ra===''&&/requires? attunement/i.test(x))d.ra='1';if(d.to===K&&w&&w.n===n&&w.q===q&&(K==='item'||+(w.at||0)===+d.at)){if(x)w.x=x;else delete w.x}else if(d.to===K)keep(from,{...o,me:1});else{const was=from.splice(d.k,d.k===undefined?0:1)[0];if(was){o.o=was.o||was.n;for(const k of['sc','sl','of'])if(was[k]!==undefined)o[k]=was[k]}(d.to==='item'?t.items:s.eq).push({...o,me:1})}clr();if(d.to==='eq')putGear(c,d,d.to===K&&w?w:null,n)}
   else if(K==='mh'){if(!whole||q<1||q>999)return bad('Write how much as digits, 1 or more.');const o=t.mh[d.k],a=up0(o),x=d.up==='0'?-q:q;moveMax(c,()=>{Object.assign(o,{n,v:x});delete o.roll;if(d.stay==='1')o.stay=1;else delete o.stay},(o.off?0:Math.max(0,x))-a)}
   else if(K==='atk')keep(s.atk,{n,hit:d.hit.trim(),dmg:d.dmg.trim(),x:d.x.trim(),me:1});
   else if(K==='feat')keep(s.feat,{n,x:d.x.trim(),g:s.feat[d.k]?.g||'Added by you',me:1});
@@ -788,7 +836,7 @@ const act={...pass,
  saveSpell(v){const d=v.draft,n=d.n.trim(),l=+d.l,bad=t=>{v.err=t;v.pg.add=0};undo=null;
   if(!n)return bad('Give the spell a name.');if(/(…|\.\.\.)$/.test(n))return bad('The name is cut off. Type the rest of it, then save.');
   if(n!==d.old&&[...st.lib,...SP].some(s=>s.n.toLowerCase()===n.toLowerCase()&&s.n!==d.old))return bad('There is already a spell with that name.');
-  if(!d.c.length)return bad('Pick at least one class that can use it.');
+  if(!d.c.length&&!v.scf)return bad('Pick at least one class that can use it.');
   const E=[];let cu;
   for(let i=0;i<(l?3:1);i++){const lab=String(d['fl'+i]||'').trim(),b=amount(d['fb'+i]);if(!b)return bad('Write amounts like 3d6, 2d8 + mod or 5.');
    if(!l){const T=String(d.fi0||'').split(',').map(x=>x.trim()).filter(Boolean);if(T.length&&T.length!==3)return bad('Give three amounts, for levels 5, 11 and 17.');if(d.fb0)cu=[lab||'Effect',[d.fb0.trim(),...(T.length?T:Array(3).fill(d.fb0.trim()))]];break}
@@ -800,9 +848,10 @@ const act={...pass,
   const s={n,own:1,l,s:d.s||was?.s||'Your own',c:[...d.c],t:d.t||'Not entered',r:d.r||'Not entered',d:d.d||'Not entered',k:d.k||'Not entered',con:+d.con,rit:+d.rit,a:d.a,x:paras(d.x),up:paras(d.up)};
   if(cu)s.cu=cu;if(l&&E.length+keep.length)s.u=[...E,...(v.read?[]:keep)];
   st.lib=[...st.lib.filter(x=>x!==was),s];
-  if(was&&was.n!==n)for(const c of st.chars){for(const k in c.prep)c.prep[k]=c.prep[k].map(x=>x===was.n?n:x);for(const x of c.con)if(x.n===was.n)x.n=n;for(const o of c.tk.own)for(const e of o.sp||[])if(e[0]===was.n)e[0]=n;for(const g of c.gear)g.spells=g.spells.map(x=>x===was.n?n:x);for(const k of c.classes)if(k.alw)k.alw=k.alw.map(x=>x===was.n?n:x);rekey(c,k=>k.endsWith('|'+was.n)?k.slice(0,-was.n.length)+n:k)}
+  if(was&&was.n!==n)for(const c of st.chars){for(const k in c.prep)c.prep[k]=c.prep[k].map(x=>x===was.n?n:x);for(const x of c.con)if(x.n===was.n)x.n=n;for(const o of c.tk.own)for(const e of o.sp||[])if(e[0]===was.n)e[0]=n;for(const o of[...c.tk.items,...c.sh.eq])if(o.sc===was.n){o.sc=n;if(o.n.startsWith('Spell Scroll: '+was.n)){if(!o.o&&!o.of)o.of=o.n;o.n=o.n.replace(was.n,()=>n)}}for(const g of c.gear)g.spells=g.spells.map(x=>x===was.n?n:x);for(const k of c.classes)if(k.alw)k.alw=k.alw.map(x=>x===was.n?n:x);rekey(c,k=>k.endsWith('|'+was.n)?k.slice(0,-was.n.length)+n:k)}
   const c=ch(),at=readyAll().find(q=>q.s===s)?.c,k=at||casters().find(x=>d.c.includes(x.id));
-  if(k&&!at&&!was&&can(k,s)){const[a,b]=count(k,kind(k,s));if(a<b)(c.prep[k.id]??=[]).push(n)}
+  if(k&&!at&&!was&&!v.scf&&can(k,s)){const[a,b]=count(k,kind(k,s));if(a<b)(c.prep[k.id]??=[]).push(n)}
+  if(v.scf){giveScroll(v,n);if(v.queue?.length){nextRead(v);return}v.read=null;return}
   if(v.queue?.length){nextRead(v);return}
   v.read=null;v.tab='choose';if(k){v.cc=k.id;v.cls=[l];v.sel={n,c:k.id};v.open=true}}};
 {const f=act.esave;act.esave=(v,d)=>{const c=ch(),was=usedIds(c);tracked='';f(v,d);tracked=trackNew(c,was)}}
@@ -826,7 +875,7 @@ document.addEventListener('click',e=>{
  if(yes&&!$('report').hidden&&!e.target.closest('#report')){yes=null;$('report').hidden=true;return}
  const b=e.target.closest('button');if(!b||!SP.length)return;const d=b.dataset;
  if(d.char){st.cur=+d.char;undo=null;fresh1();return all()}
- if(d.coinp){const k=d.coinp;if(k.startsWith('item:')){const o=ch().tk.items.find(o=>'item:'+idOf(o)===k);if(o)o.q=+d.v}else ch().sh.coin[k]=+d.v;for(const x of b.parentNode.querySelectorAll('button'))x.setAttribute('aria-pressed',x===b);return all()}
+ if(d.coinp){const k=d.coinp;const P=/^(item|eq):/.exec(k);if(P){const o=scList(P[1]).find(o=>P[0]+idOf(o)===k);if(o)o.q=+d.v}else ch().sh.coin[k]=+d.v;for(const x of b.parentNode.querySelectorAll('button'))x.setAttribute('aria-pressed',x===b);return all()}
  if(b.id==='rep-y'){const f=yes;yes=null;$('report').hidden=true;f?.();return}
  if(b.id==='rep-x'){yes=null;if($('rep-t')){shots++;SHOT.stop()}$('report').hidden=true;return}
  if(b.id==='drop'){if(b.dataset.sure){st.chars.splice(st.cur,1);st.cur=0;undo=null;fresh1();$('report').hidden=true;delete b.dataset.sure;b.textContent='Remove imported character';all()}else{b.dataset.sure=1;b.textContent='Tap again to remove'}return}
@@ -837,7 +886,7 @@ document.addEventListener('click',e=>{
  if(pass[d.a]){if(undo&&d.a!=='lvl')undo=null;pass[d.a](v,d);draw(v.id);return}
  act[d.a]?.(v,d);all()});
 document.addEventListener('change',e=>{if(e.target.dataset.sv){const v=V[e.target.closest('[data-dev]').dataset.dev];v.srd[e.target.dataset.sv]=e.target.value;return draw(v.id)}if(e.target.dataset.a!=='src')return;const v=V[e.target.closest('[data-dev]').dataset.dev];v.cc=e.target.value;v.cls=null;draw(v.id)});
-document.addEventListener('input',e=>{const D=e.target.dataset;if(D.sq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.srd.s=e.target.value;v.pg.srd=0;const B=el.querySelector('[data-srd]');B.innerHTML=srdList(v);B.closest('.flow').scrollTop=0;return}if(D.sv)return;if(D.spn){const s=ch().species,n=e.target.value.trim();if(n)s.nm=n.slice(0,40);else delete s.nm;save();return}if(D.coin){ch().sh.coin[D.coin]=Math.max(0,parseInt(e.target.value.replace(/\D/g,''))||0);save();return}if(D.about){ch().sh.about[D.about]=e.target.value;save();return}if(e.target.dataset.name){const c=ch(),n=e.target.value,b=document.querySelector('.who b');c.name=n;if(b)b.textContent=n.trim()||label(c);save();return}if(e.target.dataset.note){ch().tk.notes=e.target.value;save();return}const f=e.target.dataset.f,el=e.target.closest('[data-dev]');if(f&&el)V[el.dataset.dev].draft[f]=e.target.value});
+document.addEventListener('input',e=>{const D=e.target.dataset;if(D.sq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.srd.s=e.target.value;v.pg.srd=0;const B=el.querySelector('[data-srd]');B.innerHTML=srdList(v);B.closest('.flow').scrollTop=0;return}if(D.cq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.scq.s=e.target.value;v.pg.scp=0;const B=el.querySelector('[data-scl]');B.innerHTML=scRows(v);B.closest('.flow').scrollTop=0;return}if(D.sv)return;if(D.spn){const s=ch().species,n=e.target.value.trim();if(n)s.nm=n.slice(0,40);else delete s.nm;save();return}if(D.coin){ch().sh.coin[D.coin]=Math.max(0,parseInt(e.target.value.replace(/\D/g,''))||0);save();return}if(D.about){ch().sh.about[D.about]=e.target.value;save();return}if(e.target.dataset.name){const c=ch(),n=e.target.value,b=document.querySelector('.who b');c.name=n;if(b)b.textContent=n.trim()||label(c);save();return}if(e.target.dataset.note){ch().tk.notes=e.target.value;save();return}const f=e.target.dataset.f,el=e.target.closest('[data-dev]');if(f&&el)V[el.dataset.dev].draft[f]=e.target.value});
 // A row has one or two actions on each side. A short swipe shows them and a long one does the outer one at once.
 // To the left that is Hide and Delete, or the only one that fits the row. A long press shows the same.
 if(APP){
@@ -870,7 +919,7 @@ if(APP){
  // Lifting the finger after a swipe is not a tap.
  document.addEventListener('click',e=>{if(mute&&e.detail){e.stopPropagation();e.preventDefault()}mute=0},true)}
 // Return puts the keyboard away, so the buttons at the bottom show.
-document.addEventListener('keydown',e=>{if(APP&&e.key==='Enter'&&e.target.matches('input[data-f],input[data-sq]'))e.target.blur()});
+document.addEventListener('keydown',e=>{if(APP&&e.key==='Enter'&&e.target.matches('input[data-f],input[data-sq],input[data-cq]'))e.target.blur()});
 let tx=null;
 document.addEventListener('touchstart',e=>{tx=e.target.closest('.flow')?e.touches[0].clientX:null},{passive:true});
 document.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx,P=e.target.closest('.pane');if(P&&!P.closest('.scrolls')&&Math.abs(dx)>50)page(V[P.closest('[data-dev]').dataset.dev],P,dx<0?1:-1)},{passive:true});
