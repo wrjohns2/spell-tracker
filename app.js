@@ -7,7 +7,7 @@ const cap=t=>t[0].toUpperCase()+t.slice(1),sg=n=>(n<0?'−':'+')+Math.abs(n);
 const HADAR=null;
 const mk=(classes,prep,o)=>({classes,prep,used:Array(9).fill(0),pactUsed:0,arcUsed:{},con:null,...o});
 // Fills in what older saved characters lack. Ability modifiers used to sit on each class.
-function tidy(c){c.freeUsed??={};c.feats??=[];c.species??={id:'Other species',lin:'',ab:'Charisma'};
+function tidy(c){c.freeUsed??={};c.gear??=[];c.feats??=[];c.species??={id:'Other species',lin:'',ab:'Charisma'};
  if(!c.abil){c.abil={Intelligence:0,Wisdom:0,Charisma:0};for(const k of c.classes)if(CLASSES[k.id].ab)c.abil[CLASSES[k.id].ab]=k.mod}
  c.tk??={};const t=c.tk;t.max??=0;t.cur??=null;t.tmp??=0;t.ok??=0;t.bad??=0;t.hd??={};t.use??={};t.own??=[];t.items??=[];t.on??=[];t.insp??=0;t.notes??='';
  return c}
@@ -85,10 +85,11 @@ function vDetail(v){
    const list=lines(s,o.lv,mod(c)).map(([a,now,base])=>`<div class="fxr"><span>${esc(a)}${now!==base?`<small>${esc(base)} at level ${s.l}</small>`:''}</span><b class="${now.length>14?'lg':''}">${esc(now)}</b></div>`).join('');
    const con=needsConc(s,o.lv),ends=con&&ch().con&&ch().con.n!==s.n;
    fx=`<div class="box"><div class="seg" role="group" aria-label="Slot level">${opts.map(x=>`<button data-a="lvl" data-k="${esc(key)}" data-v="${x.src+x.lv}" aria-pressed="${x===o}">${x.lv}${w(x)?' '+w(x):''}<small>${x.left} left</small></button>`).join('')}</div>${list||(s.up?'<div>See the higher-level text below.</div>':s.own?'<div>No upcast figures entered yet.</div>':`<div>Works the same at every slot level.</div>`)}
-   ${isIn?`<div class="cast"><button class="go" data-a="cast" data-src="${o.src}" data-v="${o.lv}" ${o.left?'':'disabled'}>${o.left?(o.src==='free'?'Cast free, no slot':`Cast at level ${o.lv}`):o.src==='free'?'Free cast used':`No ${w(o)||'level '+o.lv}${o.src==='arc'?' use':' slot'} left`}</button>${s.rit&&o.src!=='arc'?`<button data-a="ritual">Ritual, no slot<small>10 min longer</small></button>`:''}${s.rit&&hasFeat(ch(),'Ritual Caster')&&!ch().freeUsed.quick?`<button data-a="quick">Quick ritual<small>1 per long rest</small></button>`:''}</div>${ends?`<small>Casting ends your concentration on ${esc(ch().con.n)}.</small>`:''}`:'<small>Not prepared.</small>'}</div>`}}
+   ${isIn?`<div class="cast"><button class="go" data-a="cast" data-src="${o.src}" data-v="${o.lv}" ${o.left?'':'disabled'}>${o.left?(o.src==='free'?c.gear?'Cast from the item':'Cast free, no slot':`Cast at level ${o.lv}`):o.src==='free'?c.gear?'Used until the next long rest':'Free cast used':`No ${w(o)||'level '+o.lv}${o.src==='arc'?' use':' slot'} left`}</button>${s.rit&&o.src!=='arc'&&!c.gear?`<button data-a="ritual">Ritual, no slot<small>10 min longer</small></button>`:''}${s.rit&&!c.gear&&hasFeat(ch(),'Ritual Caster')&&!ch().freeUsed.quick?`<button data-a="quick">Quick ritual<small>1 per long rest</small></button>`:''}</div>${ends?`<small>Casting ends your concentration on ${esc(ch().con.n)}.</small>`:''}`:'<small>Not prepared.</small>'}</div>`}}
  const facts=`<dl><dt>Time</dt><dd>${esc(s.t)}${s.rit?', or ritual':''}</dd><dt>Range</dt><dd>${esc(s.r)}${/attack/.test(s.a)&&/^\d{2,}/.test(s.r)&&hasFeat(ch(),'Spell Sniper')?', plus 60 feet':''}</dd><dt>Lasts</dt><dd>${esc(s.d)}</dd><dt>Needs</dt><dd>${esc(s.k)}</dd>${m?`<dt>Roll</dt><dd>${esc(m)}</dd>`:''}</dl>`;
  h+=fx+facts+rich(s.x)+(s.up?`<h4>${s.l?'Using a higher-level slot':'Cantrip upgrade'}</h4>${rich(s.up)}`:'')+rich(s.x2||'');
- if(s.own)h+=`<div class="act">${isBlank(s)?'<button class="go" data-a="pasteFor">Paste its description</button>':''}<button data-a="edit">Edit this spell</button><button data-a="del">Delete this spell</button></div>`;
+ if(isIn&&!alwaysPrepared(c).includes(s.n))h+=`<div class="act"><button data-a="unpick">${c.gear?`Remove from ${esc(c.name)}`:c.ex?'Remove from this character':s.l?'Stop preparing this spell':'Remove this cantrip'}</button></div>`;
+ if(s.own)h+=`<div class="act">${isBlank(s)?'<button class="go" data-a="pasteFor">Paste its description</button>':''}<button data-a="edit">Edit this spell</button><button data-a="del">Delete for every character</button></div>`;
  return h}
 const choosers=()=>sources().filter(c=>!c.ex||c.groups.length);
 function chooseState(v){const cs=choosers(),c=cs.find(k=>k.id===v.cc)||cs[0];if(!c)return{};
@@ -156,7 +157,7 @@ function vChar(){
  const feats=()=>`<div class="cls long"><b>Feats and features</b>${c.feats.map((f,i)=>{const F=FEATS[f.id];return `<div class="slots"><span>${esc(f.id)}${F.need(c)?F.note?`<br><small>${F.note}</small>`:'':`<br><small class="con">Needs ${F.req}</small>`}</span><button data-a="frm" data-i="${i}" style="width:auto;padding:0 8px">Remove</button></div>${F.ab||F.none?'':step('Casts with',f.ab,'fab',i)}`}).join('')||'<p>None yet.</p>'}<div class="act"><button data-a="featlist">Add a feat or feature</button></div></div>`;
  return(APP?`<label>Name<input data-name="1" maxlength="40" value="${esc(c.name||'')}"></label>`:'')+c.classes.map((k,i)=>{const K=CLASSES[k.id],subs=Object.keys(K.subs);
   return `<div class="cls">${step('Class',k.id==='non-caster'?'Non-caster':cap(k.id),'cid',i)}${step('Level',k.lv,'clv',i,1)}${subs.length&&k.lv>=3?step('Subclass',k.sub||'Other','csub',i):''}${K.prep?`<small>Save DC ${stat(k).dc}, attack ${sg(stat(k).atk)}, ${count(k,'prep')[1]} spells up to level ${maxSpell(k)}</small>`:''}${c.classes.length>1?`<div class="act"><button data-a="rm" data-i="${i}">Remove this class</button></div>`:''}</div>`}).join('')+
- `<div class="cls">${INT_WIS_CHA.map((x,i)=>step(x,sg(c.abil[x]),'abil',i,1)).join('')}</div>`+hp()+species()+feats()+
+ `<div class="cls">${INT_WIS_CHA.map((x,i)=>step(x,sg(c.abil[x]),'abil',i,1)).join('')}</div>`+hp()+species()+feats()+(c.gear.length?`<div class="cls long"><b>Items with spells</b>${c.gear.map((g,i)=>`<div class="slots"><span>${esc(g.n)}<small>${(c.prep['gear:'+g.n]||[]).length} of ${g.spells.length} spells kept</small></span><button class="x" data-a="grm" data-i="${i}">Remove</button></div>${step('Casts with',g.ab,'gab',i)}`).join('')}</div>`:'')+
  `<p style="padding-top:8px"><b>Character level ${t}</b>${t>=20?', the maximum':''}</p><div class="act"><button data-a="addc" ${t>=20||c.classes.length>=Object.keys(CLASSES).length?'disabled':''}>Add another class</button>${APP?c.imp?'<button data-a="reset">Go back to the last import</button>':'':'<button data-a="reset">Reset this character</button>'}</div>`}
 function vFeats(){const c=ch();return `<h2>Add a feat or feature</h2><p>Only the ones that change your spells are listed. Raise the ability score yourself if the feat gives +1.</p><div class="act long">`+Object.entries(FEATS).map(([id,F])=>{const got=c.feats.some(f=>f.id===id),ok=F.need(c);return `<button data-a="fadd" data-v="${esc(id)}" ${got||!ok?'disabled':''}>${esc(id)}${got?'<br><small>Added</small>':F.req?`<br><small>Needs ${F.req}</small>`:''}</button>`}).join('')+'</div><div class="act"><button data-a="back">Back to character</button></div>'}
 const FIELDS={n:'Name',t:'Casting time',r:'Range',d:'Duration',a:'Attack or save',k:'Components'};
@@ -204,6 +205,7 @@ function cleanChar(x){
  const s=x.species||{},sid=Object.hasOwn(SPECIES,s.id)?s.id:'Other species',lins=Object.keys(SPECIES[sid].lins||{}),ab=v=>INT_WIS_CHA.includes(v)?v:'Charisma',t=x.tk||{};
  const c={classes,abil:Object.fromEntries(INT_WIS_CHA.map(k=>[k,N(x.abil?.[k],-5,10)])),prep:Object.fromEntries(Object.entries(x.prep&&typeof x.prep==='object'?x.prep:{}).slice(0,40).map(([k,v])=>[k,L(v).filter(n=>typeof n==='string')])),
   used:Array.from({length:9},(_,i)=>N(x.used?.[i],0,9)),pactUsed:N(x.pactUsed,0,9),arcUsed:nums(x.arcUsed,1),freeUsed:nums(x.freeUsed,99),con:x.con&&typeof x.con.n==='string'?{n:T(x.con.n),lv:N(x.con.lv,0,9)}:null,
+  gear:L(x.gear).filter(g=>typeof g?.n==='string'&&g.n).map(g=>({n:T(g.n),ab:ab(g.ab),spells:L(g.spells).filter(n=>typeof n==='string')})),
   feats:L(x.feats).filter(f=>Object.hasOwn(FEATS,f?.id)).map(f=>({id:f.id,ab:ab(f.ab)})),species:{id:sid,lin:lins.includes(s.lin)?s.lin:lins[0]||'',ab:ab(s.ab)},name:T(x.name,40),
   tk:{max:N(t.max,0,999),cur:t.cur===null||t.cur===undefined?null:N(t.cur,0,999),tmp:N(t.tmp,0,999),ok:N(t.ok,0,3),bad:N(t.bad,0,3),hd:nums(t.hd,20),use:nums(t.use,999),insp:N(t.insp,0,1),notes:T(t.notes,20000),
    own:L(t.own).map(o=>({n:T(o?.n),max:N(o?.max,1,999,1),back:['short','long'].includes(o?.back)?o.back:'',used:N(o?.used,0,999)})),items:L(t.items).map(o=>({n:T(o?.n),q:N(o?.q,0,999)})),on:L(t.on).map(o=>({n:T(o?.n),d:T(o?.d)}))}};
@@ -263,10 +265,18 @@ function page(v,P,by){
  v.pg[k]=i;f.scrollLeft=i*(w+24);
  P.querySelector('.pg').innerHTML=n>1?`<button data-a="pg" data-d="-1" ${i?'':'disabled'} aria-label="Previous page">‹ Prev</button><span>${i+1} of ${n}</span><button data-a="pg" data-d="1" ${i<n-1?'':'disabled'} aria-label="Next page">Next ›</button>`:''}
 function fit(){if(APP)return;for(const d of document.querySelectorAll('.case')){const id=d.querySelector('.scr').dataset.dev,w=DEV[id].w+DEV[id].frame;d.style.zoom=Math.min(1,(document.documentElement.clientWidth-32)/w)}}
+// Item, feat and species spells the player removed since the last import stay removed. Class spells follow the sheet.
+function dropRemoved(old,N){
+ const gone=new Set();if(!old)return gone;let was={};try{was=JSON.parse(old.imp).prep||{}}catch{}
+ const extra=k=>!Object.hasOwn(CLASSES,k),still=new Set(Object.entries(old.prep).filter(([k])=>extra(k)).flatMap(x=>x[1]));
+ for(const k in was)if(extra(k))for(const n of was[k])if(!still.has(n))gone.add(n);
+ for(const k in N.prep)if(extra(k))N.prep[k]=N.prep[k].filter(n=>!gone.has(n));
+ return gone}
 function addImported(res){
  const own=res.char.own;delete res.char.own;
  // The same character again means a level up: replace it, and keep the ability choices made by hand.
- const i=st.chars.findIndex(c=>c.imp&&(c.name===res.name||JSON.parse(c.imp).name===res.name)),old=st.chars[i],N=res.char,day={tk:N.tk,used:N.used,pactUsed:0,arcUsed:{},freeUsed:{},con:null},clean=JSON.stringify(day);
+ const i=st.chars.findIndex(c=>c.imp&&(c.name===res.name||JSON.parse(c.imp).name===res.name)),old=st.chars[i],N=res.char,day={tk:N.tk,used:N.used,pactUsed:0,arcUsed:{},freeUsed:{},con:null},clean=JSON.stringify(day),full=JSON.stringify(N.prep);
+ const taken=dropRemoved(old,N);
  if(old){mark(`${res.name} updated.`);if(old.species.id===N.species.id){N.species.ab=old.species.ab;if(old.species.lin)N.species.lin=old.species.lin}
   for(const f of N.feats)f.ab=old.feats.find(o=>o.id===f.id)?.ab||f.ab;
   const o=old.tk,t=N.tk;if(curHp(old)<maxHp(old))t.cur=curHp(old);for(const k of['tmp','ok','bad','hd','use','on','insp','notes'])t[k]=o[k];
@@ -274,8 +284,11 @@ function addImported(res){
   for(const k of['used','pactUsed','arcUsed','freeUsed','con'])N[k]=old[k];res.found=res.found.replace('Everything starts full.','Your HP, spent uses, item counts and notes were kept.');
   const l=old.classes.find(c=>c.id==='druid'),m=N.classes.find(c=>c.id==='druid');if(l&&m&&m.sub&&l.sub)m.sub=l.sub}
  else undo=null;
+ const mine=res.mine.filter(n=>!taken.has(n)&&isBlank(res.lib.concat(own).find(s=>s.n===n)||{x:''}));
+ if(taken.size)res.check=res.check.filter(x=>!/ brought \d+ spell/.test(x)).concat(`Still removed, as you left them: ${[...taken].join(', ')}.`);
+ if(mine.length)res.check.push(`Not in the free rules, so only the basics came across: ${mine.join(', ')}. Open each one and tap “Paste its description”. You only do that once per spell.`);
  if(old)res.check=res.check.filter(x=>!/casting with|set to cast with|^Circle of the Land/.test(x));
- st.lib=[...res.lib,...own];const c={...N,name:old?.name||N.name,imp:JSON.stringify({...N,...JSON.parse(clean)})};
+ st.lib=[...res.lib,...own];const c={...N,name:old?.name||N.name,imp:JSON.stringify({...N,...JSON.parse(clean),prep:JSON.parse(full)})};
  if(APP&&!old)undo=null;if(old)st.chars[i]=c;else st.chars.push(c);st.cur=old?i:st.chars.length-1;fresh1();
  const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
  $('report').innerHTML=`<h2>${esc(res.name)} ${old?'is updated':'is imported'}</h2><p>${esc(res.found)}</p>${res.check.length?`<p><b>Please check</b></p><ul>${li(res.check)}</ul>`:''}<button id="rep-x">Close</button>`;$('report').hidden=false;all()}
@@ -348,6 +361,9 @@ const act={...pass,
  csave(v){const d=v.draft,n=d.n.trim(),q=+d.q,t=ch().tk;if(!n)return v.err='Give it a name.';if(!/^\d+$/.test(String(d.q).trim())||q>999||d.kind==='own'&&!q)return v.err='Write the number as digits, up to 999.';
   mark(`${n} added.`);if(d.kind==='own')t.own.push({n,max:q,back:d.back,used:0});else t.items.push({n,q});v.tab='track'},
  drop(){const n=ch().con.n;mark(`Concentration on ${n} ended.`);ch().con=null},
+ unpick(v){const{n,c:id}=v.sel,c=source(id);mark(`${n} removed${c.gear?` from ${c.name}`:''}.`);ch().prep[id]=(ch().prep[id]||[]).filter(x=>x!==n);v.sel=null;v.open=false},
+ grm(v,d){const c=ch(),g=c.gear[d.i];mark(`${g.n} removed.`);c.gear.splice(d.i,1);delete c.prep['gear:'+g.n]},
+ gab(v,d){const g=ch().gear[d.i];undo=null;g.ab=cyc(INT_WIS_CHA,g.ab,d.d)},
  pick(v,d){const a=ch().prep[d.c]??=[],i=a.indexOf(d.n);undo=null;i<0?a.push(d.n):a.splice(i,1)},
  tog(v,d){const c=ch(),p=d.t==='p',n=p?pact(c).n:spellSlots(c)[d.t],i=+d.i;undo=null;
   const u=Math.min(p?c.pactUsed:c.used[d.t],n),nu=i<n-u?u+1:u-1;if(p)c.pactUsed=nu;else c.used[d.t]=nu},

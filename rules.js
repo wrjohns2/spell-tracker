@@ -69,6 +69,8 @@ function extraSources(ch){
   for(const T of[S.all||{},S.lins?.[sp.lin]||{}])for(const l in T)if(t>=l)for(const n of T[l])fixed[n]=n==='Speak with Animals'?pb:1;
   out.push({id:'species',ex:1,name:S.lins?sp.lin.includes(sp.id)?sp.lin:sp.lin+(sp.id==='Elf'?'':' '+sp.id):sp.id,ab:S.ab||sp.ab,fixed,groups:sp.lin==='High Elf'?[{lv:[0],n:1,ok:inList('wizard')}]:[]})}
  for(const f of ch.feats||[]){const F=FEATS[f.id];if(F&&!F.none&&F.need(ch))out.push({id:'feat:'+f.id,ex:1,name:f.id,ab:F.ab||f.ab,fixed:F.fixed||{},groups:(F.groups||[]).map(g=>({...g,n:g.n==='pb'?pb:g.n}))})}
+ // Magic items that hold spells: the player keeps the ones the item really has, and each is cast from the item once a day.
+ for(const g of ch.gear||[])out.push({id:'gear:'+g.n,ex:1,gear:1,name:g.n,ab:g.ab,fixed:{},groups:[{lv:[0,1,2,3,4,5,6,7,8,9],n:g.spells.length,ok:s=>g.spells.includes(s.n),free:1}]});
  return out}
 const groupFor=(c,s)=>(c.groups||[]).find(g=>g.lv.includes(s.l)&&g.ok(s));
 const hasFeat=(ch,id)=>(ch.feats||[]).some(f=>f.id===id&&FEATS[id].need(ch));
@@ -86,6 +88,7 @@ function castOptions(ch,c,s){
  if(c.id==='warlock'&&s.l>5)return[{src:'arc',lv:s.l,left:ch.arcUsed[s.l]?0:1,max:1}];
  const o=[],p=pact(ch),sl=spellSlots(ch),fr=freeCasts(ch,c,s);
  if(fr)o.push({src:'free',lv:s.l,left:Math.max(0,fr-(ch.freeUsed?.[freeKey(c,s)]||0)),max:fr});
+ if(c.gear)return o;
  sl.forEach((n,i)=>{if(n&&i+1>=s.l)o.push({src:'slot',lv:i+1,left:Math.max(0,n-(ch.used[i]||0)),max:n})});
  if(p.n&&p.lv>=s.l)o.push({src:'pact',lv:p.lv,left:Math.max(0,p.n-ch.pactUsed),max:p.n});
  return o.sort((a,b)=>a.lv-b.lv||(a.src<b.src?-1:1))}

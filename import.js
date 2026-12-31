@@ -84,14 +84,16 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
  const put=(id,n)=>{const a=ch.prep[id]??=[];if(!a.includes(n))a.push(n)},cs=classes.filter(c=>CLASSES[c.id].prep);
  const mine=[],unready=[];let count=0;
  const other1=()=>{if(!ch.feats.some(f=>f.id==='Other feat or trait'))ch.feats.push({id:'Other feat or trait',ab:top});return'feat:Other feat or trait'};
- const seen=new Set();
- for(const r of rows){let s=r.s;const key=(s?.n||r.name)+'|'+r.src;if(seen.has(key))continue;seen.add(key);
+ const seen=new Set(),letters=t=>plain(t).replace(/[^a-z]/g,''),held=fields.filter(([k])=>/^(eq|attuned) name ?\d+$/.test(k)).map(x=>x[1]);
+ const itemOf=src=>{const a=letters(src);return a.length>3&&!classes.some(c=>c.id===a)?held.find(h=>{const b=letters(h);return b===a||b.length>5&&a.length>5&&(b.startsWith(a)||a.startsWith(b))}):null};
+ for(const r of rows){let s=r.s;const item=itemOf(r.src);const key=(s?.n||r.name)+'|'+r.src;if(seen.has(key))continue;seen.add(key);
   const l=s?s.l:r.l??1;
-  if(l&&!r.mark&&rows.some(x=>x.mark)){unready.push(r.name);continue}
+  if(l&&!item&&!r.mark&&rows.some(x=>x.mark)){unready.push(r.name);continue}
   if(!s){s=ch.own.find(o=>o.n===r.name);if(!s){const T={A:'Action',BA:'Bonus Action',R:'Reaction'}[(/^1?\s*(BA|A|R)$/i.exec(r.t)||[])[1]?.toUpperCase()]||r.t||'Not in the sheet',sv=/(STR|DEX|CON|INT|WIS|CHA)/i.exec(r.a);
     s={n:r.name,own:1,l,s:'Your own',c:[],t:T,rit:0,r:r.r||'Not in the sheet',k:r.k||'Not in the sheet',d:r.d||'Not in the sheet',con:/concentration/i.test(r.d)?1:0,a:sv?sv[1].toUpperCase()+' save':/^[+\-]\d/.test(r.a)?'Spell attack':'',x:'<p>The PDF does not include what this spell does. </p>',up:'',blank:1};ch.own.push(s)}}
   if(s.blank||/^<p>The PDF does not include/.test(s.x))mine.push(s.n);
   count++;
+  if(item){let g=ch.gear.find(g=>g.n===item);if(!g)ch.gear.push(g={n:item,ab:top,spells:[]});if(!g.spells.includes(s.n))g.spells.push(s.n);put('gear:'+item,s.n);continue}
   const ex=extraSources(ch),src=r.src.toLowerCase().replace(/[’‘]/g,"'");
   const c=cs.find(c=>src===c.id)||cs.find(c=>src.startsWith(c.id+' '));
   if(c||(!src&&cs.length)){const k=c||cs.find(c=>s.c.some(x=>listsFor(c).includes(x)))||cs[0];if(s.own&&!s.c.includes(k.id))s.c.push(k.id);
@@ -103,8 +105,8 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
   if(cs.some(c=>alwaysPrepared(c).includes(s.n)))continue;
   put(other1(),s.n)}
  if(ch.prep['feat:Other feat or trait'])check.push(`${ch.prep['feat:Other feat or trait'].join(', ')}: from a subclass, feat or item not modelled yet, so filed under “Other feat or trait” with one free cast. Check that it really has one.`);
- if(mine.length)check.push(`Not in the free rules, so only the basics came across: ${[...new Set(mine)].join(', ')}. Open each one and tap “Paste its description”. You only do that once per spell.`);
+ for(const g of ch.gear)check.push(`${g.n} brought ${g.spells.length} spell${g.spells.length>1?'s':''}, each cast once a day from the item: ${g.spells.join(', ')}. If yours has fewer, open the ones it lacks on the Spells screen and tap Remove. The next import remembers.`);
  if(unready.length)check.push(`Skipped because the sheet does not mark them as prepared: ${unready.join(', ')}.`);
  if(!rows.length)check.push('The sheet lists no spells.');
- return{lib,char:ch,name:ch.name,check:[...new Set(check)],found:`${cl}, ${race||'unknown species'}, ${count} spells${ch.feats.length?`, ${ch.feats.map(f=>f.id).join(', ')}`:''}. ${tk} Everything starts full.`}}
+ return{lib,char:ch,mine:[...new Set(mine)],name:ch.name,check:[...new Set(check)],found:`${cl}, ${race||'unknown species'}, ${count} spells${ch.feats.length?`, ${ch.feats.map(f=>f.id).join(', ')}`:''}. ${tk} Everything starts full.`}}
 if(typeof module!=='undefined')module.exports={sheetToCharacter,findSpell};
