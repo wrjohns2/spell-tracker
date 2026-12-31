@@ -17,7 +17,7 @@ function linesOf(words,H){
   l.t=l.p.map(p=>p.map(w=>w.t).join(' ')).join('   ');return l})}
 // The clock at the top of the phone and the address bar at the bottom.
 const phoneBar=l=>l.top<.07&&/^\W*\d{1,2}[:.]\d\d\b/.test(l.t)||/^\W*(?:www\.)?(?:dndbeyond\.com|D&D ?BEYOND)\W*$/i.test(l.t);
-const dice=t=>t.replace(/\b([\dlI|]{1,2})d([\dOoéSslI|]{1,3})(?![A-Za-z])/g,(m,a,b)=>{const f=x=>x.replace(/[lI|]/g,'1').replace(/[Oo]/g,'0').replace(/é/g,'6').replace(/[Ss]/g,'8');const n=f(a),s=f(b);return/^(4|6|8|10|12|20|100)$/.test(s)?n+'d'+s:m});
+const dice=t=>t.replace(/\bdé(?![A-Za-z])/g,'d6').replace(/\b([\dlI|]{1,2})d([\dOoéSslI|]{1,3})(?![A-Za-z])/g,(m,a,b)=>{const f=x=>x.replace(/[lI|]/g,'1').replace(/[Oo]/g,'0').replace(/é/g,'6').replace(/[Ss]/g,'8');const n=f(a),s=f(b);return/^(4|6|8|10|12|20|100)$/.test(s)?n+'d'+s:m});
 const DUR=/\b(\d+ ?(?:minute|hour|round|day)s?|instant\w*|until dispelled.*|special)\b.*/i;
 // A picked-out field, without the symbols that the reader turns into stray characters.
 function field(k,v,gap){v=v.replace(/\s+/g,' ').trim();let m;
@@ -89,6 +89,19 @@ function shotSpells(pages,known=[]){
  return{lost,spells:G.map(g=>{const F=g.F,has=g.L.some(l=>END.test(l.t)),t=[g.name,...(F.rank?[F.rank]:[]),...GRID.filter(([k])=>F[k]&&!(F.rank&&(k==='Level'||k==='School'))).map(([k])=>k+': '+F[k]),...bodyOf(g.L)].join('\n');
   const q=readSpell(t);if(!q.err){q.note=q.note.filter(x=>!/^Check Conc/.test(x));q.note.unshift('Read from a picture. Check the numbers against the original.',...g.note);if(!has&&!/[.!)*]\s*$/.test(q.draft.up||q.draft.x))q.note.push('The text stops in the middle of a sentence. Add a picture of the rest, or type it in.')}
   return{name:g.name,q,t}})}}
+// The text of one item from its pictures, without the buttons and figures around it.
+const META=/^\W*(weight|cost|source|properties|damage(?: type)?|attack type|reach|range|proficient|armor class|ac|stealth|strength|quantity|mastery)\s*:/i,SMALL=/^\W*(in equipment|equipped|unequipped|attuned|unattuned|customize|in backpack|carried)\W*$/i,KIND=/^\W*(wondrous item|weapon|armor|potion|ring|rod|staff|wand|scroll|adventuring gear|tool)\b/i;
+function itemText(pages){
+ let P=pages.filter(L=>L.length),gap=0;if(!P.length)return{n:'',x:''};
+ const first=P.findIndex(L=>L.slice(0,25).some(l=>META.test(l.t)||SMALL.test(l.t)||KIND.test(l.t)));if(first>0)P.unshift(...P.splice(first,1));
+ let L=P.shift();while(P.length){let k=P.findIndex(p=>overlap(L,p));const o=k>=0&&overlap(L,P[k]);if(!o){k=0;gap=1}const p=P.splice(k,1)[0];
+  if(!o)L=[...L,...p.map((l,i)=>i?l:{...l,first:1})];
+  else if(o.i>=o.j)L=[...L.slice(0,o.i),...p.slice(o.j).map((l,i)=>i?l:{...l,first:0,from:p[o.j-1]})];
+  else L=[...p.slice(0,o.j),...L.slice(o.i).map((l,i)=>i?l:{...l,first:0,from:L[o.i-1]})]}
+ let last=-1;L.forEach((l,i)=>{if(META.test(l.t)||SMALL.test(l.t))last=i});
+ const k=L.findIndex((l,i)=>i<12&&KIND.test(l.t)),kind=[];if(k>=0){let j=k;kind.push(L[j].t);while(/\([^)]*$/.test(kind.join(' '))&&j<k+3&&L[j+1])kind.push(L[++j].t);last=Math.max(last,j)}
+ const top=L.slice(0,k>=0?k:last>=0?Math.min(last,2):1).filter(l=>/[A-Za-z]{3}/.test(l.t)&&!SMALL.test(l.t)&&!META.test(l.t)),name=(k>=0||last>=0?top:[]).map(l=>l.p[0].map(w=>w.t).filter(w=>/[A-Za-z]{2}/.test(w)).join(' ')).join(' ').replace(/^(?:[a-z]\S*\s+)+(?=[A-Z])/,'').trim();
+ return{n:name.slice(0,120),gap,x:[kind.join(' ').replace(/\s+/g,' '),...bodyOf(L.slice(last+1)).filter(t=>!/^Tags: /.test(t))].filter(Boolean).join('\n\n')}}
 // ---- the reader itself, loaded only when it is first needed
 let engine=null,heard=null;const tell=f=>{heard=f},stop=()=>{const e=engine;engine=null;heard=null;e?.then(w=>w.terminate()).catch(()=>{})};
 function reader(){
@@ -106,4 +119,4 @@ async function shotWords(w,file){
  // Small text reads better enlarged.
  const h=med(r.words.map(o=>o.y1-o.y0));if(h&&h<17){const z=Math.min(3,28/h,Math.sqrt(12e6/area));if(z>1.2)r=await go(z)}
  return r}
-return{readPage,shotSpells,shotWords,reader,tell,stop,alike,dice}})();
+return{itemText,lines:(w,H)=>linesOf(w,H).filter(l=>!phoneBar(l)),readPage,shotSpells,shotWords,reader,tell,stop,alike,dice}})();

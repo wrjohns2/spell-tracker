@@ -178,7 +178,7 @@ const BACKSEG=[['short','Short rest'],['long','Long rest'],['level','Level up'],
 function vEdit(v){const d=v.draft,K=d.kind,N='inputmode="numeric"';
  const h=t=>`<h2>${t}</h2>${oops1(v)}`;
  if(K==='own'||K==='use'||K==='lim')return h(d.k===undefined?'Add a resource':'Edit this resource')+(K==='lim'?`<p><b>${esc(d.n)}</b>, from ${esc(d.from)}. These are uses without a spell slot.</p>`:K==='use'?`<p>${esc(d.k)}, from your class or species.</p>`:field(d,'n','Name'))+field(d,'q','Number of uses',K==='use'?N:'autocapitalize="off" autocomplete="off"')+(K!=='use'?'<p><small>A number, or a sum such as 5 + level/2. Level is your total level, and it rounds down.</small></p>'+(K==='own'&&(d.k===undefined||/hero point/i.test(d.n))?`<div class="act"><button data-a="hero">${d.k===undefined?'Fill in Hero Points for me':'Use 5 + half your level, back on a level up'}</button></div>`:''):'')+'<div class="cap">Comes back on</div>'+segs('back',K==='use'?[['1','One per short rest'],['all','Short rest'],['0','Long rest']]:BACKSEG,d)+ends(K==='lim'?'Hide this spell and its uses':K==='use'?'Hide this resource':d.k!==undefined&&'Delete this resource')+((K==='use'?ch().tk.ovr:K==='lim'?ch().lim:{})?.[d.k]?`<div class="act"><button data-a="eclear">Go back to ${K==='lim'?'the usual number':'the rules'}</button></div>`:'');
- if(K==='item'||K==='eq')return h(d.k===undefined?K==='item'?'Add a consumable':'Add an item':'Edit this item')+field(d,'n','Name')+field(d,'q','How many you have',N)+'<div class="cap">Keep it on</div>'+segs('to',[['item','Track, as a consumable'],['eq','Sheet, with your gear']],d)+(d.to==='eq'?'<div class="cap">Attuned</div>'+segs('at',[['0','No'],['1','Yes']],d):'')+ends(d.k!==undefined&&'Delete this item');
+ if(K==='item'||K==='eq')return h(d.k===undefined?K==='item'?'Add a consumable':'Add an item':'Edit this item')+field(d,'n','Name')+field(d,'q','How many you have',N)+'<div class="cap">Keep it on</div>'+segs('to',[['item','Track, as a consumable'],['eq','Sheet, with your gear']],d)+(d.to==='eq'?'<div class="cap">Attuned</div>'+segs('at',[['0','No'],['1','Yes']],d):'')+(APP?'<div class="act"><button data-a="ishot">Read its text from screenshots</button></div>':'')+`<label>What it does<textarea data-f="x" rows="${Math.min(16,Math.max(5,Math.ceil((d.x||'').length/42)))}">${esc(d.x||'')}</textarea></label>`+ends(d.k!==undefined&&'Delete this item');
  if(K==='atk')return h(d.k===undefined?'Add an attack':'Edit this attack')+field(d,'n','Name')+`<div class="half">${field(d,'hit','To hit or DC','placeholder="+5"')}${field(d,'dmg','Damage','placeholder="1d8+3 slashing"')}</div>`+field(d,'x','Notes')+'<p><small>Leave out bonuses you have added to the Bonuses list. They are worked in for you.</small></p>'+ends(d.k!==undefined&&'Delete this attack');
  if(K==='feat')return h(d.k===undefined?'Add a feature':'Edit this feature')+field(d,'n','Name')+`<label>What it does<textarea data-f="x" rows="8">${esc(d.x)}</textarea></label>`+ends(d.k!==undefined&&'Delete this feature');
  if(K==='mod')return h(d.k===undefined?'Add a bonus':'Edit this bonus')+field(d,'n','What it is from','placeholder="Boon from the DM"')+segs('op',[['add','Add or subtract'],['set','Set to exactly']],d)+
@@ -190,6 +190,9 @@ function vEdit(v){const d=v.draft,K=d.kind,N='inputmode="numeric"';
 /* the Sheet tab */
 const SUBS=[['stats','Stats'],['atk','Attacks'],['gear','Gear'],['feat','Features'],['about','About']];
 const vSheetTop=v=>`<div class="seg">${SUBS.map(([k,t])=>`<button data-a="sub" data-v="${k}" aria-pressed="${(v.sub||'stats')===k}">${t}</button>`).join('')}</div>`;
+// Tapping an item opens its text, or the editor when it has none yet.
+const gearRow=(v,o,i)=>{if(isHid('eq:'+idOf(o)))return'';const on=o.x&&v.ft==='eq'+i;
+ return`<div class="slots"${swp('eq:'+idOf(o),o.n)}${APP?` data-r="attune" data-ri="${i}" data-rl="${o.at?'Unattune':'Attune'}"`:''}><button class="nmb" data-a="${o.x?'gtog':'eedit'}" data-i="${i}" ${o.x?`aria-expanded="${on}"`:`aria-label="Edit ${esc(o.n)}"`}><b>${esc(o.n)}</b>${o.at?'<small class="att">● Attuned</small>':''}</button><b class="qty">${o.q>1?'×'+o.q:''}${o.x?`<span aria-hidden="true"> ${on?'−':'+'}</span>`:''}</b></div>${on?`<div class="eqx"><p class="pre">${esc(o.x)}</p><button data-a="eedit" data-i="${i}">Edit this item</button></div>`:''}`};
 function vSheet(v){const c=ch(),s=c.sh,S=v.sub||'stats',val=k=>statOf(c,k),mk1=k=>{const t=stat5(c,k);return t.mods.length?' <i class="dot" title="Has a bonus">•</i>':''};
  const big=(k,l,f=x=>x)=>`<button class="tile" data-a="stat" data-v="${k}"><small>${l}</small><b>${f(val(k))}${mk1(k)}</b></button>`,pm={0:'',.5:'half',1:'prof.',2:'expert'};
  if(S==='stats')return`<div class="tiles">${big('ac','AC')}${big('init','Initiative',sg)}${big('speed','Speed')}<button class="tile" data-a="stat" data-v="pb"><small>Proficiency</small><b>${sg(val('pb'))}</b></button></div>
@@ -199,7 +202,7 @@ function vSheet(v){const c=ch(),s=c.sh,S=v.sub||'stats',val=k=>statOf(c,k),mk1=k
   <h3>Passive senses</h3><div class="tiles three">${['Perception','Insight','Investigation'].map(n=>big('pass:'+n,n)).join('')}</div>
   ${Object.entries(s.text).map(([k,x])=>`<h4>${esc(k)}</h4><p class="pre">${esc(x)}</p>`).join('')}`;
  if(S==='atk')return head('Attacks','anew','Add')+(s.atk.map((a,i)=>{if(isHid('atk:'+idOf(a)))return'';const n=attackNow(c,a);return`<div class="slots"${swp('atk:'+idOf(a),a.n)}><button class="nmb" data-a="aedit" data-i="${i}" aria-label="Edit ${esc(a.n)}"><b>${esc(a.n)}</b><small>${esc(a.x)}</small></button><span class="hit"><b>${esc(n.hit)}</b><small>${esc(n.dmg)}</small></span></div>`}).join('')||'<p>None yet.</p>')+hidBtn('atk')+casters().map(k=>`<div class="slots"><span><b>${cap(k.id)} spells</b><small>Save DC ${stat(k).dc}</small></span><span class="hit"><b>${sg(stat(k).atk)}</b><small>spell attack</small></span></div>`).join('');
- if(S==='gear')return`<h3>Money</h3><div class="coins">${COINS.map(k=>`<label>${k}<input data-coin="${k}" inputmode="numeric" value="${s.coin[k]||0}"></label>`).join('')}</div>${head('Gear','enew','Add')}${s.eq.map((o,i)=>isHid('eq:'+idOf(o))?'':`<div class="slots"${swp('eq:'+idOf(o),o.n)}><button class="nmb" data-a="eedit" data-i="${i}" aria-label="Edit ${esc(o.n)}"><b>${esc(o.n)}</b>${o.at?'<small>Attuned</small>':''}</button><b class="qty">${o.q>1?'×'+o.q:''}</b></div>`).join('')||'<p>None yet.</p>'}${hidBtn('eq')}<p style="padding-top:8px"><small>Potions, scrolls and ammunition are on Track. ${s.eq.filter(o=>o.at).length} attuned.</small></p>`;
+ if(S==='gear')return`<h3>Money</h3><div class="coins">${COINS.map(k=>`<label>${k}<input data-coin="${k}" inputmode="numeric" value="${s.coin[k]||0}"></label>`).join('')}</div>${head(`Gear <small class="att">${s.eq.filter(o=>o.at).length} of 3 attuned</small>`,'enew','Add')}${s.eq.map((o,i)=>[o,i]).sort(([x],[y])=>!!y.at-!!x.at).map(([o,i])=>gearRow(v,o,i)).join('')||'<p>None yet.</p>'}${hidBtn('eq')}<p style="padding-top:8px"><small>Potions, scrolls and ammunition are on Track. ${APP?'Swipe an item right to attune, left to hide.':''}</small></p>`;
  if(S==='feat'){let g=null;return head('Features','fnew','Add')+(s.feat.map((f,i)=>{if(isHid('feat:'+idOf(f)))return'';const t=f.g!==g?`<h4>${esc(g=f.g)}</h4>`:'';return t+`<div class="ft"${swp('feat:'+idOf(f),f.n)}><button data-a="ftog5" data-i="${i}" aria-expanded="${v.ft===i}"><b>${esc(f.n)}</b><span aria-hidden="true">${v.ft===i?'−':'+'}</span></button>${v.ft===i?`<div><p class="pre">${esc(f.x)||'The sheet has no text for this.'}</p><button data-a="fedit" data-i="${i}">Edit or delete</button></div>`:''}</div>`}).join('')||'<p>None yet.</p>')+hidBtn('feat')}
  return Object.entries(ABOUT).map(([k,l])=>`<label>${l}${/traits|ideals|bonds|flaws|appear|allies|back(story)|notes/.test(k)?`<textarea data-about="${k}" rows="${Math.min(12,Math.max(2,Math.ceil((s.about[k]||'').length/42)))}">${esc(s.about[k]||'')}</textarea>`:`<input data-about="${k}" value="${esc(s.about[k]||'')}">`}</label>`).join('')}
 // One number: where it comes from and every way to change it.
@@ -250,9 +253,9 @@ function amount(t){t=String(t||'').trim();if(!t)return['',[]];if(/^\d+$/.test(t)
 /* characters menu, backup (the installed app only) */
 const blankChar=()=>tidy({...mk([{id:'wizard',lv:1,sub:''}],{},{}),name:'New character',abil:{Intelligence:3,Wisdom:0,Charisma:0}});
 function vMenu(v){
- const rows=st.chars.map((c,i)=>`<div class="row"><button class="nm" data-a="who" data-i="${i}" ${i===st.cur?'aria-pressed="true"':''}><span><b>${esc(c.name||label(c))}</b><small>${esc(label(c))}, ${curHp(c)} of ${maxHp(c)} HP</small></span></button>${v.rmv?`<button data-a="cdel" data-i="${i}" aria-label="Remove ${esc(c.name||label(c))}">Remove</button>`:''}</div>`).join('');
+ const rows=st.chars.map((c,i)=>`<div class="row" data-h="char" data-hn="${esc(c.name||label(c))}" data-l="cdel" data-li="${i}" data-ll="Delete"><button class="nm" data-a="who" data-i="${i}" ${i===st.cur?'aria-pressed="true"':''}><span><b>${esc(c.name||label(c))}</b><small>${esc(label(c))}, ${curHp(c)} of ${maxHp(c)} HP</small></span></button></div>`).join('');
  return (st.chars.length?'<h2>Characters</h2>'+rows:'<h2>Welcome</h2><p>Import the character sheet PDF you export from D&amp;D Beyond, or set a character up by hand.</p>')+
- `<div class="act"><label class="btn go" for="pdf">Import a D&amp;D Beyond PDF</label><button data-a="cadd">New character</button>${st.chars.length?`<button data-a="crm" aria-pressed="${!!v.rmv}">${v.rmv?'Done removing':'Remove a character'}</button>`:'<button data-a="demo">Try a sample cleric</button>'}</div>
+ `<div class="act"><label class="btn go" for="pdf">Import a D&amp;D Beyond PDF</label><button data-a="cadd">New character</button>${st.chars.length?'<p><small>Swipe a character left to delete it.</small></p>':'<button data-a="demo">Try a sample cleric</button>'}</div>
  <p>After you level up, import again. The same character is updated, and your current HP, spent uses and notes stay.</p>
  <h3>Backup</h3><p style="padding-top:6px">Everything is kept only on this device. Save a backup now and then, or to move to another device.</p>
  ${st.saved?`<p>Last backup: ${esc(new Date(st.saved).toLocaleDateString())}</p>`:''}<div class="act half"><button data-a="bsave" ${st.chars.length?'':'disabled'}>Save a backup</button><label class="btn" for="bak">Restore a backup</label></div>
@@ -263,7 +266,7 @@ const mine5=o=>({...(o?.me?{me:1}:{}),...(typeof o?.o==='string'?{o:o.o.slice(0,
 function cleanSheet(x){
  const s=blankSheet();if(!x||typeof x!=='object')return s;const T=(v,n=300)=>typeof v==='string'?v.slice(0,n):'',N=v=>Number.isFinite(+v)?Math.max(-9999,Math.min(1e7,+v)):0,L=v=>(Array.isArray(v)?v:[]).slice(0,400),nums=o=>Object.fromEntries(Object.entries(o&&typeof o==='object'?o:{}).slice(0,80).map(([k,v])=>[k,N(v)]));
  for(const k of['score','prof','val','coin'])s[k]=nums(x[k]);if(x.at&&typeof x.at==='object')s.at={abil:nums(x.at.abil),prof:nums(x.at.prof),pb:N(x.at.pb)};
- s.atk=L(x.atk).map(o=>({...mine5(o),n:T(o?.n),hit:T(o?.hit),dmg:T(o?.dmg),x:T(o?.x,2000)}));s.eq=L(x.eq).map(o=>({...mine5(o),n:T(o?.n),q:N(o?.q),at:o?.at?1:0}));s.feat=L(x.feat).map(o=>({...mine5(o),n:T(o?.n),g:T(o?.g),x:T(o?.x,30000)}));
+ s.atk=L(x.atk).map(o=>({...mine5(o),n:T(o?.n),hit:T(o?.hit),dmg:T(o?.dmg),x:T(o?.x,2000)}));s.eq=L(x.eq).map(o=>({...mine5(o),n:T(o?.n),q:N(o?.q),at:o?.at?1:0,...(o?.x?{x:T(o.x,30000)}:{})}));s.feat=L(x.feat).map(o=>({...mine5(o),n:T(o?.n),g:T(o?.g),x:T(o?.x,30000)}));
  for(const k in ABOUT)if(typeof x.about?.[k]==='string')s.about[k]=x.about[k].slice(0,20000);for(const[k,v]of Object.entries(x.text&&typeof x.text==='object'?x.text:{}).slice(0,20))s.text[k]=T(v,5000);return s}
 const BACKS=['short','long','level',''];
 function cleanChar(x){
@@ -277,7 +280,7 @@ function cleanChar(x){
   mods:L(x.mods).map(m=>({n:T(m?.n),op:m?.op==='set'?'set':'add',v:N(m?.v,-999,999),to:L(m?.to).filter(k=>typeof k==='string'&&(Object.hasOwn(TARGETS,k)||/^(save|skill|pass):[A-Z][a-z A-Z]+$/.test(k))),on:m?.on?1:0})),hid:L(x.hid).filter(h=>typeof h==='string'),hide:L(x.hide).filter(h=>typeof h==='string'),lim:Object.fromEntries(Object.entries(x.lim&&typeof x.lim==='object'?x.lim:{}).slice(0,300).map(([k,o])=>[k,{max:N(o?.max,1,9999,1),...(o?.f?{f:T(o.f,60)}:{}),back:BACKS.includes(o?.back)?o.back:'long'}])),moved:Object.fromEntries(Object.entries(x.moved&&typeof x.moved==='object'?x.moved:{}).slice(0,300).map(([k,v])=>[k,T(v)])),sh:cleanSheet(x.sh),
   feats:L(x.feats).filter(f=>Object.hasOwn(FEATS,f?.id)).map(f=>({id:f.id,ab:ab(f.ab)})),species:{id:sid,lin:lins.includes(s.lin)?s.lin:lins[0]||'',ab:ab(s.ab)},name:T(x.name,40),
   tk:{max:N(t.max,0,999),cur:t.cur===null||t.cur===undefined?null:N(t.cur,0,999),tmp:N(t.tmp,0,999),ok:N(t.ok,0,3),bad:N(t.bad,0,3),hd:nums(t.hd,20),use:nums(t.use,999),insp:N(t.insp,0,1),...(t.lvl?{lvl:N(t.lvl,1,20,1)}:{}),notes:T(t.notes,20000),
-   ovr:Object.fromEntries(Object.entries(t.ovr&&typeof t.ovr==='object'?t.ovr:{}).slice(0,100).map(([k,o])=>[k,o?.hide?{hide:1}:{max:N(o?.max,1,999,1),back:o?.back==='all'?'all':N(o?.back,0,1)}])),own:L(t.own).map(o=>({...mine5(o),n:T(o?.n),max:N(o?.max,1,9999,1),...(o?.f?{f:T(o.f,60)}:{}),back:['short','long','level'].includes(o?.back)?o.back:'',used:N(o?.used,0,9999)})),items:L(t.items).map(o=>({...mine5(o),n:T(o?.n),q:N(o?.q,0,9999)})),on:L(t.on).map(o=>({n:T(o?.n),d:T(o?.d)}))}};
+   ovr:Object.fromEntries(Object.entries(t.ovr&&typeof t.ovr==='object'?t.ovr:{}).slice(0,100).map(([k,o])=>[k,o?.hide?{hide:1}:{max:N(o?.max,1,999,1),back:o?.back==='all'?'all':N(o?.back,0,1)}])),own:L(t.own).map(o=>({...mine5(o),n:T(o?.n),max:N(o?.max,1,9999,1),...(o?.f?{f:T(o.f,60)}:{}),back:['short','long','level'].includes(o?.back)?o.back:'',used:N(o?.used,0,9999)})),items:L(t.items).map(o=>({...mine5(o),n:T(o?.n),q:N(o?.q,0,9999),...(o?.x?{x:T(o.x,30000)}:{})})),on:L(t.on).map(o=>({n:T(o?.n),d:T(o?.d)}))}};
  if(typeof x.imp==='string'&&x.imp.length<1e6)c.imp=x.imp;return tidy(c)}
 function cleanSpell(s){
  if(!s||typeof s.n!=='string'||!s.n)return null;const T=v=>typeof v==='string'?v.slice(0,30000):'',A=v=>typeof v==='number'?v:T(v),l=Math.max(0,Math.min(9,Math.trunc(+s.l)||0));
@@ -357,7 +360,7 @@ function mergeSheet(old,N){
  const T=N.tk,O=old.tk,on=(L,x)=>L.some(y=>id(y)===id(x));
  T.own=[...T.own.filter(hid('own')).map(x=>{const y=O.own.find(y=>id(y)===id(x));return y?y.me?y:{...x,used:y.used}:x}),...O.own.filter(y=>!on(T.own,y))];
  T.items=[...O.items,...T.items.filter(hid('item')).filter(x=>!on(O.items,x)&&!on(old.sh.eq.filter(y=>y.me),x))];
- N.sh.eq=list(N.sh.eq.filter(hid('item')).filter(x=>!on(O.items,x)),old.sh.eq);
+ N.sh.eq=list(N.sh.eq.filter(hid('item')).filter(x=>!on(O.items,x)),old.sh.eq);for(const x of N.sh.eq){const y=old.sh.eq.find(y=>id(y)===id(x));if(y?.x&&!x.x)x.x=y.x}
  for(const c of COINS)if(was.sh&&old.sh.coin[c]!==undefined&&old.sh.coin[c]!==was.sh.coin[c])N.sh.coin[c]=old.sh.coin[c];
  for(const k in ABOUT)if((old.sh.about[k]||'')!==(was.sh?.about[k]||''))N.sh.about[k]=old.sh.about[k];
  // Spell sources: names and settings stay, and so do spells that were moved.
@@ -427,6 +430,19 @@ function takeRead(v,q){
 const blankSel=v=>v.open&&v.sel&&isBlank(spell(v.sel.n)||{x:''})?v.sel.n:'';
 const nextRead=v=>{v.pfor='';v.err='';v.read=null;const q=v.queue?.shift();if(q){takeRead(v,q);return true}v.tab='choose'};
 let shots=0;
+// Pictures of one item: the text goes into the editor to check.
+async function readItem(v,files){
+ const R=$('report'),me=++shots,on=()=>me===shots,d=v.draft,pages=[];
+ R.innerHTML='<p id="rep-t" style="font-weight:700">Getting the text reader. The first time, this is a 7 MB download.</p><p>Your pictures are read on this device. They are not sent anywhere.</p><button id="rep-x">Cancel</button>';R.hidden=false;
+ try{const w=await SHOT.reader();if(!on())return;
+  for(let i=0;i<files.length;i++){$('rep-t').textContent=files.length>1?`Reading picture ${i+1} of ${files.length}…`:'Reading the picture…';const r=await SHOT.shotWords(w,files[i]);if(!on())return;pages.push(SHOT.lines(r.words,r.H))}
+  const r=SHOT.itemText(pages);if(v.tab!=='edit'||v.draft!==d)return void(R.hidden=true);
+  if(!r.x)return say('No text was found','<p>Nothing was changed. You can still type it in.</p>');
+  const had=String(d.x||'').trim();d.x=r.x;if(!String(d.n||'').trim())d.n=r.n;draw(v.id);
+  const L=[];if(r.gap)L.push('Two pictures did not share a line of text, so check for a gap.');if(had)L.push('This took the place of the text that was there. Tap Cancel to keep the old text.');
+  say('Check the text, then save',L.map(x=>`<p>${x}</p>`).join(''))}
+ catch(x){if(on())say(x?.friendly||(navigator.onLine===false?'The text reader needs a connection the first time.':'The pictures could not be read.'),'<p>Nothing was changed.</p>')}
+ finally{if(on())SHOT.stop()}}
 async function readShots(v,files){
  const R=$('report'),me=++shots,on=()=>me===shots,say1=t=>{if(on()){$('rep-t').textContent=t}},no=[],pages=[];
  R.innerHTML='<p id="rep-t" style="font-weight:700">Getting the text reader. The first time, this is a 7 MB download.</p><p>Your pictures are read on this device. They are not sent anywhere.</p><button id="rep-x">Cancel</button>';R.hidden=false;
@@ -447,19 +463,19 @@ async function readShots(v,files){
   if(no.length)say(G?`${G} spell${G>1?'s':''} ready to check`:'Nothing to add',`<ul>${no.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`);else R.hidden=true}
  catch(x){if(on())say(x?.friendly||(navigator.onLine===false?'The text reader needs a connection the first time.':'The pictures could not be read.'),'<p>Nothing was changed. You can still paste the text or type it in.</p>')}
  finally{if(on())SHOT.stop()}}
-const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.drop=d.v},menu(v){v.tab='menu';v.rmv=0;v.pg.menu=0},crm(v){v.rmv=!v.rmv},pad(v,d){v.pad={k:d.v,n:''}},key(v,d){v.pad.n=String(+(v.pad.n+d.v)).slice(0,3)},padx(v){v.pad=null},
+const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.drop=d.v},menu(v){v.tab='menu';v.pg.menu=0},pad(v,d){v.pad={k:d.v,n:''}},key(v,d){v.pad.n=String(+(v.pad.n+d.v)).slice(0,3)},padx(v){v.pad=null},
  cset(v,d){v.draft[d.k]=d.v},vstep(v,d){v.draft.q=(+v.draft.q||0)+ +d.d},mto(v,d){const a=v.draft.to,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
  hero(v){Object.assign(v.draft,{q:HERO.q,back:HERO.back},v.draft.k===undefined?{n:HERO.n}:{})},
  cnew(v){edit(v,{kind:'own',n:'',q:'',back:'long'})},inew(v){edit(v,{kind:'item',to:'item',n:'',q:'1',at:'0'})},enew(v){edit(v,{kind:'eq',to:'eq',n:'',q:'1',at:'0'})},anew(v){edit(v,{kind:'atk',n:'',hit:'',dmg:'',x:''})},fnew(v){edit(v,{kind:'feat',n:'',x:''})},
  mnew(v,d){edit(v,{kind:'mod',n:'',op:'add',q:1,to:d.v?[d.v]:[]})},
- redit(v,d){const t=ch().tk;if(d.t==='item'){const o=t.items[d.k];edit(v,{kind:'item',to:'item',k:+d.k,n:o.n,q:o.q,at:'0'})}else if(d.t==='own'){const o=t.own[d.k];edit(v,{kind:'own',k:+d.k,n:o.n,q:o.f||o.max,back:o.back})}else if(d.t==='free'){const c=ch(),r=readyAll().find(r=>freeKey(r.c,r.s)===d.k);edit(v,{kind:'lim',k:d.k,n:r.s.n,from:nameOf(r.c),q:c.lim[d.k]?.f||freeCasts(c,r.c,r.s),back:freeBack(c,d.k)})}else{const f=feats5(ch()).find(f=>f.key===d.k);edit(v,{kind:'use',k:d.k,n:f.n,q:f.max,back:String(f.back)})}},
- eedit(v,d){const o=ch().sh.eq[d.i];edit(v,{kind:'eq',to:'eq',k:+d.i,n:o.n,q:o.q,at:String(o.at||0)})},aedit(v,d){edit(v,{kind:'atk',k:+d.i,...ch().sh.atk[d.i]})},fedit(v,d){const o=ch().sh.feat[d.i];edit(v,{kind:'feat',k:+d.i,n:o.n,x:o.x})},
+ redit(v,d){const t=ch().tk;if(d.t==='item'){const o=t.items[d.k];edit(v,{kind:'item',to:'item',k:+d.k,n:o.n,q:o.q,at:'0',x:o.x||''})}else if(d.t==='own'){const o=t.own[d.k];edit(v,{kind:'own',k:+d.k,n:o.n,q:o.f||o.max,back:o.back})}else if(d.t==='free'){const c=ch(),r=readyAll().find(r=>freeKey(r.c,r.s)===d.k);edit(v,{kind:'lim',k:d.k,n:r.s.n,from:nameOf(r.c),q:c.lim[d.k]?.f||freeCasts(c,r.c,r.s),back:freeBack(c,d.k)})}else{const f=feats5(ch()).find(f=>f.key===d.k);edit(v,{kind:'use',k:d.k,n:f.n,q:f.max,back:String(f.back)})}},
+ eedit(v,d){const o=ch().sh.eq[d.i];edit(v,{kind:'eq',to:'eq',k:+d.i,n:o.n,q:o.q,at:String(o.at||0),x:o.x||''})},aedit(v,d){edit(v,{kind:'atk',k:+d.i,...ch().sh.atk[d.i]})},fedit(v,d){const o=ch().sh.feat[d.i];edit(v,{kind:'feat',k:+d.i,n:o.n,x:o.x})},
  medit(v,d){const m=ch().mods[d.i];edit(v,{kind:'mod',k:+d.i,n:m.n,op:m.op,q:m.v,to:[...m.to]})},
  gedit(v,d){const g=ch().gear[d.i];edit(v,{kind:'src',id:'gear:'+g.k,k:g.k,n:g.n,uses:g.uses,back:g.back,slots:g.slots?1:0,ab:g.ab})},
  srcedit(v){const c=source(v.sel.c),g=c.own&&ch().gear.find(g=>'gear:'+g.k===c.id);if(g&&g.spells.length===1)return pass.gedit(v,{i:ch().gear.indexOf(g)});
   if(g){edit(v,{kind:'src',id:c.id,k:g.k,n:g.n,uses:g.uses,back:g.back,slots:g.slots?1:0,ab:g.ab});return}
   const o=ch().gear[0];edit(v,{kind:'src',id:c.id,move:v.sel.n,was:nameOf(c),dest:o?o.k:'',n:'',uses:1,back:'long',slots:0,ab:c.ab})},
- sub(v,d){v.sub=d.v;v.ft=null},ftog5(v,d){v.ft=v.ft===+d.i?null:+d.i},stat(v,d){v.from=v.tab;v.key=d.v;v.tab='stat';v.pg['stat:'+d.v]=0},
+ gtog(v,d){v.ft=v.ft==='eq'+d.i?null:'eq'+d.i},ishot(v){v.shotFor='item';$('shot').click()},sub(v,d){v.sub=d.v;v.ft=null},ftog5(v,d){v.ft=v.ft===+d.i?null:+d.i},stat(v,d){v.from=v.tab;v.key=d.v;v.tab='stat';v.pg['stat:'+d.v]=0},
  open(v,d){v.sel={n:d.n,c:d.c};v.open=true},
  lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.tab=d.v;v.open=false;v.pad=null;v.ft=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else v.open=false},
  cc(v,d){v.cc=d.v},cl(v,d){v.cl=+d.v},
@@ -468,10 +484,11 @@ const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.dr
  paste(v){v.queue=[];v.draft={raw:''};v.pfor='';v.err='';v.pg.paste=0;v.tab='paste'},
  pasteFor(v){pass.paste(v);v.pfor=v.sel.n},
  read(v){const q=readSpell(v.draft.raw||''),e=q.err||takeRead(v,q);v.err=e||''},
- shot(v,d){v.pfor=blankSel(v);$('shot').click()},
+ shot(v,d){v.shotFor='';v.pfor=blankSel(v);$('shot').click()},
  skip(v){nextRead(v)},
  edit(v){v.queue=[];v.draft=toDraft(spell(v.sel.n));v.err='';v.read=null;v.pg.add=0;v.tab='add'}};
 const act={...pass,
+ attune(v,d){const o=ch().sh.eq[d.i];mark(o.at?`No longer attuned to ${o.n}.`:`Attuned to ${o.n}.`);o.at=o.at?0:1;o.me=1;v.ft=null;const n=ch().sh.eq.filter(x=>x.at).length;if(o.at&&n>3)undo.t+=` That makes ${n}. The usual limit is 3.`},
  hide(v,d){const c=ch();mark(`${d.n} hidden.`);if(!isHid(d.k))c.hide.push(d.k);if(v.open){v.sel=null;v.open=false}},
  unhide(v,d){const c=ch();undo=null;c.hide=c.hide.filter(k=>k!==d.k)},
  hdel(v,d){const c=ch(),o=hiddenList().find(o=>o.k===d.k),i=d.k.indexOf(':'),K=d.k.slice(0,i),n=d.k.slice(i+1);if(!o)return;mark(`${o.n} deleted.`);c.hide=c.hide.filter(k=>k!==d.k);
@@ -480,7 +497,7 @@ const act={...pass,
  who(v,d){st.cur=+d.i;undo=null;fresh1()},
  cadd(v){undo=null;st.chars.push(blankChar());st.cur=st.chars.length-1;fresh1();v.tab='char'},
  demo(v){undo=null;st.chars.push({...samples()[0],name:'Sample cleric'});st.cur=st.chars.length-1;fresh1()},
- cdel(v,d){const i=+d.i;mark(`${st.chars[i].name||label(st.chars[i])} removed.`);undo.cur=st.cur;st.chars.splice(i,1);if(st.cur>i||st.cur>=st.chars.length)st.cur=Math.max(0,st.cur-1);v.sel=null;v.rmv=0},
+ cdel(v,d){const i=+d.i;mark(`${st.chars[i].name||label(st.chars[i])} deleted.`);undo.cur=st.cur;st.chars.splice(i,1);if(st.cur>i||st.cur>=st.chars.length)st.cur=Math.max(0,st.cur-1);v.sel=null},
  cmax(v,d){st.conMax=+d.v},bsave(){saveBackup()},awake(){st.awake=st.awake?0:1;awake()},
  undo(){Object.assign(st,JSON.parse(undo.was));st.cur=Math.max(0,Math.min(undo.cur??st.cur,st.chars.length-1));undo=null;for(const v of Object.values(V))if(v.sel&&!spell(v.sel.n)){v.sel=null;v.open=false}},
  cast(v,d){const c=ch(),s=spell(v.sel.n),k=+d.v;mark(d.src==='free'?`${s.n} cast without a slot.`:`${s.n} cast at level ${k}.`);
@@ -515,7 +532,7 @@ const act={...pass,
   const keep=(L,o)=>{const was=L[d.k];if(was){o.o=was.o||was.n;if(o.o===o.n)delete o.o;L[d.k]={...was,...o};if(!o.o)delete L[d.k].o}else L.push(o)};
   if(K==='own'||K==='lim'){const f=String(d.q).trim().slice(0,60),m=usesOf(f,c);if(m===null)return bad('Write a number, or a sum such as 5 + level/2.');if(m<1||m>9999)return bad(`That comes to ${m}. It has to be at least 1.`);if(K==='lim'){c.lim[d.k]={max:m,...(/^\d+$/.test(f)?{}:{f}),back:d.back};c.freeUsed[d.k]=Math.min(m,c.freeUsed[d.k]||0)}else keep(t.own,{n,max:m,f:/^\d+$/.test(f)?'':f,back:d.back,used:Math.min(m,t.own[d.k]?.used||0),me:1})}
   else if(K==='use'){if(!whole||q<1)return bad('Write the number of uses as digits, 1 or more.');(t.ovr??={})[d.k]={max:q,back:d.back==='all'?'all':+d.back}}
-  else if(K==='item'||K==='eq'){if(!whole||q<0)return bad('Write how many as digits.');const from=K==='item'?t.items:s.eq,o=d.to==='item'?{n,q}:{n,q,at:+d.at};if(d.to===K)keep(from,{...o,me:1});else{const was=from.splice(d.k,d.k===undefined?0:1)[0];if(was)o.o=was.o||was.n;(d.to==='item'?t.items:s.eq).push({...o,me:1})}}
+  else if(K==='item'||K==='eq'){if(!whole||q<0)return bad('Write how many as digits.');const clr=()=>{for(const L of[t.items,s.eq])for(const o of L)if(o.x==='')delete o.x},from=K==='item'?t.items:s.eq,x=String(d.x||'').trim(),o=d.to==='item'?{n,q,x}:{n,q,at:+d.at,x},w=from[d.k];if(d.to===K&&w&&w.n===n&&w.q===q&&(K==='item'||+(w.at||0)===+d.at)){if(x)w.x=x;else delete w.x}else if(d.to===K)keep(from,{...o,me:1});else{const was=from.splice(d.k,d.k===undefined?0:1)[0];if(was)o.o=was.o||was.n;(d.to==='item'?t.items:s.eq).push({...o,me:1})}clr()}
   else if(K==='atk')keep(s.atk,{n,hit:d.hit.trim(),dmg:d.dmg.trim(),x:d.x.trim(),me:1});
   else if(K==='feat')keep(s.feat,{n,x:d.x.trim(),g:s.feat[d.k]?.g||'Added by you',me:1});
   else if(K==='mod'){if(!Number.isInteger(q)||Math.abs(q)>999||String(d.q).trim()==='')return bad('Write the number as digits.');if(!d.to.length)return bad('Pick at least one thing it applies to.');if(d.k===undefined)c.mods.push({n,op:d.op,v:q,to:d.to,on:1});else Object.assign(c.mods[d.k],{n,op:d.op,v:q,to:d.to})}
@@ -575,10 +592,21 @@ const act={...pass,
   if(k&&!at&&!was&&can(k,s)){const[a,b]=count(k,kind(k,s));if(a<b)(c.prep[k.id]??=[]).push(n)}
   if(v.queue?.length){nextRead(v);return}
   v.read=null;v.tab='choose';if(k){v.cc=k.id;v.cl=l;v.sel={n,c:k.id};v.open=true}}};
+// Anything called Delete asks first.
+let yes=null;
+function ask(n,why,go){yes=go;$('report').innerHTML=`<div role="alertdialog" aria-label="Delete ${esc(n)}?"><h2>Delete ${esc(n)}?</h2><p>${esc(why)}</p><button id="rep-y">Delete</button><button id="rep-x">Keep it</button></div>`;$('report').hidden=false;$('rep-x').focus({preventScroll:true})}
+const UNDO='You can tap Undo right after, but not later.';
+for(const[k,q]of Object.entries({
+ cdel:(v,d)=>[st.chars[d.i].name||label(st.chars[d.i]),'Its hit points, spells, gear, notes and changes go with it. '+UNDO],
+ edel:v=>/^(use|lim)$/.test(v.draft.kind)?null:[({own:ch().tk.own,item:ch().tk.items,eq:ch().sh.eq,atk:ch().sh.atk,feat:ch().sh.feat,mod:ch().mods}[v.draft.kind][v.draft.k]).n,UNDO],
+ hdel:(v,d)=>{const o=hiddenList().find(o=>o.k===d.k);return o&&[o.n,UNDO]},
+ del:v=>[v.sel.n,'It is deleted for every character. '+UNDO]})){const f=act[k];act[k]=(v,d)=>{const w=q(v,d),D={...d};if(!w)return f(v,D);ask(w[0],w[1],()=>{f(v,D);all()})}}
 document.addEventListener('click',e=>{
+ if(yes&&!$('report').hidden&&!e.target.closest('#report')){yes=null;$('report').hidden=true;return}
  const b=e.target.closest('button');if(!b||!SP.length)return;const d=b.dataset;
  if(d.char){st.cur=+d.char;undo=null;fresh1();return all()}
- if(b.id==='rep-x'){if($('rep-t')){shots++;SHOT.stop()}$('report').hidden=true;return}
+ if(b.id==='rep-y'){const f=yes;yes=null;$('report').hidden=true;f?.();return}
+ if(b.id==='rep-x'){yes=null;if($('rep-t')){shots++;SHOT.stop()}$('report').hidden=true;return}
  if(b.id==='drop'){if(b.dataset.sure){st.chars.splice(st.cur,1);st.cur=0;undo=null;fresh1();$('report').hidden=true;delete b.dataset.sure;b.textContent='Remove imported character';all()}else{b.dataset.sure=1;b.textContent='Tap again to remove'}return}
  if(d.size){st.size=d.size;if(/[ai]/.test(d.size))st.look='lcd';return all()}
  if(d.look){st.look=d.look;return all()}
@@ -591,19 +619,21 @@ document.addEventListener('input',e=>{const D=e.target.dataset;if(D.coin){ch().s
 // Swipe a row left to hide it: a short swipe or a long press shows the button, a long swipe hides it at once.
 if(APP){
  let D=null,open=null,mute=0;const W=88;
- const put=(r,x,ease)=>{const b=r.querySelector(':scope>.hideb')||r.appendChild(Object.assign(document.createElement('button'),{className:'hideb',textContent:'Hide'}));
-  b.dataset.a='hide';b.dataset.k=r.dataset.h;b.dataset.n=r.dataset.hn;b.setAttribute('aria-label','Hide '+r.dataset.hn);b.style.width=Math.max(W,x)+'px';r.style.transition=ease?'transform .18s':'none';r.style.transform=x?`translateX(${-x}px)`:''},
-  shut=()=>{const r=open;open=null;if(r?.isConnected){put(r,0,1);r.querySelector(':scope>.hideb')?.remove()}},
+ // x above 0 uncovers Hide on the right. Below 0 it uncovers the row's own action on the left, where there is one.
+ const put=(r,x,ease)=>{r.style.transition=ease?'transform .18s':'none';r.style.transform=x?`translateX(${-x}px)`:'';if(!x)return;const L=x<0;r.querySelector(L?':scope>.hideb:not(.lft)':':scope>.lft')?.remove();
+  const b=r.querySelector(':scope>.hideb')||r.appendChild(Object.assign(document.createElement('button'),{className:L?'hideb lft':'hideb'})),D=b.dataset;
+  if(L){D.a=r.dataset.r;D.i=r.dataset.ri;b.textContent=r.dataset.rl}else if(r.dataset.l){D.a=r.dataset.l;D.i=r.dataset.li;b.textContent=r.dataset.ll}else{D.a='hide';D.k=r.dataset.h;D.n=r.dataset.hn;b.textContent='Hide'}b.setAttribute('aria-label',b.textContent+' '+r.dataset.hn);b.style.width=Math.max(W,Math.abs(x))+'px'},
+  shut=()=>{const r=open;open=null;if(r?.isConnected){put(r,0,1);r.querySelectorAll(':scope>.hideb').forEach(b=>b.remove())}},
   end=()=>{clearTimeout(D?.t);D=null},peek=r=>{end();if(open!==r)shut();put(r,W,1);open=r;mute=1};
  document.addEventListener('pointerdown',e=>{const r=e.target.closest('[data-h]');mute=0;if(open&&!e.target.closest('.hideb')){const same=open===r;shut();if(same){mute=1;return}}
   if(!r||e.button||e.target.closest('.hideb,input,textarea'))return;
   D={r,x:e.clientX,y:e.clientY,id:e.pointerId,go:0,dx:0,t:setTimeout(()=>{if(D&&!D.go)peek(r)},450)}});
  document.addEventListener('pointermove',e=>{if(!D||e.pointerId!==D.id)return;const dx=D.x-e.clientX,dy=Math.abs(e.clientY-D.y);
-  if(!D.go){if(dy>10||dx<-10)return end();if(dx<10||dx<dy*1.3)return;D.go=1;mute=1;clearTimeout(D.t)}
-  D.dx=Math.max(0,dx-10);put(D.r,D.dx)});
+  if(!D.go){const ax=Math.abs(dx);if(dy>10||dx<-10&&!D.r.dataset.r)return end();if(ax<10||ax<dy*1.3)return;D.go=dx<0?-1:1;mute=1;clearTimeout(D.t)}
+  D.dx=Math.max(0,dx*D.go-10);put(D.r,D.dx*D.go)});
  document.addEventListener('pointerup',e=>{if(!D||e.pointerId!==D.id)return;const{r,go,dx}=D;end();if(!go)return;
-  if(dx>r.offsetWidth*.5){const v=V[r.closest('[data-dev]').dataset.dev];act.hide(v,{k:r.dataset.h,n:r.dataset.hn});return all()}
-  open=r;if(dx>W*.4)put(r,W,1);else shut()});
+  if(dx>r.offsetWidth*.5){const v=V[r.closest('[data-dev]').dataset.dev];if(go<0)act[r.dataset.r](v,{i:r.dataset.ri});else if(r.dataset.l)act[r.dataset.l](v,{i:r.dataset.li});else act.hide(v,{k:r.dataset.h,n:r.dataset.hn});return all()}
+  open=r;if(dx>W*.4)put(r,W*go,1);else shut()});
  document.addEventListener('pointercancel',()=>{const r=D?.go&&D.r;end();if(r){open=r;shut()}});
  // Once a swipe has begun it is ours, so the page neither scrolls nor flings with it.
  document.addEventListener('touchmove',e=>{if(D?.go&&e.cancelable)e.preventDefault()},{passive:false});
@@ -618,7 +648,7 @@ document.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedT
 document.addEventListener('scroll',e=>{const f=e.target;if(f.classList?.contains('flow')&&f.closest('.scrolls'))V[f.closest('[data-dev]').dataset.dev].pg[f.closest('.pane').dataset.p]=f.scrollTop},true);
 addEventListener('resize',fit);
 if(APP){
- $('shot').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length&&SP.length)readShots(V.m,f)});
+ $('shot').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length&&SP.length)(V.m.shotFor==='item'?readItem:readShots)(V.m,f)});
  $('bak').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{if(f.size>2e7)throw oops('This file is too large to be a backup.');const b=readBackup(await f.text());mark('Backup restored.');undo.cur=st.cur;Object.assign(st,b);fresh1();V.m.tab='menu';say('Backup restored',`<p>${b.chars.length} character${b.chars.length>1?'s':''} and ${b.lib.length} added spell${b.lib.length===1?'':'s'}. They replaced what was here. Tap Undo to go back.</p>`);all()}
   catch(x){say(x.friendly||'This file could not be read.','<p>Nothing was changed.</p>')}});
