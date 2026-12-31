@@ -205,7 +205,7 @@ function vSlots(){
 function vUses(v){
  const c=ch(),t=c.tk;let h='';
  const fr=ready().map(({c:k,s})=>({k,s,n:freeCasts(c,k,s)})).filter(x=>x.n),F=feats5(c).filter(f=>!isHid('use:'+f.key));
- const own=t.own.map((o,i)=>isHid('own:'+idOf(o))?'':use(o.n,back(o.back)+(o.rc&&o.back==='long'?', '+o.rc:''),ownMax(c,o),o.used,'own',i,1,'own:'+idOf(o))+vCharges(c,o,i)).join('');
+ const own=t.own.map((o,i)=>isHid('own:'+idOf(o))||offTrack(c,o)?'':use(o.n,back(o.back)+(o.rc&&o.back==='long'?', '+o.rc:''),ownMax(c,o),o.used,'own',i,1,'own:'+idOf(o))+vCharges(c,o,i)).join('');
  const lim=fr.map(({k,s,n})=>use(s.n,`${nameOf(k)}, ${back(freeBack(c,freeKey(k,s)))}`,n,c.freeUsed[freeKey(k,s)],'free',freeKey(k,s),1,spKey(k,s))).join('')+(hasFeat(c,'Ritual Caster')?use('Quick ritual','Ritual Caster, long rest',1,c.freeUsed.quick,'free','quick'):'');
  h+=head('Resources','cnew','Add')+(F.map(f=>use(f.n,back(f.back),f.max,t.use[f.key],'use',f.key,1,'use:'+f.key)).join('')+own+lim||'<p>None yet.</p>')+hidBtn('use','own','lim');
  h+='<h3>Hit dice</h3>'+hitDice(c).map(d=>use(`d${d.die}`,d.id==='non-caster'?'Non-caster':cap(d.id),d.n,t.hd[d.id],'hd',d.id)).join('');
@@ -396,7 +396,7 @@ function cleanChar(x){
   mods:L(x.mods).map(m=>({n:T(m?.n),op:['set','adv','dis'].includes(m?.op)?m.op:'add',v:N(m?.v,-999,999),to:L(m?.to).filter(k=>typeof k==='string'&&(Object.hasOwn(TARGETS,k)||Object.hasOwn(ROLLS,k)||/^(save|skill|pass|abil):[A-Z][a-z A-Z]+$/.test(k))),on:m?.on?1:0,...(typeof m?.it==='string'?{it:T(m.it,200)}:{}),...(m?.inc?{inc:1}:{})})),hid:L(x.hid).filter(h=>typeof h==='string'),hide:L(x.hide).filter(h=>typeof h==='string'),lim:Object.fromEntries(Object.entries(x.lim&&typeof x.lim==='object'?x.lim:{}).slice(0,300).map(([k,o])=>[k,{max:N(o?.max,1,9999,1),...(o?.f?{f:T(o.f,60)}:{}),back:BACKS.includes(o?.back)?o.back:'long'}])),moved:Object.fromEntries(Object.entries(x.moved&&typeof x.moved==='object'?x.moved:{}).slice(0,300).map(([k,v])=>[k,T(v)])),sh:cleanSheet(x.sh),
   feats:L(x.feats).filter(f=>Object.hasOwn(FEATS,f?.id)).map(f=>({id:f.id,ab:ab(f.ab)})),species:{id:sid,lin:lins.includes(s.lin)?s.lin:lins[0]||'',ab:ab(s.ab),...(typeof s.nm==='string'&&s.nm?{nm:T(s.nm,40)}:{})},name:T(x.name,40),
   tk:{max:N(t.max,0,999),cur:t.cur===null||t.cur===undefined?null:N(t.cur,0,999),tmp:N(t.tmp,0,999),ok:N(t.ok,0,3),bad:N(t.bad,0,3),hd:nums(t.hd,20),use:nums(t.use,999),insp:N(t.insp,0,1),...(t.lvl?{lvl:N(t.lvl,1,20,1)}:{}),notes:T(t.notes,20000),
-   ovr:Object.fromEntries(Object.entries(t.ovr&&typeof t.ovr==='object'?t.ovr:{}).slice(0,100).map(([k,o])=>[k,o?.hide?{hide:1}:{max:N(o?.max,1,999,1),back:o?.back==='all'?'all':N(o?.back,0,1)}])),own:L(t.own).map(o=>({...mine5(o),n:T(o?.n),max:N(o?.max,1,9999,1),...(o?.f?{f:T(o.f,60)}:{}),back:['short','long','level'].includes(o?.back)?o.back:'',...(o?.rc&&rollOfText(T(o.rc,20))?{rc:T(o.rc,20)}:{}),...(Array.isArray(o?.sp)?{sp:L(o.sp).filter(e=>Array.isArray(e)&&typeof e[0]==='string').map(e=>{const a=N(e[1],0,99),l=N(e[3],0,9);return[T(e[0]),a,N(e[2],a,Math.min(99,a+8),a),...(l?[l]:[])]})}:{}),...(typeof o?.g==='string'?{g:T(o.g)}:{}),...(o?.due?{due:1}:{}),used:N(o?.used,0,9999)})),items:L(t.items).map(o=>({...mine5(o),n:T(o?.n),q:N(o?.q,0,9999),...(o?.x?{x:T(o.x,30000)}:{})})),mh:L(t.mh).filter(o=>typeof o?.n==='string').slice(0,30).map(o=>({n:T(o.n),v:N(o.v,-999,999),...(o.off?{off:1}:{}),...(o.stay?{stay:1}:{}),...(o.sp?{sp:1}:{}),...(o.roll&&rollOfText(T(o.roll,20))?{roll:T(o.roll,20)}:{})})),on:L(t.on).map(o=>({n:T(o?.n),d:T(o?.d),...(o?.off?{off:1}:{})}))}};
+   ovr:Object.fromEntries(Object.entries(t.ovr&&typeof t.ovr==='object'?t.ovr:{}).slice(0,100).map(([k,o])=>[k,o?.hide?{hide:1}:{max:N(o?.max,1,999,1),back:o?.back==='all'?'all':N(o?.back,0,1)}])),own:L(t.own).map(o=>({...mine5(o),n:T(o?.n),max:N(o?.max,1,9999,1),...(o?.f?{f:T(o.f,60)}:{}),back:['short','long','level'].includes(o?.back)?o.back:'',...(o?.rc&&rollOfText(T(o.rc,20))?{rc:T(o.rc,20)}:{}),...(Array.isArray(o?.sp)?{sp:L(o.sp).filter(e=>Array.isArray(e)&&typeof e[0]==='string').map(e=>{const a=N(e[1],0,99),l=N(e[3],0,9);return[T(e[0]),a,N(e[2],a,Math.min(99,a+8),a),...(l?[l]:[])]})}:{}),...(typeof o?.g==='string'?{g:T(o.g)}:{}),...(typeof o?.it==='string'?{it:T(o.it)}:{}),...(o?.due?{due:1}:{}),used:N(o?.used,0,9999)})),items:L(t.items).map(o=>({...mine5(o),n:T(o?.n),q:N(o?.q,0,9999),...(o?.x?{x:T(o.x,30000)}:{})})),mh:L(t.mh).filter(o=>typeof o?.n==='string').slice(0,30).map(o=>({n:T(o.n),v:N(o.v,-999,999),...(o.off?{off:1}:{}),...(o.stay?{stay:1}:{}),...(o.sp?{sp:1}:{}),...(o.roll&&rollOfText(T(o.roll,20))?{roll:T(o.roll,20)}:{})})),on:L(t.on).map(o=>({n:T(o?.n),d:T(o?.d),...(o?.off?{off:1}:{})}))}};
  if(typeof x.imp==='string'&&x.imp.length<1e6)c.imp=x.imp;return tidy(c)}
 function cleanSpell(s){
  if(!s||typeof s.n!=='string'||!s.n)return null;const T=v=>typeof v==='string'?v.slice(0,30000):'',A=v=>typeof v==='number'?v:T(v),l=Math.max(0,Math.min(9,Math.trunc(+s.l)||0));
@@ -480,10 +480,13 @@ function mergeSheet(old,N){
  // Counts on Track are the player's own. An item stays on whichever list it was moved to.
  const T=N.tk,O=old.tk,on=(L,x)=>L.some(y=>id(y)===id(x));
  T.own=[...T.own.filter(hid('own')).map(x=>{const y=O.own.find(y=>id(y)===id(x));return y?y.me?y:{...x,used:y.used}:x}),...O.own.filter(y=>!on(T.own,y))];
+ // Consumables work like money: a count changed here stays and is offered in the report, one left alone follows the sheet.
+ const picks=[],sheetL=[...T.items,...N.sh.eq],wasL=[...(was.tk?.items||[]),...(was.sh?.eq||[])];
+ for(const y of O.items){if(old.hide.includes('item:'+id(y)))continue;const x=sheetL.find(x=>id(x)===id(y)),w=wasL.find(w=>id(w)===(x?x.n:id(y)))||wasL.find(w=>id(w)===id(y));if(x?x.q===y.q:!w||!y.q)continue;if(x&&w&&w.q===y.q)y.q=x.q;else picks.push(['item:'+id(y),y.q,x?x.q:0,y.n])}
  T.items=[...O.items,...T.items.filter(hid('item')).filter(x=>!on(O.items,x)&&!on(old.sh.eq.filter(y=>y.me),x))];
- N.sh.eq=list(N.sh.eq.filter(hid('item')).filter(x=>!on(O.items,x)),old.sh.eq);for(const x of N.sh.eq){const y=old.sh.eq.find(y=>id(y)===id(x));if(y?.x&&!x.x)x.x=y.x;if(y&&y!==x)for(const k of['w','ra','ac'])if(y[k]!==undefined)x[k]=y[k]}if(old.sh.acg!==undefined)N.sh.acg=old.sh.acg
+ N.sh.eq=list(N.sh.eq.filter(hid('item')).filter(x=>!on(O.items,x)),old.sh.eq);for(const x of N.sh.eq){const y=old.sh.eq.find(y=>id(y)===id(x));if(y?.x&&!x.x)x.x=y.x;if(y&&y!==x)for(const k of['w','ra','ac'])if(y[k]!==undefined&&!(k==='w'&&x.at&&!y.at))x[k]=y[k]}if(old.sh.acg!==undefined)N.sh.acg=old.sh.acg
  // Money the player changed here stays, and the report offers the sheet's amount where the two differ.
- const coins=[];for(const c of COINS)if(was.sh&&old.sh.coin[c]!==undefined&&old.sh.coin[c]!==was.sh.coin[c]){const a=old.sh.coin[c],b=N.sh.coin[c]||0;if(a!==b)coins.push([c,a,b]);N.sh.coin[c]=a}
+ for(const c of COINS)if(was.sh&&old.sh.coin[c]!==undefined&&old.sh.coin[c]!==was.sh.coin[c]){const a=old.sh.coin[c],b=N.sh.coin[c]||0;if(a!==b)picks.push([c,a,b,COINNAME[c]]);N.sh.coin[c]=a}
  for(const k in ABOUT)if((old.sh.about[k]||'')!==(was.sh?.about[k]||''))N.sh.about[k]=old.sh.about[k];
  // Spell sources: names and settings stay, and so do spells that were moved.
  N.gear=N.gear.filter(hid('gear')).map(g=>{const o=old.gear.find(x=>x.k===g.k);return o?{...g,...(o.me?{n:o.n,uses:o.uses,back:o.back,slots:o.slots,me:1}:{}),ab:o.ab}:g});for(const h of old.hid)if(h.startsWith('gear:'))delete N.prep[h];
@@ -493,7 +496,7 @@ function mergeSheet(old,N){
  for(const o of old.gear)if(o.me&&!N.gear.some(g=>g.k===o.k)&&Object.values(old.moved).includes(o.k))N.gear.push({...o,spells:[]});
  for(const[n,k]of Object.entries(old.moved)){const g=N.gear.find(g=>g.k===k);if(!g)continue;let had=false;for(const x in N.prep)if(!Object.hasOwn(CLASSES,x)&&N.prep[x].includes(n)){had=true;if(x!=='gear:'+k)N.prep[x]=N.prep[x].filter(y=>y!==n)}
   if(!had)continue;for(const z of N.gear)if(z!==g)z.spells=z.spells.filter(y=>y!==n);if(!g.spells.includes(n))g.spells.push(n);const p=N.prep['gear:'+k]??=[];if(!p.includes(n)&&(old.prep['gear:'+k]||[]).includes(n))p.push(n)}
- N.gear=N.gear.filter(g=>g.spells.length);const F='feat:Other feat or trait';if(!(N.prep[F]||[]).length)N.feats=N.feats.filter(f=>'feat:'+f.id!==F);return{same,fresh,coins}}
+ N.gear=N.gear.filter(g=>g.spells.length);const F='feat:Other feat or trait';if(!(N.prep[F]||[]).length)N.feats=N.feats.filter(f=>'feat:'+f.id!==F);return{same,fresh,picks}}
 // What the items the player added bring to the AC that the old sheet stood for. Once the sheet lists them, its own AC may count them already.
 function addedAc(old,N,fresh){let P;try{P=tidy(JSON.parse(old.imp))}catch{return 0}P.sh.val.ac=old.sh.val.ac;delete P.sh.acg;P.mods=[];P.defs=[];setGear(P);
  const id=x=>x.o||x.n,ab=old.abil,a=gearAc(P,ab).v,gain=L=>{const c={...P,sh:{...P.sh,eq:P.sh.eq.map(o=>({...o}))}};for(const y of L){const o={...y,at:1};c.sh.eq=c.sh.eq.filter(z=>id(z)!==id(y));c.sh.eq.push(o);wear(c,o)}return Math.max(0,gearAc(c,ab).v-a)};
@@ -507,9 +510,9 @@ function addImported(res){
  if(old){mark(`${res.name} updated.`);if(old.species.id===N.species.id){N.species.ab=old.species.ab;if(old.species.lin)N.species.lin=old.species.lin}
   let was;try{was=JSON.parse(old.imp).species}catch{}if(old.species.nm&&old.species.nm!==was?.nm)N.species.nm=old.species.nm;
   for(const f of N.feats)f.ab=old.feats.find(o=>o.id===f.id)?.ab||f.ab;
-  const M=mergeSheet(old,N);res.fresh=M.fresh;res.coins=M.coins;if(M.same.length)res.check.push(`Kept as one item, because the sheet only spells it differently: ${M.same.map(([y,n])=>`${y.n} (${n} on the sheet)`).join(', ')}.`);const o=old.tk,t=N.tk;if(curHp(old)<maxHp(old))t.cur=curHp(old);for(const k of['tmp','ok','bad','hd','use','on','mh','insp','notes','ovr','lvl'])if(o[k]!==undefined)t[k]=o[k];
+  const M=mergeSheet(old,N);res.fresh=M.fresh;res.picks=M.picks;if(M.same.length)res.check.push(`Kept as one item, because the sheet only spells it differently: ${M.same.map(([y,n])=>`${y.n} (${n} on the sheet)`).join(', ')}.`);const o=old.tk,t=N.tk;if(curHp(old)<maxHp(old))t.cur=curHp(old);for(const k of['tmp','ok','bad','hd','use','on','mh','insp','notes','ovr','lvl'])if(o[k]!==undefined)t[k]=o[k];
   
-  for(const k of['used','pactUsed','arcUsed','freeUsed','con','hide','lim'])N[k]=old[k];res.found=res.found.replace('Everything starts full.','Your HP, spent uses, item counts, notes and changes were kept.');
+  for(const k of['used','pactUsed','arcUsed','freeUsed','con','hide','lim'])N[k]=old[k];res.found=res.found.replace('Everything starts full.','Your HP, spent uses, notes and changes were kept.');
   const l=old.classes.find(c=>c.id==='druid'),m=N.classes.find(c=>c.id==='druid');if(l&&m&&m.sub&&l.sub)m.sub=l.sub}
  else undo=null;
  const mine=res.mine.filter(n=>!taken.has(n)&&isBlank(res.lib.concat(own).find(s=>s.n===n)||{x:''}));
@@ -518,12 +521,14 @@ function addImported(res){
  if(old)res.check=res.check.filter(x=>!N.classes.some(k=>k.subn&&x.startsWith(`The ${k.id} subclass`)));
  if(old)res.check=res.check.filter(x=>!/casting with|set to cast with|^Circle of the Land/.test(x));
  setGear(N);
+ {for(const y of[...N.tk.own])if(y.it&&!itemBy(N,y.it)){const o=N.sh.eq.find(o=>sameItem(o.n,y.it));if(o)y.it=gearId(o);else if(old&&itemBy(old,y.it)&&!N.tk.items.some(o=>gearId(o)===y.it))dropCharges(N,[y])}
+ const was=old?usedIds(old):new Set(),L=N.sh.eq.filter(o=>inUse(o)&&!was.has(gearId(o))&&!N.hid.includes('own:'+o.n)&&trackOn(N,o)===' Its charges are on Track.').map(o=>o.n);if(L.length)res.check.push(`Charges put on Track for ${L.join(', ')}. They come off when you unattune or put the item away.`)}
  // What the new sheet changed is already in its AC. Only the player's own swaps of gear move it.
  if(old&&old.sh.acg!==undefined){const g=gearAc(N,N.abil).v-gearAc(old,old.abil).v,up=(N.sh.val.ac??0)-(old.sh.val.ac??0)-g;N.sh.acg=old.sh.acg+g+Math.max(0,Math.min(up,up>0?addedAc(old,N,res.fresh):0))}
  st.lib=[...res.lib,...own];const c={...N,name:old?.name||N.name,imp:JSON.stringify({...N,...JSON.parse(clean),...JSON.parse(full)})};
  if(APP&&!old)undo=null;if(old)st.chars[i]=c;else st.chars.push(c);st.cur=old?i:st.chars.length-1;fresh1();
  const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
- $('report').innerHTML=`<h2>${esc(res.name)} ${old?'is updated':'is imported'}</h2><p>${esc(res.found)}</p>${res.coins?.length?`<p><b>Your money is different on the sheet.</b> Pick the amount to keep.</p>${res.coins.map(([k,a,b])=>`<div class="coinp" role="group" aria-label="${COINNAME[k]}"><b>${COINNAME[k]}</b>${[[a,'in the app'],[b,'on the sheet']].map(([n,w],i)=>`<button data-coinp="${k}" data-v="${n}" aria-pressed="${!i}">${n.toLocaleString('en-US')}<small>${w}</small></button>`).join('')}</div>`).join('')}`:''}${res.check.length?`<p><b>Please check</b></p><ul>${li(res.check)}</ul>`:''}<button id="rep-x">Close</button>`;$('report').hidden=false;all()}
+ $('report').innerHTML=`<h2>${esc(res.name)} ${old?'is updated':'is imported'}</h2><p>${esc(res.found)}</p>${res.picks?.length?`<p><b>The sheet has different amounts.</b> Pick the ones to keep.</p>${res.picks.map(([k,a,b,l])=>`<div class="coinp" role="group" aria-label="${esc(l)}"><b>${esc(l)}</b>${[[a,'in the app'],[b,'on the sheet']].map(([n,w],i)=>`<button data-coinp="${esc(k)}" data-v="${n}" aria-pressed="${!i}">${n.toLocaleString('en-US')}<small>${w}</small></button>`).join('')}</div>`).join('')}`:''}${res.check.length?`<p><b>Please check</b></p><ul>${li(res.check)}</ul>`:''}<button id="rep-x">Close</button>`;$('report').hidden=false;all()}
 const COINNAME={CP:'Copper',SP:'Silver',EP:'Electrum',GP:'Gold',PP:'Platinum'};
 const fresh1=()=>{for(const v of Object.values(V))Object.assign(v,{sel:null,open:false,pg:{},lvl:{},tab:'track',pad:null,ft:null,cc:0,cls:null,tf:'',tp:''})};
 $('pdf').addEventListener('change',async e=>{const f=e.target.files[0],R=$('report');e.target.value='';if(!f||!SP.length)return;
@@ -546,6 +551,22 @@ const cyc=(o,x,d)=>o[(o.indexOf(x)+ +d+o.length)%o.length];
 const best=c=>INT_WIS_CHA.reduce((a,b)=>c.abil[b]>c.abil[a]?b:a);
 const elf=()=>{const c=ch();if(c.species.lin==='High Elf'&&!c.prep.species?.length)c.prep.species=['Prestidigitation']};
 // The spells of a shared counter live on the Spells tab under their item. The item's own source is used, or one is made (au).
+// Charges follow their item. They show while it is attuned, or equipped if it needs no attunement, and keep their count in between.
+const needsAt=o=>(o.ra??needsAttune(o))===1,inUse=o=>needsAt(o)?!!o.at:!!o.w,usedIds=c=>new Set(c.sh.eq.filter(inUse).map(gearId));
+const itemsOf=(c,y)=>c.sh.eq.filter(o=>y.it?gearId(o)===y.it:likeName(y.n,o.n));
+const offTrack=(c,y)=>{const L=itemsOf(c,y).filter(o=>y.it||needsAt(o));return L.length>0&&!L.some(inUse)};
+function putCharges(c,o,f){const q=fillOf(o.n,f),t=c.tk;let y=t.own.find(y=>y.it===gearId(o)||likeName(y.n,o.n));if(!y)t.own.push(y={n:o.n,used:0,f:''});
+ Object.assign(y,{max:q.q,f:'',back:q.back,rc:q.rc,sp:f.ch.sp||[],used:Math.min(q.q,y.used||0),me:1,it:gearId(o)});linkCharges(c,y,q.dc);c.hid=c.hid.filter(h=>h!=='own:'+idOf(y));return y}
+// An item that came into use brings its charges. Ones the player set up are left as they are.
+function trackOn(c,o){const y=c.tk.own.find(y=>itemsOf(c,y).includes(o)),f=srdItem(o.n);
+ if(y&&(y.me||y.sp?.length||!f?.ch?.sp)){if(f?.ch)y.it??=gearId(o);return` ${y.n}: ${chargesLeft(c,y)} of ${ownMax(c,y)} on Track.`}
+ if(!f?.ch||f.v)return'';putCharges(c,o,f);return' Its charges are on Track.'}
+const trackOff=(c,o)=>c.tk.own.some(y=>itemsOf(c,y).includes(o)&&offTrack(c,y))?` Its charges are off Track until you ${needsAt(o)?'attune to':'equip'} it again.`:'';
+const trackNew=(c,was)=>c.sh.eq.filter(o=>inUse(o)&&!was.has(gearId(o))).map(o=>trackOn(c,o)).join('');
+// What goes when an item is deleted, unless another item still has it.
+const chargesWith=(c,o)=>c.tk.own.filter(y=>{const L=itemsOf(c,y);return L.includes(o)&&L.length===1});
+function dropCharges(c,L){for(const y of L){unlink(c,y);c.tk.own=c.tk.own.filter(x=>x!==y);c.hide=c.hide.filter(k=>k!=='own:'+idOf(y));c.hid.push('own:'+idOf(y))}}
+const goesToo=o=>chargesWith(ch(),o).length?'Its charges on Track go with it. ':'';
 function unlink(c,o){const g=c.gear.find(g=>g.k===o.g);delete o.g;if(g?.au){c.gear=c.gear.filter(x=>x!==g);delete c.prep['gear:'+g.k]}}
 function linkCharges(c,o,dc){if(!o.sp?.length){unlink(c,o);return}
  let g=c.gear.find(g=>g.k===o.g)||c.gear.find(g=>likeName(g.k,o.n)||likeName(g.n,o.n));
@@ -648,20 +669,20 @@ const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.dr
  shot(v,d){v.shotFor='';v.pfor=blankSel(v);$('shot').click()},
  skip(v){nextRead(v)},
  edit(v){v.queue=[];v.draft=toDraft(spell(v.sel.n));v.err='';v.read=null;v.pg.add=0;v.tab='add'}};
-const DEL={};
+const DEL={};let tracked='';
 const act={...pass,
- attune(v,d){const c=ch(),o=c.sh.eq[d.i],a=statOf(c,'ac');mark(o.at?`No longer attuned to ${o.n}.`:`Attuned to ${o.n}.`);o.at=o.at?0:1;o.ra=1;if(o.at)wear(c,o);o.me=1;v.ft=null;const n=c.sh.eq.filter(x=>x.at).length;if(o.at&&n>attMax(c))undo.t+=` That makes ${n}, and you have ${attMax(c)} attunement slots.`;if(statOf(c,'ac')!==a)undo.t+=` AC is now ${statOf(c,'ac')}.`},
- equip(v,d){const c=ch(),o=c.sh.eq[d.i],a=statOf(c,'ac');mark(o.w?`${o.n} put away.`:`${o.n} equipped.`);if(o.w)o.w=0;else wear(c,o);v.ft=null;if(statOf(c,'ac')!==a)undo.t+=` AC is now ${statOf(c,'ac')}.`},
+ attune(v,d){const c=ch(),o=c.sh.eq[d.i],a=statOf(c,'ac');mark(o.at?`No longer attuned to ${o.n}.`:`Attuned to ${o.n}.`);o.at=o.at?0:1;o.ra=1;if(o.at)wear(c,o);o.me=1;v.ft=null;const n=c.sh.eq.filter(x=>x.at).length;if(o.at&&n>attMax(c))undo.t+=` That makes ${n}, and you have ${attMax(c)} attunement slots.`;undo.t+=o.at?trackOn(c,o):trackOff(c,o);if(statOf(c,'ac')!==a)undo.t+=` AC is now ${statOf(c,'ac')}.`},
+ equip(v,d){const c=ch(),o=c.sh.eq[d.i],a=statOf(c,'ac');mark(o.w?`${o.n} put away.`:`${o.n} equipped.`);if(o.w)o.w=0;else wear(c,o);v.ft=null;if(!needsAt(o))undo.t+=o.w?trackOn(c,o):trackOff(c,o);if(statOf(c,'ac')!==a)undo.t+=` AC is now ${statOf(c,'ac')}.`},
  acm(){const c=ch();mark('Matched to your sheet.');c.sh.acg=gearAc(c,c.abil).v},
  hide(v,d){const c=ch();mark(`${d.n} hidden.`);if(!isHid(d.k))c.hide.push(d.k);if(v.open){v.sel=null;v.open=false}},
  unhide(v,d){const c=ch();undo=null;c.hide=c.hide.filter(k=>k!==d.k)},
  hdel(v,d){const c=ch(),o=hiddenList().find(o=>o.k===d.k),i=d.k.indexOf(':'),K=d.k.slice(0,i),n=d.k.slice(i+1);if(!o)return;mark(`${o.n} deleted.`);c.hide=c.hide.filter(k=>k!==d.k);
   if(K==='spell'){const j=n.lastIndexOf('|'),id=n.slice(0,j);c.prep[id]=(c.prep[id]||[]).filter(x=>x!==n.slice(j+1));return}
-  const L={own:c.tk.own,item:c.tk.items,eq:c.sh.eq,atk:c.sh.atk,feat:c.sh.feat}[K];for(let j=L.length;j--;)if(idOf(L[j])===n){if(K==='own')unlink(c,L[j]);L.splice(j,1)}c.hid.push((K==='eq'?'item':K)+':'+n)},
+  const L={own:c.tk.own,item:c.tk.items,eq:c.sh.eq,atk:c.sh.atk,feat:c.sh.feat}[K];for(let j=L.length;j--;)if(idOf(L[j])===n){if(K==='own')unlink(c,L[j]);const Y=K==='eq'?chargesWith(c,L[j]):[];L.splice(j,1);dropCharges(c,Y)}c.hid.push((K==='eq'?'item':K)+':'+n)},
  // Delete straight from a list. A second thing with the same name stays.
  swd(v,d){const c=ch(),i=d.k.indexOf(':'),K=d.k.slice(0,i),n=d.k.slice(i+1);mark(`${d.n} deleted.`);v.ft=null;
   if(K==='spell'){const j=n.lastIndexOf('|'),id=n.slice(0,j);c.prep[id]=(c.prep[id]||[]).filter(x=>x!==n.slice(j+1));return}
-  const L={own:c.tk.own,item:c.tk.items,eq:c.sh.eq,atk:c.sh.atk,feat:c.sh.feat}[K];if(K==='own')unlink(c,L[d.i]);L.splice(d.i,1);if(!L.some(y=>idOf(y)===n))c.hid.push((K==='eq'?'item':K)+':'+n)},
+  const L={own:c.tk.own,item:c.tk.items,eq:c.sh.eq,atk:c.sh.atk,feat:c.sh.feat}[K];if(K==='own')unlink(c,L[d.i]);const Y=K==='eq'?chargesWith(c,L[d.i]):[];L.splice(d.i,1);dropCharges(c,Y);if(!L.some(y=>idOf(y)===n))c.hid.push((K==='eq'?'item':K)+':'+n)},
  who(v,d){st.cur=+d.i;undo=null;fresh1()},
  cadd(v){undo=null;st.chars.push(blankChar());st.cur=st.chars.length-1;fresh1();v.tab='char'},
  demo(v){undo=null;st.chars.push({...samples()[0],name:'Sample cleric'});st.cur=st.chars.length-1;fresh1()},
@@ -676,10 +697,10 @@ const act={...pass,
   mark(`${r.n} added to ${to==='item'?'Track':'Gear'}.`);const u=undo;v.sub='gear';v.ret='sheet';const L=to==='item'?c.tk.items:c.sh.eq,had=L.find(y=>y.n===r.n)||L.find(y=>sameItem(y.n,r.n));
   if(had){had.q++;had.me=1;u.t=`${to==='item'?'':'That was already in your gear. '}${had.n}: you now have ${had.q}.`;v.tab='sheet';undo=u;return}
   else{v.draft={kind:to,to,n:r.n,q:'1',at:w===2?'1':'0',w:w?'1':'0',ra:String(r.ra),act:r.ac?.t||'',acv:r.ac?String(r.ac.v):'',inc:'0',x:''};act.esave(v)}
-  undo=u;const e=c.sh.eq.at(-1);if(statOf(c,'ac')!==was)undo.t+=` AC is now ${statOf(c,'ac')}.`;const n=c.sh.eq.filter(x=>x.at).length;if(w===2&&n>attMax(c))undo.t+=` That makes ${n} attuned, and you have ${attMax(c)} slots.`;if(to==='eq'){v.ft='eq'+(c.sh.eq.length-1);v.pg['sh:gear']=0}},
+  undo=u;undo.t+=tracked;const e=c.sh.eq.at(-1);if(statOf(c,'ac')!==was)undo.t+=` AC is now ${statOf(c,'ac')}.`;const n=c.sh.eq.filter(x=>x.at).length;if(w===2&&n>attMax(c))undo.t+=` That makes ${n} attuned, and you have ${attMax(c)} slots.`;if(to==='eq'){v.ft='eq'+(c.sh.eq.length-1);v.pg['sh:gear']=0}},
  chg(v,d){const o=ch().tk.own[d.k];spend(v,{o,e:o.sp[d.i]},+d.v)},
  dawn(v,d){const c=ch(),o=c.tk.own[d.k];o.used=Math.min(o.used,ownMax(c,o));mark(`${o.n} regained ${Math.min(o.used,+d.v)}.`);o.used=Math.max(0,o.used-d.v);delete o.due},
- ctrack(v,d){const c=ch(),t=c.tk,o=c.sh.eq[d.i],f=srdItem(o.n),q=fillOf(o.n,f);mark(`${o.n} is on Track, with its charges${f.ch.sp?' and spells':''}.`);let y=t.own.find(y=>likeName(y.n,o.n));if(!y)t.own.push(y={n:o.n,used:0,f:''});Object.assign(y,{max:q.q,f:'',back:q.back,rc:q.rc,sp:f.ch.sp||[],used:Math.min(q.q,y.used||0),me:1});linkCharges(c,y,q.dc);c.hide=c.hide.filter(k=>k!=='own:'+idOf(y));v.tab='track';v.ft=null},
+ ctrack(v,d){const c=ch(),o=c.sh.eq[d.i],f=srdItem(o.n);mark(`${o.n} is on Track, with its charges${f.ch.sp?' and spells':''}.${inUse(o)?'':` They show once you ${needsAt(o)?'attune to':'equip'} it.`}`);const y=putCharges(c,o,f);c.hide=c.hide.filter(k=>k!=='own:'+idOf(y));if(inUse(o))v.tab='track';v.ft=null},
  ritual(v){const s=spell(v.sel.n);mark(`${s.n} cast as a ritual.`);running(s,s.l,v.drop)},
  quick(v){const s=spell(v.sel.n);mark(`${s.n} cast as a quick ritual.`);ch().freeUsed.quick=1;running(s,s.l,v.drop)},
  keep(){ch().used[undo.keep-1]--;undo=null},
@@ -713,7 +734,7 @@ const act={...pass,
  eclear(v){const t=ch().tk;if(v.draft.kind==='lim'){mark(`${v.draft.n} is back to the usual number of uses.`);delete ch().lim[v.draft.k];v.tab=v.ret;return}mark(`${v.draft.k} follows the rules again.`);delete t.ovr[v.draft.k];v.tab=v.ret},
  edel(v){const c=ch(),d=v.draft,t=c.tk,s=c.sh,K=d.kind;const L={own:t.own,item:t.items,eq:s.eq,atk:s.atk,feat:s.feat,mod:c.mods,def:c.defs}[K];
   if(K==='src'){DEL.grm(v,{i:c.gear.findIndex(g=>g.k===d.k)});v.sel=null;v.open=false}
-  else if(K==='lim'){mark(`${d.n} hidden.`);c.hide.push('spell:'+d.k)}else if(K==='use'){mark(`${d.k} hidden.`);c.hide.push('use:'+d.k)}else{const o=L[d.k];mark(`${o.n||'Defense'} deleted.`);if(K==='own')unlink(c,o);L.splice(d.k,1);if(!/^(mod|def)$/.test(K))c.hid.push((K==='item'||K==='eq'?'item':K)+':'+(o.o||o.n))}v.ft=null;v.tab=v.ret},
+  else if(K==='lim'){mark(`${d.n} hidden.`);c.hide.push('spell:'+d.k)}else if(K==='use'){mark(`${d.k} hidden.`);c.hide.push('use:'+d.k)}else{const o=L[d.k];mark(`${o.n||'Defense'} deleted.`);if(K==='own')unlink(c,o);const Y=K==='eq'?chargesWith(c,o):[];L.splice(d.k,1);dropCharges(c,Y);if(!/^(mod|def)$/.test(K))c.hid.push((K==='item'||K==='eq'?'item':K)+':'+(o.o||o.n))}v.ft=null;v.tab=v.ret},
  esave(v){const c=ch(),d=v.draft,t=c.tk,s=c.sh,K=d.kind,n=String(d.n||'').trim().slice(0,200),bad=x=>{v.err=x;v.pg.edit=0},q=+String(d.q).replace('−','-').trim(),whole=Number.isInteger(q)&&String(d.q).trim()!==''&&q<=9999;undo=null;
   if(!n&&K!=='def'&&K!=='sub'&&!(K==='src'&&d.dest))return bad('Give it a name.');
   // o keeps the name on the D&D Beyond sheet, so an import still recognises something that was renamed.
@@ -746,7 +767,7 @@ const act={...pass,
  short(){const c=ch(),t=c.tk;mark('Short rest taken.');c.pactUsed=0;
   for(const f of feats5(c))if(f.back&&t.use[f.key])t.use[f.key]=f.back==='all'?0:Math.max(0,Math.min(f.max,t.use[f.key])-f.back);
   for(const o of t.own)if(o.back==='short')o.used=0;for(const k in c.freeUsed)if(freeBack(c,k)==='short')delete c.freeUsed[k];t.on=t.on.filter(o=>!/round|minute|1 hour/i.test(o.d))},
- long(){mark('Long rest. HP, slots and hit dice are back.');const c=ch(),t=c.tk;t.cur=null;t.tmp=t.ok=t.bad=0;t.hd={};t.use={};const R=[];for(const o of t.own)if(o.back&&o.back!=='level'){const q=o.back==='long'&&o.rc?rollOfText(o.rc):null;if(!q)o.used=0;else if(!q.dice)o.used=Math.max(0,(o.used||0)-q.lo);else if(o.used>0){o.due=1;R.push(o.n)}}if(R.length)undo.t+=` Roll for the charges of ${R.join(' and ')}.`;{const m=maxHp(c);t.mh=t.mh.filter(o=>o.stay);if(m!==maxHp(c))undo.t+=` Your max HP is ${mhSum(c)?'now':'back to'} ${maxHp(c)}.`;const L=t.mh.filter(o=>!o.off&&(o.v||o.roll)).map(o=>o.n);if(L.length)undo.t+=` Still counting for max HP: ${L.join(', ')}. Tap End when it is over.`}t.on=t.on.filter(o=>/24 hour|day|dispel/i.test(o.d));c.pactUsed=0;c.used.fill(0);c.arcUsed={};for(const k in c.freeUsed)if(/^(short|long)$/.test(freeBack(c,k)))delete c.freeUsed[k];c.con=[]},
+ long(){mark('Long rest. HP, slots and hit dice are back.');const c=ch(),t=c.tk;t.cur=null;t.tmp=t.ok=t.bad=0;t.hd={};t.use={};const R=[];for(const o of t.own)if(o.back&&o.back!=='level'){const q=o.back==='long'&&o.rc?rollOfText(o.rc):null;if(!q)o.used=0;else if(!q.dice)o.used=Math.max(0,(o.used||0)-q.lo);else if(o.used>0){o.due=1;if(!offTrack(c,o))R.push(o.n)}}if(R.length)undo.t+=` Roll for the charges of ${R.join(' and ')}.`;{const m=maxHp(c);t.mh=t.mh.filter(o=>o.stay);if(m!==maxHp(c))undo.t+=` Your max HP is ${mhSum(c)?'now':'back to'} ${maxHp(c)}.`;const L=t.mh.filter(o=>!o.off&&(o.v||o.roll)).map(o=>o.n);if(L.length)undo.t+=` Still counting for max HP: ${L.join(', ')}. Tap End when it is over.`}t.on=t.on.filter(o=>/24 hour|day|dispel/i.test(o.d));c.pactUsed=0;c.used.fill(0);c.arcUsed={};for(const k in c.freeUsed)if(/^(short|long)$/.test(freeBack(c,k)))delete c.freeUsed[k];c.con=[]},
  cid(v,d){const c=ch(),k=c.classes[d.i],ids=Object.keys(CLASSES).filter(x=>x===k.id||!c.classes.some(y=>y.id===x));undo=null;k.id=ids[(ids.indexOf(k.id)+ +d.d+ids.length)%ids.length];k.sub='';delete k.subn;delete k.alw},
  clv(v,d){const c=ch(),k=c.classes[d.i],n=k.lv+ +d.d;undo=null;if(n>=1&&(d.d<0||totalLevel(c)<20))k.lv=n},
  spc(v,d){const s=ch().species;undo=null;delete s.nm;s.id=cyc(Object.keys(SPECIES),s.id,d.d);s.lin=Object.keys(SPECIES[s.id].lins||{})[0]||'';elf()},
@@ -783,27 +804,28 @@ const act={...pass,
   if(k&&!at&&!was&&can(k,s)){const[a,b]=count(k,kind(k,s));if(a<b)(c.prep[k.id]??=[]).push(n)}
   if(v.queue?.length){nextRead(v);return}
   v.read=null;v.tab='choose';if(k){v.cc=k.id;v.cls=[l];v.sel={n,c:k.id};v.open=true}}};
+{const f=act.esave;act.esave=(v,d)=>{const c=ch(),was=usedIds(c);tracked='';f(v,d);tracked=trackNew(c,was)}}
 // Anything called Delete asks first.
 let yes=null;
 function ask(n,why,go,verb='Delete'){yes=go;const q=verb==='Delete'?`Delete ${esc(n)}?`:esc(n);$('report').innerHTML=`<div role="alertdialog" aria-label="${q}"><h2>${q}</h2><p>${esc(why)}</p><button id="rep-y">${verb}</button><button id="rep-x">${verb==='Delete'?'Keep it':'Cancel'}</button></div>`;$('report').hidden=false;$('rep-x').focus({preventScroll:true})}
 const UNDO='You can tap Undo right after, but not later.';
 for(const[k,q]of Object.entries({
  cdel:(v,d)=>[st.chars[d.i].name||label(st.chars[d.i]),'Its hit points, spells, gear, notes and changes go with it. '+UNDO],
- edel:v=>/^(use|lim)$/.test(v.draft.kind)?null:[({own:ch().tk.own,item:ch().tk.items,eq:ch().sh.eq,atk:ch().sh.atk,feat:ch().sh.feat,mod:ch().mods,def:ch().defs,src:{[v.draft.k]:{n:v.draft.kind==='src'?ch().gear.find(g=>g.k===v.draft.k)?.n:''}}}[v.draft.kind][v.draft.k]).n||'this defense',(v.draft.kind==='src'?'Its spells go with it. ':'')+UNDO],
+ edel:v=>/^(use|lim)$/.test(v.draft.kind)?null:[({own:ch().tk.own,item:ch().tk.items,eq:ch().sh.eq,atk:ch().sh.atk,feat:ch().sh.feat,mod:ch().mods,def:ch().defs,src:{[v.draft.k]:{n:v.draft.kind==='src'?ch().gear.find(g=>g.k===v.draft.k)?.n:''}}}[v.draft.kind][v.draft.k]).n||'this defense',(v.draft.kind==='src'?'Its spells go with it. ':v.draft.kind==='eq'?goesToo(ch().sh.eq[v.draft.k]):'')+UNDO],
  grm:(v,d)=>[ch().gear[d.i].n,'Its spells go with it. '+UNDO],
  frm:(v,d)=>[ch().feats[d.i].id,'Its spells go with it. '+UNDO],
  rm:(v,d)=>{const k=ch().classes[d.i].id;return[k==='non-caster'?'this class':cap(k),'Its levels and prepared spells go with it. '+UNDO]},
  reset:()=>APP?['Go back to the last import?','This undoes everything you changed or added on this character since then, and refills it. '+UNDO,'Go back']:null,
  mdel:(v,d)=>[ch().mods[d.i].n,UNDO],
  ddel:(v,d)=>[ch().defs[d.i].to.join(', '),UNDO],
- swd:(v,d)=>[d.n,UNDO],
- hdel:(v,d)=>{const o=hiddenList().find(o=>o.k===d.k);return o&&[o.n,UNDO]},
+ swd:(v,d)=>[d.n,(d.k.startsWith('eq:')?goesToo(ch().sh.eq[d.i]):'')+UNDO],
+ hdel:(v,d)=>{const o=hiddenList().find(o=>o.k===d.k);return o&&[o.n,(o.K==='eq'?goesToo(ch().sh.eq.find(y=>'eq:'+idOf(y)===o.k)):'')+UNDO]},
  del:v=>[v.sel.n,'It is deleted for every character. '+UNDO]})){const f=DEL[k]=act[k];act[k]=(v,d)=>{const w=q(v,d),D={...d};if(!w)return f(v,D);ask(w[0],w[1],()=>{f(v,D);all()},w[2])}}
 document.addEventListener('click',e=>{
  if(yes&&!$('report').hidden&&!e.target.closest('#report')){yes=null;$('report').hidden=true;return}
  const b=e.target.closest('button');if(!b||!SP.length)return;const d=b.dataset;
  if(d.char){st.cur=+d.char;undo=null;fresh1();return all()}
- if(d.coinp){ch().sh.coin[d.coinp]=+d.v;for(const x of b.parentNode.querySelectorAll('button'))x.setAttribute('aria-pressed',x===b);return all()}
+ if(d.coinp){const k=d.coinp;if(k.startsWith('item:')){const o=ch().tk.items.find(o=>'item:'+idOf(o)===k);if(o)o.q=+d.v}else ch().sh.coin[k]=+d.v;for(const x of b.parentNode.querySelectorAll('button'))x.setAttribute('aria-pressed',x===b);return all()}
  if(b.id==='rep-y'){const f=yes;yes=null;$('report').hidden=true;f?.();return}
  if(b.id==='rep-x'){yes=null;if($('rep-t')){shots++;SHOT.stop()}$('report').hidden=true;return}
  if(b.id==='drop'){if(b.dataset.sure){st.chars.splice(st.cur,1);st.cur=0;undo=null;fresh1();$('report').hidden=true;delete b.dataset.sure;b.textContent='Remove imported character';all()}else{b.dataset.sure=1;b.textContent='Tap again to remove'}return}
