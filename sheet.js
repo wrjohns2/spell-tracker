@@ -77,6 +77,20 @@ const plainTitle=n=>n.replace(/,? \+1.*$/,'');
 const rollOfText=t=>{t=String(t||'').replace(/[−–]/g,'-').trim();if(/^\d+$/.test(t))return{lo:+t,hi:+t};const m=/^(\d*)d(\d+)\s*(?:([+-])\s*(\d+))?$/i.exec(t);if(!m)return null;const n=+(m[1]||1),b=m[4]?(m[3]==='-'?-1:1)*m[4]:0;return n<1||n>20||m[2]<2||m[2]>100?null:{lo:Math.max(0,n+b),hi:Math.max(0,n*m[2]+b),dice:1}};
 // The spells of an item with charges, one per line: "Cure Wounds 1-4", "Fireball 5 (level 5)".
 const chargeText=L=>(L||[]).map(([n,a,b,l])=>`${n} ${a===b?a:a+'-'+b}${l?` (level ${l})`:''}`).join('\n');
+// The free text for the very item the player has: of a kind with variants, only its own row, paragraph and rarity.
+function itemText(n){const f=srdItem(n);if(!f)return null;let{m,x}=f,t=f.n;const RAR=/\b(?:Common|Uncommon|Rare|Very Rare|Legendary|Artifact)\b/,plus=/\+\s?(\d)/.exec(n);
+ if(f.p&&plus){const q=new RegExp(`((?:Very )?[A-Z][a-z]+) \\(\\+${plus[1]}\\)`).exec(m);if(q){t=n;m=m.replace(/(?:(?:Uncommon|Rare|Very Rare|Legendary) \(\+\d\)(?:,? or |, )?)+/,q[1])}return{n:t,m,x}}
+ if(!f.v)return{n:t,m,x};
+ const K=f.v.map(itemKey),me=itemKey(n),same=K[0].filter(w=>K.every(k=>k.includes(w))),own=k=>k.filter(w=>!same.includes(w)),sub=(a,b)=>a.length>0&&a.every(w=>b.includes(w));
+ let i=K.findIndex(k=>k.join()===me.join());if(i<0&&f.b)K.forEach((k,j)=>{if(sub(k,me)&&(i<0||k.length>K[i].length))i=j});if(i<0)return{n:t,m,x};
+ // The one label that names this variant. If that is not clear, everything stays.
+ const mine=own(K[i]),pick=L=>{const R=L.map(l=>own(itemKey(l))),eq=R.flatMap((k,j)=>k.join()===mine.join()?[j]:[]),A=eq.length?eq:R.flatMap((k,j)=>sub(k,mine)||sub(mine,k)?[j]:[]);return A.length===1?A[0]:-1},plain=h=>h.replace(/<[^>]+>/g,'').trim();
+ t=f.v[i];let rare='';
+ x=x.replace(/<table>[\s\S]*?<\/table>/g,T=>{const R=(T.match(/<tr>[\s\S]*?<\/tr>/g)||[]).map(r=>(r.match(/<t[hd][^>]*>[\s\S]*?<\/t[hd]>/g)||[]));if(R.length<3)return T;const roll=/^\d*d\d+$/.test(plain(R[0][0]))?1:0,j=pick(R.slice(1).map(c=>plain(c[roll]||'')));if(j<0)return T;
+  const c=R[0].findIndex(h=>plain(h)==='Rarity');if(c>=0)rare=plain(R[j+1][c]);return'<table>'+[R[0],R[j+1]].map(r=>'<tr>'+r.slice(roll).join('')+'</tr>').join('')+'</table>'});
+ const B=x.match(/<(p|table|ul|ol|h\d)\b[\s\S]*?<\/\1>/g)||[],L=B.map(b=>/^<p><b>([^<]*?) \(([^)]*)\)\.<\/b>/.exec(b)),at=L.flatMap((l,j)=>l?[j]:[]);
+ if(at.length===f.v.length){const j=pick(at.map(k=>L[k][1]));if(j>=0){rare=L[at[j]][2]||rare;x=B.filter((b,k)=>k<at[0]||b.startsWith('<table')||k>=at[j]&&k<(at[j+1]??B.length)).join('')}}
+ if(RAR.test(rare))m=m.replace(/Rarity Varies/i,rare);return{n:t,m,x}}
 // Two spellings of one item: "+1 Shield" and "Shield, +1", or "Flame Tongue Longsword" and "Flame Tongue (Longsword)". A different bonus or variant is a different item.
 const itemKey=n=>n.toLowerCase().replace(/[’‘']/g,'').replace(/\s*\+\s*(?=\d)/g,' +').replace(/[^a-z0-9+]+/g,' ').split(' ').filter(w=>w&&!/^(of|the|a|an|and|armor)$/.test(w)).map(w=>w.length>3?w.replace(/s$/,''):w).sort();
 function sameItem(a,b){const A=itemKey(a),B=itemKey(b);if(!A.length||!B.length)return a===b;const flat=n=>n.toLowerCase().replace(/[^a-z0-9+]/g,'');if(A.join()===B.join()||flat(a)===flat(b))return true;
@@ -166,4 +180,4 @@ function readSheetStats(fields,F,ch){
  for(const[k,v]of fields){const m=/^spellcastingclass(\d+)$/.exec(k);if(!m)continue;const c=ch.classes.find(c=>v.toLowerCase().includes(c.id));if(!c||!CLASSES[c.id].ab)continue;
   const at=profBonus(ch)+(ch.abil[CLASSES[c.id].ab]||0),dc=signed(F['spellsavedc'+m[1]]),hit=signed(F['spellatkbonus'+m[1]]);
   if(dc&&Math.abs(dc-8-at)<=5&&dc!==8+at)s.val['sdc:'+c.id]=dc-8-at;if(hit!==undefined&&Math.abs(hit-at)<=5&&hit!==at)s.val['satk:'+c.id]=hit-at}}
-if(typeof module!=='undefined')module.exports={srdItem,findItems,pickedItem,setItems:x=>{ITEMS=x},rollOfText,readCharges,chargeText,abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
+if(typeof module!=='undefined')module.exports={itemText,srdItem,findItems,pickedItem,setItems:x=>{ITEMS=x},rollOfText,readCharges,chargeText,abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
