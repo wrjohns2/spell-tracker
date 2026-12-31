@@ -20,13 +20,14 @@ const CLASSES={
  ...Object.fromEntries(['barbarian','fighter','monk','rogue'].map(id=>[id,{type:'none',cant:()=>0,prep:null,always:{},subs:{}}])),
  'non-caster':{type:'none',cant:()=>0,prep:null,always:{},subs:{}}};
 // Eldritch Knights and Arcane Tricksters cast like a wizard, at a third of their level. Alone they round up, as their own tables do; with another caster they round down.
-CLASSES.fighter.subs={'Eldritch Knight':{}};CLASSES.rogue.subs={'Arcane Trickster':{3:['Mage Hand']}};
+CLASSES.fighter.subs={'Eldritch Knight':{}};CLASSES.rogue.subs={'Arcane Trickster':{3:['Mage Hand']}};CLASSES.monk.subs={'Warrior of the Mystic Arts':{}};
+const isMystic=c=>c.id==='monk'&&/mystic arts/i.test(c.sub||c.subn||'')&&!(c.cast&&!c.sub);
 const THIRD={ab:'Intelligence',type:'third',cant:l=>l>=10?3:2,prep:[0,0,3,4,4,4,5,6,6,7,8,8,9,10,10,11,11,11,12,13]};
 // Spell names an artificer can choose from. The ones missing from the free rules show once the player adds them.
 const ARTIFICER="Acid Splash;Dancing Lights;Elementalism;Fire Bolt;Guidance;Light;Mage Hand;Message;Poison Spray;Prestidigitation;Ray of Frost;Resistance;Shocking Grasp;Spare the Dying;Thorn Whip;Thunderclap;True Strike;Alarm;Cure Wounds;Detect Magic;Disguise Self;Expeditious Retreat;Faerie Fire;False Life;Feather Fall;Grease;Identify;Jump;Longstrider;Purify Food and Drink;Sanctuary;Aid;Alter Self;Arcane Lock;Arcane Vigor;Blur;Continual Flame;Darkvision;Dragon's Breath;Enhance Ability;Enlarge/Reduce;Heat Metal;Homunculus Servant;Invisibility;Lesser Restoration;Levitate;Magic Mouth;Magic Weapon;Protection from Poison;Rope Trick;See Invisibility;Spider Climb;Web;Blink;Create Food and Water;Dispel Magic;Elemental Weapon;Fly;Glyph of Warding;Haste;Protection from Energy;Revivify;Water Breathing;Water Walk;Arcane Eye;Fabricate;Freedom of Movement;Leomund's Secret Chest;Mordenkainen's Faithful Hound;Mordenkainen's Private Sanctum;Otiluke's Resilient Sphere;Stone Shape;Stoneskin;Summon Construct;Animate Objects;Bigby's Hand;Circle of Power;Creation;Greater Restoration;Wall of Stone".split(';');
 // A homebrew subclass can cast too (cast), with its own list (cl) and ability (ca).
-const canCast=c=>/^(fighter|rogue|barbarian|monk)$/.test(c.id),isThird=c=>!c.ex&&c.lv>=3&&(!!c.cast&&!c.sub&&canCast(c)||c.id==='fighter'&&/eldritch knight/i.test(c.sub||c.subn||'')||c.id==='rogue'&&/arcane trickster/i.test(c.sub||c.subn||''));
-const castAs=c=>isThird(c)?{...THIRD,ab:!c.sub&&c.ca||THIRD.ab}:CLASSES[c.id],listId=c=>isThird(c)?!c.sub&&c.cl||'wizard':c.id;
+const canCast=c=>/^(fighter|rogue|barbarian|monk)$/.test(c.id),isThird=c=>!c.ex&&c.lv>=3&&(!!c.cast&&!c.sub&&canCast(c)||c.id==='fighter'&&/eldritch knight/i.test(c.sub||c.subn||'')||isMystic(c)||c.id==='rogue'&&/arcane trickster/i.test(c.sub||c.subn||''));
+const castAs=c=>isThird(c)?{...THIRD,ab:isMystic(c)?'Wisdom':!c.sub&&c.ca||THIRD.ab}:CLASSES[c.id],listId=c=>isThird(c)?isMystic(c)?'sorcerer':!c.sub&&c.cl||'wizard':c.id;
 const SLOTS=['2','3','42','43','432','433','4331','4332','43331','43332','433321','433321','4333211','4333211','43332111','43332111','433321111','433331111','433332111','433332211'];
 const half=n=>Math.ceil(n/2);
 const totalLevel=ch=>ch.classes.reduce((t,c)=>t+c.lv,0);
@@ -163,4 +164,4 @@ function usesOf(text,ch){
  const v=Math.floor(sum());return i>=T.length&&Number.isFinite(v)?v:null}
 const cantripTier=ch=>{const t=totalLevel(ch);return t>=17?3:t>=11?2:t>=5?1:0};
 const needsConc=(s,k)=>!!s.con&&!(s.n==='Bestow Curse'&&k>=5)&&!(s.n==='Major Image'&&k>=4);
-if(typeof module!=='undefined')module.exports={INT_WIS_CHA,listsFor,SPECIES,FEATS,extraSources,freeCasts,groupFor,CLASSES,castAs,isThird,canCast,ARTIFICER,listId,spellSlots,pact,maxSpell,arcana,alwaysPrepared,castOptions,defaultOption,effect,cantripTier,needsConc,profBonus,totalLevel,hitDice,guessHp,features,hurt,usesOf,freeBack};
+if(typeof module!=='undefined')module.exports={INT_WIS_CHA,listsFor,SPECIES,FEATS,extraSources,freeCasts,groupFor,CLASSES,castAs,isThird,isMystic,canCast,ARTIFICER,listId,spellSlots,pact,maxSpell,arcana,alwaysPrepared,castOptions,defaultOption,effect,cantripTier,needsConc,profBonus,totalLevel,hitDice,guessHp,features,hurt,usesOf,freeBack};

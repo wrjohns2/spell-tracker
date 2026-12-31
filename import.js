@@ -44,7 +44,7 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
  // A subclass from outside the free rules: its name, and for a fighter or rogue with spells of its own, that it casts.
  const all0=fields.filter(([k])=>/^(featurestraits|actions)/.test(k)).map(x=>x[1]).join('\n').replace(/[’‘]/g,"'");
  for(const c of classes){if(c.id==='artificer'&&c.lv>=3){const n=['Alchemist','Armorer','Artillerist','Battle Smith','Cartographer'].find(n=>new RegExp('(^|[^a-z])'+n+'([^a-z]|$)','i').test(all0+'\n'+fields.filter(([k])=>/^spellsource/.test(k)).map(x=>x[1]).join('\n')));if(n)c.subn=n}
-  if(canCast(c)&&c.lv>=3&&!/eldritch knight|arcane trickster/i.test(all0)&&fields.some(([k,v])=>/^spellsource/.test(k)&&v.trim().toLowerCase()===c.id)){Object.assign(c,{cast:1,cl:'wizard',ca:'Intelligence',subn:'Spellcaster'});check.push(`The sheet lists ${c.id} spells, so the subclass is set to one-third casting with Intelligence, from the wizard list. Change that on the Character tab, under Edit Spellcaster.`)}}
+  if(canCast(c)&&c.lv>=3&&!/eldritch knight|arcane trickster|warrior of the mystic arts/i.test(all0)&&fields.some(([k,v])=>/^spellsource/.test(k)&&v.trim().toLowerCase()===c.id)){Object.assign(c,{cast:1,cl:'wizard',ca:'Intelligence',subn:'Spellcaster'});check.push(`The sheet lists ${c.id} spells, so the subclass is set to one-third casting with Intelligence, from the wizard list. Change that on the Character tab, under Edit Spellcaster.`)}}
  if(!classes.length&&!other)throw oops('No class and level were found in this sheet.');
  if(other)classes.push({id:'non-caster',lv:other,sub:''});
  const abil={};for(const[A,k]of[['Intelligence','int'],['Wisdom','wis'],['Charisma','cha']]){
@@ -63,11 +63,11 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
  ch.name=(F.charactername||'').slice(0,40)||'Imported';
  const top=INT_WIS_CHA.reduce((a,b)=>abil[b]>abil[a]?b:a);
  // subclass
- const SUB={'Life Domain':/life domain/i,'Oath of Devotion':/oath of devotion/i,Draconic:/draconic (sorcery|bloodline)/i,'Eldritch Knight':/eldritch knight/i,'Arcane Trickster':/arcane trickster/i,Fiend:/(^|[^a-z])(the )?fiend( patron)?([^a-z]|$)/i};
+ const SUB={'Life Domain':/life domain/i,'Oath of Devotion':/oath of devotion/i,Draconic:/draconic (sorcery|bloodline)/i,'Eldritch Knight':/eldritch knight/i,'Arcane Trickster':/arcane trickster/i,'Warrior of the Mystic Arts':/warrior of the mystic arts/i,Fiend:/(^|[^a-z])(the )?fiend( patron)?([^a-z]|$)/i};
  for(const c of classes){const subs=Object.keys(CLASSES[c.id].subs);if(c.lv<3||!subs.length)continue;
   if(c.id==='druid'){if(/circle of the land/i.test(text)){c.sub=subs.map(s=>[s,Object.values(CLASSES.druid.subs[s]).flat().filter(n=>names.has(n)).length]).sort((a,b)=>b[1]-a[1])[0][0];check.push(`Circle of the Land: set to ${c.sub.slice(6)}. Change it on the Character tab if your land differs.`)}}
   else c.sub=subs.find(s=>SUB[s].test(text))||'';
-  if(!c.sub&&!/fighter|rogue/.test(c.id)&&!c.subn)check.push(`The ${c.id} subclass is not one of the free-rules ones. Its extra spells are taken from the sheet. You can name it on the Character tab.`)}
+  if(!c.sub&&!/fighter|rogue|monk/.test(c.id)&&!c.subn)check.push(`The ${c.id} subclass is not one of the free-rules ones. Its extra spells are taken from the sheet. You can name it on the Character tab.`)}
  // species and lineage
  const race=F.race||'',sid=Object.keys(SPECIES).find(s=>s!=='Other species'&&new RegExp('(^|[^a-z])'+s+'([^a-z]|$)','i').test(race.replace(/half-?\s?(elf|orc)/i,'')));
  if(race.trim()&&(!sid||race.trim().toLowerCase()!==sid.toLowerCase()))ch.species.nm=race.trim().slice(0,40);
