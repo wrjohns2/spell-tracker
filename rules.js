@@ -31,7 +31,9 @@ function pact(ch){const w=ch.classes.find(c=>c.id==='warlock');if(!w)return{n:0,
 const maxSpell=c=>({full:Math.min(9,half(c.lv)),half:half(half(c.lv)),pact:Math.min(5,half(c.lv)),none:0})[CLASSES[c.id].type];
 const arcana=c=>c.id==='warlock'?[6,7,8,9].filter(l=>c.lv>=2*l-1):[];
 function alwaysPrepared(c){if(c.ex)return Object.keys(c.fixed);const k=CLASSES[c.id],out=[];
- for(const t of[k.always,k.subs[c.sub]||{}])for(const l in t)if(c.lv>=l)out.push(...t[l]);return out}
+ for(const t of[k.always,k.subs[c.sub]||{}])for(const l in t)if(c.lv>=l)out.push(...t[l]);
+ // What the player lists for a subclass that is not in the free rules.
+ for(const n of!c.sub&&c.alw||[])if(!out.includes(n))out.push(n);return out}
 const listsFor=c=>c.id==='bard'&&c.lv>=10?['bard','cleric','druid','wizard']:[c.id];
 // Species, feats and features that give spells. Free casts come back on a long rest.
 const INT_WIS_CHA=['Intelligence','Wisdom','Charisma'];

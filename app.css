@@ -7,9 +7,9 @@ body{margin:0;color:#f3eee6;color-scheme:dark;font:16px/1.5 "Atkinson Hyperlegib
 button{font:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 :is(button,input,textarea,select,a,.btn):focus-visible{outline:3px solid #f3eee6;outline-offset:2px}
 /* the device screen */
-.scr{--bg:#ecebe3;--ink:#111;--sel:#111;--selt:#ecebe3;--line:#111;--soft:#ecebe3;--hot:#111;--ok:#111;
+.scr{--bg:#ecebe3;--ink:#111;--sel:#111;--selt:#ecebe3;--line:#111;--soft:#ecebe3;--hot:#111;--ok:#111;--no:#111;--p1:#111;--p2:#111;--p3:#111;
  background:var(--bg);color:var(--ink);color-scheme:light;display:flex;flex-direction:column;font-size:16px;line-height:1.38;overflow:hidden}
-.app .scr{--bg:#17141d;--ink:#f3eee6;--sel:#e8b04a;--selt:#17141d;--line:#5d5668;--soft:#26212f;--hot:#ffb3a0;--ok:#7ddc8f;color-scheme:dark}
+.app .scr{--bg:#17141d;--ink:#f3eee6;--sel:#e8b04a;--selt:#17141d;--line:#5d5668;--soft:#26212f;--hot:#ffb3a0;--ok:#7ddc8f;--no:#ff8f86;--p1:#6cc3ff;--p2:#ffc94d;--p3:#b9a8e8;color-scheme:dark}
 .scr button{background:var(--bg);color:inherit;border:1.5px solid var(--line);border-radius:6px;min-height:44px;padding:2px 10px;line-height:1.15}
 .scr button[aria-pressed=true],.scr button[aria-current=page],.scr .go{background:var(--sel);color:var(--selt);border-color:var(--sel);font-weight:700}
 .scr button:disabled{border-style:dashed;font-weight:400;background:var(--bg);color:inherit;cursor:default}
@@ -40,7 +40,7 @@ nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:2px solid var(--
 .bx i{width:26px;height:26px;border:2px solid var(--ink);border-radius:4px;display:grid;place-items:center;font-style:normal;font-weight:700;line-height:1}
 .bx[aria-checked=true] i{background:var(--sel);color:var(--selt);border-color:var(--sel)}
 .bx:disabled i{border-style:dashed}
-.seg{display:flex;flex-wrap:wrap;gap:5px}.seg button{flex:1 0 40px;padding:2px 4px}
+.seg{display:flex;flex-wrap:wrap;gap:5px}.seg button{flex:1 0 40px;padding:2px 4px}.seg.two button{flex:1 0 40%}
 dl{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;margin:6px 0;font-size:15px}dt{font-weight:700}dd{margin:0}
 .box{border:2px solid var(--ink);border-radius:8px;padding:8px 10px;margin:8px 0;break-inside:avoid;background:var(--soft)}
 .fxr{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.fxr b{font-size:21px;line-height:1.2;text-align:right}.fxr b.lg{font-size:16px}
@@ -85,13 +85,14 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 .pickn button{flex:1 0 30%!important}.qty{min-width:44px;text-align:right}.slots .hit{flex:0 0 38%;text-align:right}.hit b{font-size:20px}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;break-inside:avoid}.tiles.three{grid-template-columns:repeat(3,1fr);padding-top:6px}.scr .tile,.scr .ab button{padding:6px 2px;display:block;text-align:center}.tile b{display:block;font-size:25px;line-height:1.15}.tile small,.ab small{font-size:12.5px;font-weight:400;white-space:nowrap}.dot{color:var(--hot);font-style:normal}
 .abs{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;padding-top:6px;break-inside:avoid}.scr .ab button{width:100%;min-height:52px}.ab button+button{margin-top:4px}.ab b{display:block;font-size:19px}
-.sk{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}.scr .sk button{display:flex;justify-content:space-between;align-items:center;gap:6px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:2px 0;text-align:left;font-size:15px}.sk small{display:block;font-size:12.5px}.sk b{font-size:18px}
+.sk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}.scr .sk button{display:flex;justify-content:space-between;align-items:center;gap:6px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:2px 0;text-align:left;font-size:15px}.sk small{display:block;font-size:12.5px}.sk b{font-size:18px}
 .coins{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding-top:6px}.pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .ft{border-bottom:1px solid var(--line)}.scr .ft>button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;padding:4px 0;text-align:left}.ft>div{padding-bottom:10px}.tot{border-top:1.5px solid var(--line);margin-top:4px;padding-top:4px}
 .scr nav button{padding-inline:2px}
 .msg.cons{display:block}.cons>div{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}.scr .cons button{padding:2px 9px;flex:0 1 auto}.cons button span{opacity:.75;margin-left:4px}.cons>span{flex:none}
 .cnt1{display:flex;align-items:center;gap:8px;padding-top:6px}.cnt1 span{flex:1}.scr .cnt1 button{flex:none;padding:0 12px;font-size:14px;min-height:38px}
 .att{color:var(--ok);font-weight:700}h3 .att{margin-left:6px;font-size:13.5px}.nmb small.att{font-weight:700;font-size:14px}.eqx{padding:8px 0 12px;border-bottom:1px solid var(--line)}.scr .eqx button{width:100%}
+.nw,.scr .sk b{white-space:nowrap}.sk button>span{white-space:normal;min-width:0;line-height:1.25}.sk button>b{flex:none}.ab3{font-style:normal;font-size:12.5px}.pf{font-style:normal;font-weight:700;white-space:nowrap}.pf.full{color:var(--p1)}.pf.ex{color:var(--p2)}.pf.half{color:var(--p3)}.bad{color:var(--no)}.scr .slots b span{flex:none}.adv,.dis{display:inline-block;min-width:19px;padding:0 4px;border-radius:4px;font:700 14px/19px inherit;font-size:14px;line-height:19px;font-weight:700;font-style:normal;text-align:center;vertical-align:2px;text-decoration:none;color:#fff;background:#1f7a3a}.dis{background:#b3261e}
 .foot{flex:none;border-top:1px solid var(--line);padding:8px 0}.foot .act{margin:0}
 [data-h]{position:relative;touch-action:pan-y}[data-h] button{-webkit-touch-callout:none}.scr [data-h]>.hideb{position:absolute;left:100%;top:0;bottom:0;width:88px;min-height:0;height:auto;margin:0;padding:0 0 0 28px;border:0;border-radius:0;background:#a3271f;color:#fff;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:flex-start}.scr [data-h]>.hideb.lft{left:auto;right:100%;background:#1f7a3a;padding:0 12px 0 0;justify-content:flex-end}
 

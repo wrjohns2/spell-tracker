@@ -5,8 +5,13 @@ const COINS=['CP','SP','EP','GP','PP'];
 const ABOUT={background:'Background',alignment:'Alignment',size:'Size',age:'Age',height:'Height',weight:'Weight',eyes:'Eyes',skin:'Skin',hair:'Hair',faith:'Faith',gender:'Gender',personalitytraits:'Personality',ideals:'Ideals',bonds:'Bonds',flaws:'Flaws',appearance:'Appearance',alliesorganizations:'Allies and organizations',backstory:'Backstory',additionalnotes1:'Notes from D&D Beyond',additionalnotes2:'More notes'};
 // What a bonus can apply to. "save" and "skill" cover every save and every skill.
 const TARGETS={ac:'AC',save:'All saves',init:'Initiative',speed:'Speed',skill:'All skills',hp:'Maximum HP',sdc:'Spell save DC',satk:'Spell attacks',hit:'Weapon attacks',dmg:'Weapon damage'};
+// What advantage or disadvantage can apply to.
+const ROLLS={init:'Initiative',save:'All saves',skill:'All skills',hit:'Weapon attacks',satk:'Spell attacks',conc:'Concentration'};
+const rollKeys=()=>[...Object.keys(ROLLS),...ABIL.map(a=>'save:'+a),...Object.keys(SKILL).map(n=>'skill:'+n)];
+const DEFS={res:['Resistant to','Resistance'],imm:['Immune to','Immunity'],vul:['Vulnerable to','Vulnerability'],adv:['Saves against','Advantage on saves'],dis:['Saves against','Disadvantage on saves']};
+const HARM=['Acid','Bludgeoning','Cold','Fire','Force','Lightning','Necrotic','Piercing','Poison','Psychic','Radiant','Slashing','Thunder'],STATE=['Blinded','Charmed','Deafened','Exhaustion','Frightened','Grappled','Magical sleep','Paralyzed','Petrified','Poisoned','Prone','Restrained','Stunned','Unconscious'];
 const blankSheet=()=>({score:{},prof:{},val:{},at:null,atk:[],eq:[],coin:{},feat:[],about:{},text:{}});
-const statName=k=>TARGETS[k]||k.replace(/^save:(.*)$/,'$1 save').replace(/^pass:/,'Passive ').replace(/^skill:/,'').replace(/^pb$/,'Proficiency bonus');
+const statName=k=>TARGETS[k]||ROLLS[k]||k.replace(/^save:(.*)$/,'$1 save').replace(/^pass:/,'Passive ').replace(/^skill:/,'').replace(/^pb$/,'Proficiency bonus');
 const abilOf=k=>k.startsWith('save:')?k.slice(5):k.startsWith('skill:')||k.startsWith('pass:')?SKILL[k.replace(/^\w+:/,'')]:k==='init'||k==='ac'?'Dexterity':null;
 const profKey=k=>k.startsWith('pass:')?'skill:'+k.slice(5):k;
 const abMod=(c,a)=>c.abil[a]||0;
@@ -18,10 +23,12 @@ function plainStat(c,k,abil=c.abil,prof=c.sh.prof,pb=profBonus(c)){
 // A number from the sheet keeps its extras (armour, items). Later changes to level, abilities or proficiency move it by the same amount.
 function baseStat(c,k){
  const now=plainStat(c,k),v=c.sh.val[k],a=c.sh.at;return v===undefined||!a?now:k==='ac'||k==='speed'?v:v+now-plainStat(c,k,a.abil,a.prof,a.pb)}
-const hits=(m,k)=>m.to.includes(k)||k.startsWith('save:')&&m.to.includes('save')||/^(skill|pass):/.test(k)&&(m.to.includes('skill')||m.to.includes(profKey(k)));
+const hits=(m,k)=>m.to.includes(k)||k.startsWith('save:')&&m.to.includes('save')||/^(skill|pass):/.test(k)&&(m.to.includes('skill')||m.to.includes(profKey(k)))||k==='conc'&&(m.to.includes('save')||m.to.includes('save:Constitution'));
+// 1 for advantage, -1 for disadvantage. One of each cancels out, however many there are.
+const rollOf=(c,k)=>{const on=c.mods.filter(m=>m.on&&hits(m,k));return on.some(m=>m.op==='adv')-on.some(m=>m.op==='dis')};
 function stat5(c,k,base=baseStat(c,k)){
  const on=c.mods.filter(m=>m.on&&hits(m,k)),set=on.filter(m=>m.op==='set').at(-1),add=on.filter(m=>m.op==='add');
- return{base,mods:on,v:(set?set.v:base)+add.reduce((t,m)=>t+m.v,0)}}
+ return{base,mods:on.filter(m=>m.op==='set'||m.op==='add'),v:(set?set.v:base)+add.reduce((t,m)=>t+m.v,0)}}
 const statOf=(c,k)=>stat5(c,k).v;
 const plus=n=>(n<0?'−':'+')+Math.abs(n);
 // "+5" and "1d8+3 Slashing" with the active bonuses worked in.
@@ -67,4 +74,4 @@ function readSheetStats(fields,F,ch){
  for(const[k,v]of fields){const m=/^spellcastingclass(\d+)$/.exec(k);if(!m)continue;const c=ch.classes.find(c=>v.toLowerCase().includes(c.id));if(!c||!CLASSES[c.id].ab)continue;
   const at=profBonus(ch)+(ch.abil[CLASSES[c.id].ab]||0),dc=signed(F['spellsavedc'+m[1]]),hit=signed(F['spellatkbonus'+m[1]]);
   if(dc&&Math.abs(dc-8-at)<=5&&dc!==8+at)s.val['sdc:'+c.id]=dc-8-at;if(hit!==undefined&&Math.abs(hit-at)<=5&&hit!==at)s.val['satk:'+c.id]=hit-at}}
-if(typeof module!=='undefined')module.exports={ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,attackNow,readFeatures,readActions,readSheetStats};
+if(typeof module!=='undefined')module.exports={ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
