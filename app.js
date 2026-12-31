@@ -538,6 +538,7 @@ function amount(t){t=String(t||'').trim();if(!t)return['',[]];if(/^\d+$/.test(t)
 
 /* characters menu, backup (the installed app only) */
 const blankChar=()=>tidy({...mk([{id:'wizard',lv:1,sub:''}],{},{}),name:'New character',abil:{Intelligence:3,Wisdom:0,Charisma:0}});
+const xpOf=v=>v.xp==='rest'?'rest':st.chars[v.xp]?+v.xp:st.cur;
 function vMenu(v){
  const rows=st.chars.map((c,i)=>`<div class="row" data-h="char" data-hn="${esc(c.name||label(c))}" data-l="cdel" data-li="${i}" data-ll="Delete"><button class="nm" data-a="who" data-i="${i}" ${i===st.cur?'aria-pressed="true"':''}><span><b>${esc(c.name||label(c))}</b><small>${esc(label(c))}, ${curHp(c)} of ${maxHp(c)} HP</small></span></button></div>`).join('');
  return (st.chars.length?'<h2>Characters</h2>'+rows:'<h2>Welcome</h2><p>Import the character sheet PDF you export from D&amp;D Beyond, or set a character up by hand.</p>')+
@@ -545,6 +546,9 @@ function vMenu(v){
  <p>After you level up, import again. The same character is updated, and your current HP, spent uses and notes stay.</p>
  <h3>Backup</h3><p style="padding-top:6px">Everything is kept only on this device. Save a backup now and then, or to move to another device.</p>
  ${st.saved?`<p>Last backup: ${esc(new Date(st.saved).toLocaleDateString())}</p>`:''}<div class="act half"><button data-a="bsave" ${st.chars.length?'':'disabled'}>Save a backup</button><label class="btn" for="bak">Restore a backup</label></div>
+ ${st.chars.length?`<h3>One character, or everything else</h3><p style="padding-top:6px">Move or share one character. Its file brings along the spells you added that it can use. Importing never touches your other characters.</p>
+ <label>What to export<select data-xp="1">${st.chars.map((c,i)=>`<option value="${i}" ${String(xpOf(v))===String(i)?'selected':''}>${esc(c.name||label(c))}</option>`).join('')}<option value="rest" ${xpOf(v)==='rest'?'selected':''}>Everything else: ${st.lib.length} added spell${st.lib.length===1?'':'s'} and settings</option></select></label>`:'<h3>From another device</h3>'}
+ <div class="act ${st.chars.length?'half':''}">${st.chars.length?'<button data-a="xport">Export</button>':''}<label class="btn" for="one">Import ${st.chars.length?'a file':'one character or added spells'}</label></div>
  <h3>This app</h3><div class="slots"><span><b>Concentration spells at once</b><small>The 2024 rules allow 1. Set it to your table's rule.</small></span><div>${[1,2,3].map(n=>`<button data-a="cmax" data-v="${n}" aria-pressed="${n===conMax()}" aria-label="${n} at once">${n}</button>`).join('')}</div></div><div class="slots"><span><b>Keep the screen on</b><small>While the app is open. Uses more battery.</small></span><div><button data-a="awake" aria-pressed="${!!st.awake}" aria-label="Keep the screen on">${st.awake?'On':'Off'}</button></div></div>
  <div class="act"><button data-a="checkup">Check for a new version</button></div>${newer?`<p role="status">${newer}</p>`:''}
  <p style="padding-top:8px"><small>Version ${esc(document.body.dataset.v||'preview')}. This work includes material from the System Reference Document 5.2 (“SRD 5.2”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd" target="_blank" rel="noopener">dndbeyond.com/srd</a>. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0/legalcode</a>. Spell text has been reformatted and the upcast figures were worked out from it. Pictures are read with <a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">Tesseract</a> (Apache License 2.0).</small></p>`}
@@ -583,14 +587,35 @@ function readBackup(text){
  if(j?.app!=='spell-tracker'||!Array.isArray(j.chars))throw oops('This is not a 5e Sheet backup.');
  const chars=j.chars.slice(0,60).map(cleanChar).filter(Boolean);if(!chars.length)throw oops('This backup has no characters in it.');
  return{chars,lib:(Array.isArray(j.lib)?j.lib:[]).slice(0,2000).map(cleanSpell).filter(Boolean),cur:Math.max(0,Math.min(chars.length-1,Math.trunc(+j.cur)||0))}}
-async function saveBackup(){
- const day=new Date(),name=`5e-sheet-${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}.json`;
- const file=new File([JSON.stringify({app:'spell-tracker',v:st.v,saved:day.toISOString(),cur:st.cur,chars:st.chars,lib:st.lib})],name,{type:'application/json'});
+const dayName=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+// Hands a file to the share sheet, or downloads it. False when the player closed the share sheet.
+async function giveFile(o,name){const file=new File([JSON.stringify(o)],name,{type:'application/json'});
  try{if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});
-  else{const u=URL.createObjectURL(file),l=document.createElement('a');l.href=u;l.download=name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
-  st.saved=day.toISOString();say('Backup made',`<p>${esc(name)}</p><p>Check that it is where you chose to keep it.</p>`)}
- catch(x){if(x?.name!=='AbortError')say('The backup was not saved','<p>This device refused the file. Nothing was lost.</p>')}
+  else{const u=URL.createObjectURL(file),l=document.createElement('a');l.href=u;l.download=name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}return true}
+ catch(x){if(x?.name!=='AbortError')say('The file was not saved','<p>This device refused the file. Nothing was lost.</p>');return false}}
+async function saveBackup(){const day=new Date(),name=`5e-sheet-${dayName(day)}.json`;
+ if(await giveFile({app:'spell-tracker',v:st.v,saved:day.toISOString(),cur:st.cur,chars:st.chars,lib:st.lib},name)){st.saved=day.toISOString();say('Backup made',`<p>${esc(name)}</p><p>Check that it is where you chose to keep it.</p>`)}
  all()}
+// One character's file: the character, and every added spell it names or its classes can use. An older app refuses it, so it can never replace everything there.
+function libFor(c){const S=new Set(),walk=x=>{if(typeof x==='string')S.add(x);else if(x&&typeof x==='object')for(const k in x){S.add(k.split('|').pop());walk(x[k])}};walk({...c,imp:0});const ids=c.classes.flatMap(k=>[k.id,k.cl]);return st.lib.filter(s=>S.has(s.n)||s.c.some(x=>ids.includes(x)))}
+async function exportPart(v){const day=new Date(),x=xpOf(v),c=st.chars[x],o={app:'spell-tracker',v:st.v,saved:day.toISOString()};
+ const lib=c?libFor(c):st.lib,name=`5e-sheet-${c?(c.name||label(c)).normalize('NFKD').replace(/[^\w ]/g,'').trim().replace(/\s+/g,'-').slice(0,40)||'character':'spells'}-${dayName(day)}.json`;
+ if(await giveFile(c?{...o,kind:'character',char:c,lib}:{...o,kind:'rest',lib,conMax:conMax()},name))say(c?`${c.name||label(c)} exported`:'Everything else exported',`<p>${esc(name)}</p><p>${c?`The character, with ${lib.length} added spell${lib.length===1?'':'s'}.`:`${lib.length} added spell${lib.length===1?'':'s'}, and how many concentration spells you allow. No characters.`} On the other device, open this menu and tap Import.</p>`)}
+// The file's spells join the ones here. One that only needed its text gets it. Where both have different text, the one here stays unless the player says otherwise.
+function joinLib(L){const R={add:0,fill:0,diff:[]};for(const s of L){const i=st.lib.findIndex(x=>x.n===s.n),o=st.lib[i];if(!o){st.lib.push(s);R.add++}else if(noText(s)||JSON.stringify(cleanSpell(o))===JSON.stringify(s))continue;else if(noText(o)){st.lib[i]=s;R.fill++}else R.diff.push(s)}return R}
+let theirs=null;
+const sayLib=R=>{theirs=R.diff;const n=R.diff.length,w=k=>`${k} added spell${k===1?'':'s'}`;return`<p>${[R.add?`${w(R.add)} came with it.`:'',R.fill?`${R.fill} spell${R.fill>1?'s':''} here got a description.`:''].join(' ')||(n?'':'No new spells in it.')}</p>${n?`<p>${n===1?'This spell is':'These spells are'} different in the file, and yours ${n===1?'was':'were'} kept: ${esc(R.diff.map(s=>s.n).join(', '))}.</p><button id="rep-z">Use the file’s version${n>1?'s':''} instead</button>`:''}`};
+function importPart(j){const L=(Array.isArray(j.lib)?j.lib:[]).slice(0,2000).map(cleanSpell).filter(Boolean),was=()=>{mark('Import finished.');undo.cur=st.cur;undo.was=JSON.stringify({chars:st.chars,lib:st.lib,conMax:conMax()})};
+ if(j.kind==='rest'){was();const R=joinLib(L),m=[1,2,3].includes(j.conMax)?j.conMax:conMax(),ch1=m!==conMax();st.conMax=m;V.m.tab='menu';say('Everything else imported',sayLib(R)+(ch1?`<p>Concentration spells at once is now ${m}.</p>`:'')+'<p>Your characters were not changed.</p>');all();return}
+ const c=j.char&&typeof j.char==='object'&&Array.isArray(j.char.classes)?cleanChar(j.char):null;if(!c)throw oops('This file has no character in it.');
+ const nm=x=>x.name.trim().toLowerCase(),i=c.name?st.chars.findIndex(x=>nm(x)===nm(c)):-1,info=x=>`${label(x)}, ${curHp(x)} of ${maxHp(x)} HP`;
+ const put=at=>{was();const R=joinLib(L);if(at<0){let n=2,b=c.name;while(b&&st.chars.some(x=>nm(x)===nm(c)))c.name=`${b.slice(0,34)} (${n++})`;st.chars.push(c);st.cur=st.chars.length-1}else{st.chars[at]=c;st.cur=at}fresh1();say(`${c.name||label(c)} ${at<0?'imported':'replaced'}`,sayLib(R)+(st.chars.length>1?'<p>Your other characters were not changed.</p>':''));all()};
+ if(i<0)return put(-1);
+ const d=new Date(j.saved);ask(`${c.name} is already here`,`Here: ${info(st.chars[i])}. In the file: ${info(c)}${isNaN(d)?'':`, exported ${d.toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}`}.`,()=>put(i),'Replace the one here');
+ $('rep-y').insertAdjacentHTML('afterend','<button id="rep-b">Keep both</button>');both=()=>put(-1)}
+let both=null;
+async function readPart(f){if(f.size>2e7)throw oops('This file is too large.');let j;try{j=JSON.parse(await f.text())}catch{}
+ if(j?.app!=='spell-tracker')throw oops('This is not a 5e Sheet file.');return j}
 const say=(h,html)=>{$('report').innerHTML=`<h2>${esc(h)}</h2>${html}<button id="rep-x">Close</button>`;$('report').hidden=false};
 let lock=null;
 async function awake(){try{if(st.awake&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen');else{await lock?.release();lock=null}}catch{if(st.awake){st.awake=0;say('The screen cannot be kept on','<p>This device does not allow it. You can raise Auto-Lock in Settings, under Display &amp; Brightness.</p>');all()}}}
@@ -754,7 +779,7 @@ function addImported(res){
  const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
  $('report').innerHTML=`<h2>${esc(res.name)} ${old?'is updated':'is imported'}</h2><p>${esc(res.found)}</p>${res.picks?.length?`<p><b>The sheet has different amounts.</b> Pick the ones to keep.</p>${res.picks.map(([k,a,b,l])=>`<div class="coinp" role="group" aria-label="${esc(l)}"><b>${esc(l)}</b>${[[a,'in the app'],[b,'on the sheet']].map(([n,w],i)=>`<button data-coinp="${esc(k)}" data-v="${n}" aria-pressed="${!i}">${n.toLocaleString('en-US')}<small>${w}</small></button>`).join('')}</div>`).join('')}`:''}${res.check.length?`<p><b>Please check</b></p><ul>${li(res.check)}</ul>`:''}<button id="rep-x">Close</button>`;$('report').hidden=false;all()}
 const COINNAME={CP:'Copper',SP:'Silver',EP:'Electrum',GP:'Gold',PP:'Platinum'};
-const fresh1=()=>{for(const v of Object.values(V))Object.assign(v,{sel:null,open:false,scf:null,pg:{},lvl:{},tab:'track',pad:null,ft:null,cc:0,cls:null,tf:'',tp:'',kf:'',kp:'',kfr:'',kpr:'',kfd:'',kpd:'',bk1:'',mm:null})};
+const fresh1=()=>{for(const v of Object.values(V))Object.assign(v,{sel:null,xp:undefined,open:false,scf:null,pg:{},lvl:{},tab:'track',pad:null,ft:null,cc:0,cls:null,tf:'',tp:'',kf:'',kp:'',kfr:'',kpr:'',kfd:'',kpd:'',bk1:'',mm:null})};
 $('pdf').addEventListener('change',async e=>{const f=e.target.files[0],R=$('report');e.target.value='';if(!f||!SP.length)return;
  R.hidden=false;R.innerHTML='<p>Reading the sheet…</p>';
  try{addImported(sheetToCharacter(await readSheet(f),SP,tidy,st.lib))}
@@ -947,7 +972,7 @@ const act={...pass,
  cadd(v){undo=null;st.chars.push(blankChar());st.cur=st.chars.length-1;fresh1();v.tab='char'},
  demo(v){undo=null;st.chars.push({...samples()[0],name:'Sample cleric'});st.cur=st.chars.length-1;fresh1()},
  cdel(v,d){const i=+d.i;mark(`${st.chars[i].name||label(st.chars[i])} deleted.`);undo.cur=st.cur;st.chars.splice(i,1);if(st.cur>i||st.cur>=st.chars.length)st.cur=Math.max(0,st.cur-1);v.sel=null},
- cmax(v,d){st.conMax=+d.v},bsave(){saveBackup()},awake(){st.awake=st.awake?0:1;awake()},
+ cmax(v,d){st.conMax=+d.v},bsave(){saveBackup()},xport(v){exportPart(v)},awake(){st.awake=st.awake?0:1;awake()},
  undo(){Object.assign(st,JSON.parse(undo.was));st.cur=Math.max(0,Math.min(undo.cur??st.cur,st.chars.length-1));undo=null;for(const v of Object.values(V))if(v.sel&&!spell(v.sel.n)){v.sel=null;v.open=false}},
  cast(v,d){const c=ch(),s=spell(v.sel.n),k=+d.v,mm=c.classes.length&&sorc(c)&&!source(v.sel.c).gear?mmOn(v,s.n):[],mc=mmCost(mm);if(mc>spLeft(c))return;if(d.src==='chg')return spend(v,charged(c,source(v.sel.c),s),castOptions(c,source(v.sel.c),s).find(x=>x.src==='chg'&&x.lv===k).cost);mark(d.src==='free'?`${s.n} cast without a slot.`:`${s.n} cast at level ${k}.`);if(mc){c.tk.use[SPT]=spUsed(c)+mc;undo.t+=` ${mm.join(' and ')}: ${ptsT(mc)}.`;v.mm=null}
   if(d.src==='slot'&&k<5&&hasFeat(c,'Boon of Spell Recall'))undo.keep=k;
@@ -1116,6 +1141,8 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!SP.length)return;const d=b.dataset;
  if(d.char){st.cur=+d.char;undo=null;fresh1();return all()}
  if(d.coinp){const k=d.coinp;const P=/^(item|eq):/.exec(k);if(P){const o=scList(P[1]).find(o=>P[0]+idOf(o)===k);if(o)o.q=+d.v}else ch().sh.coin[k]=+d.v;for(const x of b.parentNode.querySelectorAll('button'))x.setAttribute('aria-pressed',x===b);return all()}
+ if(b.id==='rep-b'){const f=both;yes=both=null;$('report').hidden=true;f?.();return}
+ if(b.id==='rep-z'){for(const s of theirs||[]){const i=st.lib.findIndex(x=>x.n===s.n);if(i>=0)st.lib[i]=s}theirs=null;$('report').hidden=true;all();return}
  if(b.id==='rep-y'){const f=yes;yes=null;$('report').hidden=true;f?.();return}
  if(b.id==='rep-x'){yes=null;if($('rep-t')){shots++;SHOT.stop()}$('report').hidden=true;return}
  if(b.id==='drop'){if(b.dataset.sure){st.chars.splice(st.cur,1);st.cur=0;undo=null;fresh1();$('report').hidden=true;delete b.dataset.sure;b.textContent='Remove imported character';all()}else{b.dataset.sure=1;b.textContent='Tap again to remove'}return}
@@ -1126,7 +1153,7 @@ document.addEventListener('click',e=>{
  if(d.a==='pg')return page(v,b.closest('.pane'),+d.d);
  if(pass[d.a]){if(undo&&d.a!=='lvl')undo=null;pass[d.a](v,d);draw(v.id);return}
  act[d.a]?.(v,d);all()});
-document.addEventListener('change',e=>{if(e.target.dataset.sv){const v=V[e.target.closest('[data-dev]').dataset.dev];v.srd[e.target.dataset.sv]=e.target.value;return draw(v.id)}if(e.target.dataset.a!=='src')return;const v=V[e.target.closest('[data-dev]').dataset.dev];v.cc=e.target.value;v.cls=null;draw(v.id)});
+document.addEventListener('change',e=>{if(e.target.dataset.xp){V.m.xp=e.target.value;return}if(e.target.dataset.sv){const v=V[e.target.closest('[data-dev]').dataset.dev];v.srd[e.target.dataset.sv]=e.target.value;return draw(v.id)}if(e.target.dataset.a!=='src')return;const v=V[e.target.closest('[data-dev]').dataset.dev];v.cc=e.target.value;v.cls=null;draw(v.id)});
 document.addEventListener('input',e=>{const D=e.target.dataset;if(D.sq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.srd.s=e.target.value;v.pg.srd=0;const B=el.querySelector('[data-srd]');B.innerHTML=srdList(v);B.closest('.flow').scrollTop=0;return}if(D.cq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.scq.s=e.target.value;v.pg.scp=0;const B=el.querySelector('[data-scl]');B.innerHTML=scRows(v);B.closest('.flow').scrollTop=0;return}if(D.sv)return;if(D.spn){const s=ch().species,n=e.target.value.trim();if(n)s.nm=n.slice(0,40);else delete s.nm;save();return}if(D.coin){ch().sh.coin[D.coin]=Math.max(0,parseInt(e.target.value.replace(/\D/g,''))||0);save();return}if(D.about){ch().sh.about[D.about]=e.target.value;save();return}if(e.target.dataset.name){const c=ch(),n=e.target.value,b=document.querySelector('.who b');c.name=n;if(b)b.textContent=n.trim()||label(c);save();return}if(e.target.dataset.note){ch().tk.notes=e.target.value;save();return}const f=e.target.dataset.f,el=e.target.closest('[data-dev]');if(f&&el)V[el.dataset.dev].draft[f]=e.target.value});
 // A row has one or two actions on each side. A short swipe shows them and a long one does the outer one at once.
 // To the left that is Hide and Delete, or the only one that fits the row. A long press shows the same.
@@ -1169,8 +1196,10 @@ addEventListener('resize',fit);
 if(APP)addEventListener('resize',()=>{if(relayout()&&SP.length)draw('m')});
 if(APP){
  $('shot').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length&&SP.length)({item:readItem,sub:readSub}[V.m.shotFor]||readShots)(V.m,f)});
+ $('one').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const j=await readPart(f);if(!j.kind)throw oops('This is a full backup. Use “Restore a backup” for it.');importPart(j)}catch(x){say(x.friendly||'This file could not be read.','<p>Nothing was changed.</p>')}});
  $('bak').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{if(f.size>2e7)throw oops('This file is too large to be a backup.');const b=readBackup(await f.text());mark('Backup restored.');undo.cur=st.cur;Object.assign(st,b);fresh1();V.m.tab='menu';say('Backup restored',`<p>${b.chars.length} character${b.chars.length>1?'s':''} and ${b.lib.length} added spell${b.lib.length===1?'':'s'}. They replaced what was here. Tap Undo to go back.</p>`);all()}
+  try{if(f.size>2e7)throw oops('This file is too large to be a backup.');const j=await readPart(f);if(j.kind)return importPart(j);const b=readBackup(JSON.stringify(j));mark('Backup restored.');undo.cur=st.cur;Object.assign(st,b);fresh1();V.m.tab='menu';say('Backup restored',`<p>${b.chars.length} character${b.chars.length>1?'s':''} and ${b.lib.length} added spell${b.lib.length===1?'':'s'}. They replaced what was here. Tap Undo to go back.</p>`);all()}
   catch(x){say(x.friendly||'This file could not be read.','<p>Nothing was changed.</p>')}});
  document.addEventListener('visibilitychange',()=>{if(st.awake&&document.visibilityState==='visible')awake()});if(st.awake)awake();
  navigator.storage?.persist?.().catch(()=>{});
