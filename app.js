@@ -87,10 +87,10 @@ function vSpells(v){
  const r=ready();let h='',last=-1;
  for(const c of casters()){const w=[];const[a,b]=count(c,'prep'),[x,y]=count(c,'cant');
   if(a>b)w.push(`${a} of ${b} spells prepared`);if(x>y)w.push(`${x} of ${y} cantrips`);
-  if(w.length)h+=`<p class="con">${cap(c.id)}: ${w.join(', ')}. Remove some on Choose.</p>`}
+  if(w.length)h+=`<p class="con">${cap(c.id)}: ${w.join(', ')}. Remove some on Prepare.</p>`}
  for(const{c,s}of r){if(s.l!==last){h+=`<h3>${s.l?'Level '+s.l:'Cantrips'}</h3>`;last=s.l}
   h+=row(v,c,s,'',defaultOption(c,castOptions(ch(),c,s)),spKey(c,s))}
- return hidBtn('spell')+(h||(isHidAny('spell')?'<p>Every spell is hidden.</p>':'<p>No spells yet. Open Choose to pick some.</p>'))+(APP&&h?'<p style="padding-top:8px"><small>Swipe a spell left to hide it.</small></p>':'')}
+ return hidBtn('spell')+(h||(isHidAny('spell')?'<p>Every spell is hidden.</p>':'<p>No spells yet. Open Prepare to pick some.</p>'))+(APP&&h?'<p style="padding-top:8px"><small>Swipe a spell left to hide it.</small></p>':'')}
 const usedUp=b=>b===''?'Used up':`Used until ${b==='level'?'you level up':'the next '+b+' rest'}`;
 function vDetail(v){
  const c=v.sel&&source(v.sel.c),s=c&&spell(v.sel.n);
@@ -178,7 +178,7 @@ const BACKSEG=[['short','Short rest'],['long','Long rest'],['level','Level up'],
 function vEdit(v){const d=v.draft,K=d.kind,N='inputmode="numeric"';
  const h=t=>`<h2>${t}</h2>${oops1(v)}`;
  if(K==='own'||K==='use'||K==='lim')return h(d.k===undefined?'Add a resource':'Edit this resource')+(K==='lim'?`<p><b>${esc(d.n)}</b>, from ${esc(d.from)}. These are uses without a spell slot.</p>`:K==='use'?`<p>${esc(d.k)}, from your class or species.</p>`:field(d,'n','Name'))+field(d,'q','Number of uses',K==='use'?N:'autocapitalize="off" autocomplete="off"')+(K!=='use'?'<p><small>A number, or a sum such as 5 + level/2. Level is your total level, and it rounds down.</small></p>'+(K==='own'&&(d.k===undefined||/hero point/i.test(d.n))?`<div class="act"><button data-a="hero">${d.k===undefined?'Fill in Hero Points for me':'Use 5 + half your level, back on a level up'}</button></div>`:''):'')+'<div class="cap">Comes back on</div>'+segs('back',K==='use'?[['1','One per short rest'],['all','Short rest'],['0','Long rest']]:BACKSEG,d)+ends(K==='lim'?'Hide this spell and its uses':K==='use'?'Hide this resource':d.k!==undefined&&'Delete this resource')+((K==='use'?ch().tk.ovr:K==='lim'?ch().lim:{})?.[d.k]?`<div class="act"><button data-a="eclear">Go back to ${K==='lim'?'the usual number':'the rules'}</button></div>`:'');
- if(K==='item'||K==='eq')return h(d.k===undefined?K==='item'?'Add a consumable':'Add an item':'Edit this item')+field(d,'n','Name')+field(d,'q','How many you have',N)+'<div class="cap">Keep it on</div>'+segs('to',[['item','Track, as a consumable'],['eq','Sheet, with your gear']],d)+(d.to==='eq'?'<div class="cap">Attuned</div>'+segs('at',[['0','No'],['1','Yes']],d):'')+(APP?'<div class="act"><button data-a="ishot">Read its text from screenshots</button></div>':'')+`<label>What it does<textarea data-f="x" rows="${Math.min(16,Math.max(5,Math.ceil((d.x||'').length/42)))}">${esc(d.x||'')}</textarea></label>`+ends(d.k!==undefined&&'Delete this item');
+ if(K==='item'||K==='eq')return h(d.k===undefined?K==='item'?'Add a consumable':'Add an item':'Edit this item')+field(d,'n','Name')+field(d,'q','How many you have',N)+'<div class="cap">Keep it on</div>'+segs('to',[['item','Track, as a consumable'],['eq','Gear']],d)+(d.to==='eq'?'<div class="cap">Attuned</div>'+segs('at',[['0','No'],['1','Yes']],d):'')+(APP?'<div class="act"><button data-a="ishot">Read its text from screenshots</button></div>':'')+`<label>What it does<textarea data-f="x" rows="${Math.min(16,Math.max(5,Math.ceil((d.x||'').length/42)))}">${esc(d.x||'')}</textarea></label>`+ends(d.k!==undefined&&'Delete this item');
  if(K==='atk')return h(d.k===undefined?'Add an attack':'Edit this attack')+field(d,'n','Name')+`<div class="half">${field(d,'hit','To hit or DC','placeholder="+5"')}${field(d,'dmg','Damage','placeholder="1d8+3 slashing"')}</div>`+field(d,'x','Notes')+'<p><small>Leave out bonuses you have added to the Bonuses list. They are worked in for you.</small></p>'+ends(d.k!==undefined&&'Delete this attack');
  if(K==='feat')return h(d.k===undefined?'Add a feature':'Edit this feature')+field(d,'n','Name')+`<label>What it does<textarea data-f="x" rows="8">${esc(d.x)}</textarea></label>`+ends(d.k!==undefined&&'Delete this feature');
  if(K==='mod')return h(d.k===undefined?'Add a bonus':'Edit this bonus')+field(d,'n','What it is from','placeholder="Boon from the DM"')+segs('op',[['add','Add or subtract'],['set','Set to exactly']],d)+
@@ -321,15 +321,16 @@ function draw(id){
  else if(v.tab==='hidden')m=pane('hidden',vHidden(v));
  else if(v.tab==='edit')m=pane('edit',vEdit(v),'','<div class="act half"><button data-a="back">Cancel</button><button class="go" data-a="esave">Save</button></div>');
  else if(v.tab==='stat')m=pane('stat:'+v.key,vStat(v));
- else if(v.tab==='sheet')m=pane('sh:'+(v.sub||'stats'),vSheet(v),vSheetTop(v));
+ else if(v.tab==='sheet')m=pane('sh:'+(v.sub||'stats'),vSheet(v),APP?'':vSheetTop(v));
  else if(v.tab==='track')m=big?pane('tr1',vHealth(v)+vSlots()+vRest())+pane('tr2',vUses(v)+vThings(v)):pane('track',vHealth(v)+vSlots()+vUses(v)+vRest()+vThings(v));
  else if(v.tab==='char')m=pane('char',vChar())+(big?pane('chs',vHealth(v)+vSlots()):'');
  else{const d=()=>pane('d:'+(v.sel?.n||''),vDetail(v));
   const list=()=>v.tab==='choose'?pane('ch:'+chooseState(v).c?.id+chooseState(v).cl,vChoose(v),vChooseTop(v)):pane('sp',vSpells(v));
   m=big?list()+d():v.open?d():list()}
+ const at=/^(edit|stat|hidden)$/.test(v.tab)?v.from:v.tab;
  el.innerHTML=`<div class="top">${!big&&v.open&&/spells|choose/.test(v.tab)?`<button data-a="back">‹ Back</button>`:APP?`<button class="who" data-a="menu" aria-label="Characters and settings"><b>${esc(c.name||label(c))}</b> ▾</button>`:`<b>${esc(c.name||label(c))}</b>`}<span>${sum}</span></div>`+(unsaved?'<div class="msg con" role="alert">Changes are not being saved. Storage on this device is full or blocked.</div>':'')+
  (undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span>${undo.keep?`<button data-a="keep">Rolled ${undo.keep}: keep slot</button>`:''}<button data-a="undo">Undo</button></div>`:'')+(c.con.length?`<div class="msg cons"><span>Concentrating${conMax()>1?` ${c.con.length} of ${conMax()}`:''}</span><div>${c.con.map((x,i)=>`<button data-a="drop" data-i="${i}" aria-label="End concentration on ${esc(x.n)}"><b>${esc(x.n)}</b> <span aria-hidden="true">End</span></button>`).join('')}</div></div>`:'')+
- `<div class="main ${big&&/spells|choose/.test(v.tab)?'two':''}">${m}</div><nav aria-label="Device">${[['track','Track'],['sheet','Sheet'],['spells','Spells'],['choose','Choose'],['char','Character']].map(([k,t])=>`<button data-a="tab" data-v="${k}" ${(/^(edit|stat|hidden)$/.test(v.tab)?v.from:v.tab)===k?'aria-current="page"':''}>${t}</button>`).join('')}</nav>`;
+ `<div class="main ${big&&/spells|choose/.test(v.tab)?'two':''}">${m}</div><nav aria-label="Tabs">${(APP?[['track','Track'],['spells','Spells'],['choose','Prepare'],['char','Character']]:[['track','Track'],['sheet','Sheet'],['spells','Spells'],['choose','Prepare'],['char','Character']]).map(([k,t])=>`<button data-a="tab" data-v="${k}" ${at===k?'aria-current="page"':''}>${t}</button>`).join('')}${APP?`</nav><nav class="n2" aria-label="Character sheet">${SUBS.map(([k,t])=>`<button data-a="tab" data-v="sheet" data-s="${k}" ${at==='sheet'&&(v.sub||'stats')===k?'aria-current="page"':''}>${t}</button>`).join('')}`:''}</nav>`;
  el.querySelectorAll('.pane').forEach(P=>page(v,P,0));
  if(fk)[...el.querySelectorAll('button,input,select,textarea')].find(b=>JSON.stringify(b.dataset)===fk)?.focus({preventScroll:true})}
 function page(v,P,by){
@@ -477,7 +478,7 @@ const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.dr
   const o=ch().gear[0];edit(v,{kind:'src',id:c.id,move:v.sel.n,was:nameOf(c),dest:o?o.k:'',n:'',uses:1,back:'long',slots:0,ab:c.ab})},
  gtog(v,d){v.ft=v.ft==='eq'+d.i?null:'eq'+d.i},ishot(v){v.shotFor='item';$('shot').click()},sub(v,d){v.sub=d.v;v.ft=null},ftog5(v,d){v.ft=v.ft===+d.i?null:+d.i},stat(v,d){v.from=v.tab;v.key=d.v;v.tab='stat';v.pg['stat:'+d.v]=0},
  open(v,d){v.sel={n:d.n,c:d.c};v.open=true},
- lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.tab=d.v;v.open=false;v.pad=null;v.ft=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else v.open=false},
+ lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.pad=null;v.ft=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else v.open=false},
  cc(v,d){v.cc=d.v},cl(v,d){v.cl=+d.v},
  add(v){v.queue=[];const{c,cl}=chooseState(v);v.draft=rowsIn({n:'',l:cl??1,c:c&&!c.ex?[c.id]:[],t:'Action',r:'60 feet',d:'Instantaneous',k:'V, S',con:0,rit:0,a:'',x:'',up:''},[]);v.err='';v.read=null;v.pg.add=0;v.tab='add'},
  dc(v,d){const a=v.draft.c,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
