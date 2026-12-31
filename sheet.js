@@ -4,7 +4,9 @@ const SKILL={Acrobatics:'Dexterity','Animal Handling':'Wisdom',Arcana:'Intellige
 const COINS=['CP','SP','EP','GP','PP'];
 const ABOUT={background:'Background',alignment:'Alignment',size:'Size',age:'Age',height:'Height',weight:'Weight',eyes:'Eyes',skin:'Skin',hair:'Hair',faith:'Faith',gender:'Gender',personalitytraits:'Personality',ideals:'Ideals',bonds:'Bonds',flaws:'Flaws',appearance:'Appearance',alliesorganizations:'Allies and organizations',backstory:'Backstory',additionalnotes1:'Notes from D&D Beyond',additionalnotes2:'More notes'};
 // What a bonus can apply to. "save" and "skill" cover every save and every skill.
-const TARGETS={ac:'AC',save:'All saves',init:'Initiative',speed:'Speed',skill:'All skills',hp:'Maximum HP',sdc:'Spell save DC',satk:'Spell attacks',hit:'Weapon attacks',dmg:'Weapon damage'};
+const TARGETS={ac:'AC',save:'All saves',init:'Initiative',speed:'Speed',skill:'All skills',hp:'Maximum HP',sdc:'Spell save DC',satk:'Spell attacks',hit:'Weapon attacks',dmg:'Weapon damage',att:'Attunement slots'};
+// Three items at once, plus whatever a boon or feature adds.
+const attMax=c=>Math.max(0,stat5(c,'att',3).v);
 // What advantage or disadvantage can apply to.
 const ROLLS={init:'Initiative',save:'All saves',skill:'All skills',hit:'Weapon attacks',satk:'Spell attacks',conc:'Concentration'};
 const rollKeys=()=>[...Object.keys(ROLLS),...ABIL.map(a=>'save:'+a),...Object.keys(SKILL).map(n=>'skill:'+n)];
@@ -69,7 +71,7 @@ const hits=(m,k)=>m.to.includes(k)||k.startsWith('save:')&&m.to.includes('save')
 const rollOf=(c,k)=>{const on=allMods(c).filter(m=>live(c,m)&&hits(m,k));return on.some(m=>m.op==='adv')-on.some(m=>m.op==='dis')};
 // A bonus marked as already in the sheet's number is taken out of that number, so it is counted once and can be switched off.
 function stat5(c,k,base=baseStat(c,k)){
- for(const m of c.mods)if(m.inc&&m.op==='add'&&hits(m,k))base-=m.v;
+ for(const m of c.mods)if(m.inc&&k!=='att'&&m.op==='add'&&hits(m,k))base-=m.v;
  const on=allMods(c).filter(m=>live(c,m)&&hits(m,k)),set=on.filter(m=>m.op==='set').at(-1),add=on.filter(m=>m.op==='add'),v=(set?set.v:base)+add.reduce((t,m)=>t+m.v,0);
  return{base,mods:on.filter(m=>/set|add|min/.test(m.op)),v:Math.max(v,...on.filter(m=>m.op==='min').map(m=>m.v))}}
 const statOf=(c,k)=>stat5(c,k).v;
