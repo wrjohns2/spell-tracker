@@ -183,4 +183,7 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 /* Reference */
 .rfg{margin:0 0 10px}.scr .rfb{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:4px 12px;border:0;border-radius:8px;background:var(--soft);text-align:left;font-size:17px}.rfb i{display:inline-block;width:18px;text-align:center;font-style:normal;font-size:20px}
 .rfq{display:block;margin:0 0 10px}.rfq input{width:100%}.cd summary small{display:block;font-size:13px;font-weight:400}.ft>[data-a=cnd] small{display:block;font-weight:400}.cd ul{margin:0 0 10px;padding-left:20px}.cd table td,.cd table th{text-align:left;vertical-align:top;padding:4px 8px 4px 0}
+.sq input[type=search]{-webkit-appearance:none;appearance:none;padding-right:48px}.sq input::-webkit-search-cancel-button{display:none}
+.scr .clr{position:absolute;right:0;bottom:0;width:46px;height:44px;min-height:44px;padding:0;border:0;background:none;color:var(--ink)}.clr i{font-style:normal;font-size:26px;line-height:1}.sq input:placeholder-shown~.clr{display:none}
+.scr .rfq input:focus-visible{outline-offset:-3px}
 [hidden]{display:none!important}
