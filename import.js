@@ -25,7 +25,7 @@ function readTracker(fields,F,ch,check){
  const t=ch.tk,hp=parseInt(F.maxhp);if(hp>0)t.max=hp;else check.push('Maximum HP was not found, so it is an estimate. Set it on the Character tab.');
  const key=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z]/g,''),known=features(ch).map(f=>key(f.n).replace(/(cleric|paladin)$/,''));known.push('focuspoints','monksfocus','fontofmagic','layonhands','bardicinspiration');
  const seen=new Set();let name='';
- const add=(n,max,back,f)=>{n=n.replace(/^[*|\s]+/,'').trim();const k=key(n);if(!k||!max||max>99||seen.has(k)||known.some(x=>k.includes(x)))return;if(findSpellName(n))return;seen.add(k);t.own.push({n:n.slice(0,40),max,back,...(f?{f}:{}),used:0})};
+ const add=(n,max,back,f)=>{n=n.replace(/^[*|\s]+/,'').replace(/\s*[-–:]\s*(weal|woe)\s*(\((even|odd)\))?$/i,'').trim();const k=key(n);if(!k||!max||max>99||seen.has(k)||known.some(x=>k.includes(x)))return;if(findSpellName(n))return;seen.add(k);t.own.push({n:n.slice(0,40),max,back,...(f?{f}:{}),used:0})};
  const findSpellName=n=>fields.some(([k,v])=>/^spellname/.test(k)&&key(v)===key(n));
  for(const[k,v]of fields)if(/^(actions|featurestraits)\d*$/.test(k))for(const L of v.split(/\r?\n/)){
   const u=/(\d+)\s*\/\s*(Short|Long) Rest/i.exec(L),b=u&&(u[2].toLowerCase()==='short'?'short':'long'),head=/^\s*[*|]?\s*([^•|*]{2,60}?)\s*(•|$)/.exec(L);
@@ -112,6 +112,11 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
  if(/magic initiate/i.test(text)&&!ch.feats.some(f=>/^Magic/.test(f.id)))check.push('Magic Initiate was found without its spell list. Add it on the Character tab.');
  const pickAb=ch.feats.filter(f=>!FEATS[f.id].ab&&!FEATS[f.id].none&&!told.has(f.id));if(pickAb.length)check.push(`${pickAb.map(f=>f.id).join(', ')}: set to cast with ${top}. Change it if you chose another ability.`);
  const tk=readTracker(fields,F,ch,check);readSheetStats(fields,F,ch);
+ // A roll to record needs a counter, also when the sheet does not print one.
+ {const got=[];for(const f of ch.sh.feat){const R=detectRoll(f.x),n=lt(f.n);if(!R||!n||[...ch.tk.own,...features(ch)].some(o=>lt(o.n)===n||lt(o.n).startsWith(n+' - '))||fields.some(([k,v])=>/^spellname/.test(k)&&lt(v)===n))continue;
+   const x=f.x,max=R.k?(/^portent$/i.test(f.n)&&ch.sh.feat.some(g=>/^greater portent/i.test(g.n))?3:R.k):+/\+?(\d+) times\b/i.exec(x)?.[1]||(/proficiency bonus/i.test(x)?profBonus(ch):Math.max(1,ch.abil[/(intelligence|charisma) modifier/i.exec(x)?.[1].toLowerCase().replace(/^./,c=>c.toUpperCase())||'Wisdom']||0));
+   ch.tk.own.push({n:f.n.slice(0,40),max,back:/short\b[^.]{0,12}\brest/i.test(x)?'short':'long',used:0});got.push(f.n)}
+  if(got.length)check.push(`Put on Track, to record what you roll: ${got.join(', ')}.`)}
  // spells
  const put=(id,n)=>{const a=ch.prep[id]??=[];if(!a.includes(n))a.push(n)},cs=classes.filter(c=>castAs(c).prep);
  const third=classes.filter(isThird),mine=[],unready=[],shelf=[],wiz=classes.find(c=>c.id==='wizard');if(wiz)wiz.book=[];let count=0;
@@ -161,7 +166,7 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
  for(const e of extraSources(ch)){const x=says[e.id];if(!x||e.dc)continue;const at=profBonus(ch)+(ch.abil[e.ab]||0),o={};if(x.sdc&&Math.abs(x.sdc-8-at)<=6)o.sdc=x.sdc-8-at;if(x.satk!==undefined&&Math.abs(x.satk-at)<=6)o.satk=x.satk-at;if(Object.keys(o).length)(ch.sh.xp??={})[e.id]={sdc:o.sdc??o.satk,satk:o.satk??o.sdc}}
  {const w=ch.gear.find(g=>g.will),v=ch.sh.val;if(w&&/^eldritch/i.test(w.k)&&v['sdc:warlock'])(ch.sh.xp??={})['gear:'+w.k]={sdc:v['sdc:warlock'],satk:v['satk:warlock']??v['sdc:warlock']}}
  for(const id of whole){const c=classes.find(c=>c.id===id);check.push(`The sheet lists all the ${c.nm||cap1(c.id)} spells there are to choose from, not which ones are prepared. Pick yours on Prepare.`)}
- {const w=ch.gear.filter(g=>g.will);if(w.length)check.push(`Cast at will, without a slot: ${w.flatMap(g=>g.spells).join(', ')}.`);const own=ch.gear.filter(g=>g.slots&&!g.uses);if(own.length)check.push(`${own.map(g=>`${g.n} (${g.spells.join(', ')})`).join('; ')}: the sheet gives no uses of its own, so it is cast with your slots.`)}
+ {const w=ch.gear.filter(g=>g.will);if(w.length)check.push(`Cast at will, without a slot: ${w.flatMap(g=>g.spells).join(', ')}.`);const own=ch.gear.filter(g=>g.slots&&!g.uses).map(g=>[g.n,g.spells.filter(n=>!ch.lim?.['gear:'+g.k+'|'+n])]).filter(x=>x[1].length);if(own.length)check.push(`${own.map(([n,L])=>`${n} (${L.join(', ')})`).join('; ')}: the sheet gives no uses of its own, so it is cast with your slots.`)}
  const loose=ch.gear.filter(g=>g.slots&&guess.has(g));if(loose.length)check.push(`${loose.map(g=>`${g.n} (${g.spells.join(', ')})`).join('; ')}: set to one use a day without a slot, or your own slots. Tap the source under a spell's name to change that.`);
  for(const g of ch.gear.filter(g=>!g.slots&&!g.will&&!g.paid))check.push(`${g.n} brought ${g.spells.length} spell${g.spells.length>1?'s':''}, each cast once a day from the item: ${g.spells.join(', ')}. If yours has fewer, open the ones it lacks on the Spells tab and tap “Remove from”. The next import remembers.`);
  if(shelf.length)check.push(`In the spellbook, not prepared: ${shelf.join(', ')}.`);

@@ -150,6 +150,11 @@ function readFeatures(text){
  const out=[];for(const s of headings(text)){let cur=null;for(const L of s.l){const m=/^\s*\*\s*([^•]+?)\s*(?:•\s*(.*))?$/.exec(L);
   if(m&&m[1])out.push(cur={n:m[1].slice(0,120),g:title(s.h),x:''});else if(cur)cur.x+=L.replace(/^\s*\|\s*/,'• ').trimEnd()+'\n';else if(L.trim())out.push(cur={n:title(s.h)||'Feature',g:title(s.h),x:L.trim()+'\n'})}}
  for(const f of out)f.x=f.x.replace(/\n{3,}/g,'\n\n').trim();return out}
+// A feature that says to roll and record (Portent), or that turns on an omen (Weal or Woe). d: the die, c: the choices, one: one result for all uses, k: how many.
+function detectRoll(x){x=String(x||'');const m=/\brolls?\s+(?:(\d+|an?|one|two|three)\s+)?(\d*)d(\d+)s?\b[^.]{0,60}\brecord/i.exec(x);
+ if(m&&+m[3]<=20)return{d:+m[3],k:+m[2]||+m[1]||{two:2,three:3}[(m[1]||'').toLowerCase()]||1};
+ // A sheet prints only the one chosen last, as "Woe (Odd)".
+ return/\bweal\b/i.test(x)&&/\bwoe\b/i.test(x)||/\b(weal|woe)\b[^.]{0,3}\((even|odd)\)/i.test(x)?{c:['Weal','Woe'],one:1,k:0}:null}
 // Actions have no star: a line at the margin, before indented text, is the name.
 function readActions(text){
  const out=[];for(const s of headings(text)){let cur=null;for(const L of s.l){if(!L.trim())continue;
@@ -180,4 +185,4 @@ function readSheetStats(fields,F,ch){
  for(const[k,v]of fields){const m=/^spellcastingclass(\d+)$/.exec(k);if(!m)continue;v.split('/').forEach((name,i)=>{const c=ch.classes.find(c=>name.toLowerCase().includes((c.src||c.id).toLowerCase()));if(!c||!castAs(c).ab)return;const col=k=>{const x=String(F[k+m[1]]??'').split('/');return x[i]??x[0]};
   const at=profBonus(ch)+(ch.abil[castAs(c).ab]||0),dc=signed(col('spellsavedc')),hit=signed(col('spellatkbonus'));
   if(dc&&Math.abs(dc-8-at)<=5&&dc!==8+at)s.val['sdc:'+c.id]=dc-8-at;if(hit!==undefined&&Math.abs(hit-at)<=5&&hit!==at)s.val['satk:'+c.id]=hit-at})}}
-if(typeof module!=='undefined')module.exports={itemText,srdItem,findItems,pickedItem,setItems:x=>{ITEMS=x},rollOfText,readCharges,chargeText,abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
+if(typeof module!=='undefined')module.exports={detectRoll,itemText,srdItem,findItems,pickedItem,setItems:x=>{ITEMS=x},rollOfText,readCharges,chargeText,abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
