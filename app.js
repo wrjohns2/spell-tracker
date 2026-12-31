@@ -59,7 +59,7 @@ const DEV=APP?{m:{w:0,scroll:1,size:'app'}}:{i:{w:428,h:845,scroll:1,frame:24,si
 const TNAV=[['track','Track'],['spells','Spells'],['choose','Prepare'],['atk','Attacks'],['stats','Stats'],['gear','Gear'],['feat','Features'],['cond','Conditions'],['char','Character']];
 // Pages of the phone's sheet that share a tab here.
 const TWITH={bonus:'atk',skills:'stats',about:'char'};
-let wide='';
+let wide='',flat=0;
 // The screen decides whether this is a tablet, and the window how it is held. The keyboard makes the window shorter,
 // so while someone is typing only a change of width counts, as when the tablet is turned.
 let laid=null,laidW=0;
@@ -67,6 +67,8 @@ const typing=()=>/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||''),
  return Math.min(screen.width,screen.height)<500||w<560?'':land&&w>=840?'land':key||innerHeight>=560?'port':''};
 function relayout(){if(laid!==null&&typing()&&innerWidth===laidW)return false;const was=laid;laid=fits();laidW=innerWidth;return laid!==was}
 const layoutOf=()=>{if(laid===null)relayout();return laid};
+// A phone on its side: tabs on the left, then hit points and slots where there is room (2), then the page as wide as it is upright.
+const flatOf=()=>{if(!APP||layoutOf()||innerWidth<560||innerWidth<=innerHeight)return 0;const e=getComputedStyle(document.querySelector('.scr'));return innerWidth-parseFloat(e.paddingLeft)-parseFloat(e.paddingRight)>=720?2:1};
 // The tab that an open editor or detail page belongs to.
 const baseOf=v=>{let t=v.tab;for(let i=0;i<8;i++){const n={edit:v.ret,stat:v.from,hidden:v.from,meta:v.from,add:'choose',paste:'choose',feat:'char',srd:'sheet',scroll:'track',res:'track',scp:v.scf?.from}[t];if(!n)break;t=n}return t};
 const TOPEN=new Set('res hidden stat cnew inew enew anew fnew mnew dnew dedit kedit sedit redit eedit aedit fedit mhedit medit gedit srcedit meta srd scopen scp scedit see menu featlist open add paste pasteFor edit gtog ftog5 cnd rlask'.split(' '));
@@ -160,7 +162,7 @@ function vSpells(v){
   h+=row(v,c,s,'',defaultOption(c,castOptions(ch(),c,s)),spKey(c,s))}
  const rites=bookRites().filter(x=>inTime(x.s,'',v.kf,v.kfr,nd)&&(!v.tf||v.tf==='l'));
  if(rites.length)h+='<h3>Rituals from your spellbook</h3><p><small>Not prepared. Read from the book, each takes 10 minutes longer and no slot.</small></p>'+rites.map(({c,s})=>row(v,c,s,'',null,spKey(c,s))).join('');
- return(wide&&oneDc()?'':vDc())+extras().filter(c=>srcOff(c)&&chosen(c).length).map(c=>`<p><small>${esc(c.name)} is ${srcOff(c)}, so its spells are not listed.</small></p>`).join('')+hidBtn('spell')+(h||(r.length?`<p>None of your ready spells ${hasWhat(v.tf,v.kf,v.kfr,nd)}.</p>`:isHidAny('spell')?'<p>Every spell is hidden.</p>':`<p>No spells yet. Open ${pickTab()} to pick some.</p>`))+(APP&&h?'<p style="padding-top:8px"><small>Swipe a spell left to hide it. Spells from items also show Delete, and a long swipe deletes them.</small></p>':'')}
+ return((wide||flat===2)&&oneDc()?'':vDc())+extras().filter(c=>srcOff(c)&&chosen(c).length).map(c=>`<p><small>${esc(c.name)} is ${srcOff(c)}, so its spells are not listed.</small></p>`).join('')+hidBtn('spell')+(h||(r.length?`<p>None of your ready spells ${hasWhat(v.tf,v.kf,v.kfr,nd)}.</p>`:isHidAny('spell')?'<p>Every spell is hidden.</p>':`<p>No spells yet. Open ${pickTab()} to pick some.</p>`))+(APP&&h?'<p style="padding-top:8px"><small>Swipe a spell left to hide it. Spells from items also show Delete, and a long swipe deletes them.</small></p>':'')}
 const usedUp=b=>b===''?'Used up':`Used until ${b==='level'?'you level up':b==='dawn'?'the next dawn':'the next '+b+' rest'}`;
 function vDetail(v){
  const c=v.sel&&source(v.sel.c),s=c&&spell(v.sel.n);
@@ -201,12 +203,19 @@ function chooseState(v){const cs=choosers(),c=cs.find(k=>k.id===v.cc)||cs[0];if(
  // Any number of levels can be shown. Until one is picked, that is the lowest spell level.
  const low=Math.min(...(lv.some(x=>x)?lv.filter(x=>x):lv)),had=(v.cls||[]).filter(l=>lv.includes(l)),ls=v.cls&&(had.length||!v.cls.length)?lv.filter(l=>had.includes(l)):[low];
  return{c,lv,ls,bk,cl:ls[0]??low}}
+// On a phone the filters fold away: swipe up on them, or tap the strip. The strip that is left says what is on.
+const foldTop=(html,say,num='')=>st.fold&&say?`<div class="fold"><button class="foldb" data-a="fold" aria-expanded="false" aria-label="Show filters. ${esc(say)}"><span>${esc(say)}</span>${num?`<b>${num}</b>`:''}<i aria-hidden="true">⌄</i></button></div>`:`<div class="fold">${html}<button class="foldb up" data-a="fold" aria-expanded="true"><span>Hide filters</span><i aria-hidden="true">⌃</i></button></div>`;
+const upFirst=t=>t[0].toUpperCase()+t.slice(1),onSay=(f,k,rit,nd)=>[f?TNAME[f]:'',k?(k==='y'?'concentration':'no concentration'):'',rit?'ritual':'',nd?'needs description':''].filter(Boolean).join(', ');
+const spSay=v=>upFirst(onSay(v.tf,v.kf,v.kfr,v.kfd&&bareF())||'all spells');
+function chSay(v){const{c,lv,ls,bk}=chooseState(v);if(!c||!ls.length)return['',''];const L=ls.filter(Boolean),t=ls.length===lv.length?'all levels':[ls.includes(0)?'cantrips':'',L.length?`level${L.length>1?'s':''} ${L.join(', ')}`:''].filter(Boolean).join(' and '),on=onSay(v.tp,v.kp,v.kpr,v.kpd&&bareP(v)),k=kind(c,{l:ls.at(-1)}),[a,b]=bk?[]:count(c,k);
+ return[`${nameOf(c)}${bk?' spellbook':''}, ${t}${on?', '+on:''}`,bk?'':`${a} of ${b}`]}
+const setFold=on=>{st.fold=on?1:0;save();draw('m')};
 function vChooseTop(v){const{c,lv,ls,bk}=chooseState(v),nb=bareP(v),nd=nb&&!!v.kpd;if(!c)return'<p>Add a spellcasting class on the Character tab.</p>';
  const kinds=[...new Set(ls.map(l=>kind(c,{l})))];
  return(choosers().length>1?`<label>${knows(c)?'Spells known by':bk?'Spellbook of':'Preparing for'}<select data-a="src" aria-label="Preparing for">${choosers().map(x=>`<option value="${esc(x.id)}" ${x.id===c.id?'selected':''}>${esc(nameOf(x))}</option>`).join('')}</select></label>`:'')+
  (c.id==='wizard'?`<div class="seg kb">${[['','Prepare'],['1','Spellbook']].map(([x,l])=>`<button data-a="bkm" data-v="${x}" aria-pressed="${bk===!!x}">${l}</button>`).join('')}</div>`:'')+
  `<div class="seg lvs">${lv.map(l=>`<button data-a="cl" data-v="${l}" aria-pressed="${ls.includes(l)}" ${(v.tp||v.kp||v.kpr||nd)&&!ls.includes(l)&&!choices(c,l,bk).some(s=>inTime(s,v.tp,v.kp,v.kpr,nd))?'class="fade"':''} aria-label="${l?'Level '+l:'Cantrips'}">${l||'C'}</button>`).join('')}<span><button data-a="cls" data-v="all" aria-pressed="${ls.length===lv.length}">All</button><button data-a="cls" data-v="" aria-pressed="${!ls.length}">None</button></span></div>${timeBar('tp',v.tp)}${conBar('kp',v.kp,v.kpr||'')}${nb?ndBar('kpd',nd):''}
- ${bk?bookCount(c):''}${bk?'':kinds.map(k=>{const[a,b]=count(c,k),cant=c.ex?c.groups[k].lv.every(l=>!l):k==='cant';return`<div class="cnt1"><span><b>${a} of ${b}</b> ${c.ex?(cant?'cantrips':'spells')+' chosen':cant?'cantrips':k==='prep'?knows(c)?'spells known':'spells prepared':`level ${k} arcanum chosen`}</span><button data-a="clear" data-k="${k}" aria-label="Unselect all ${cant?'cantrips':'spells'}" ${a?'':'disabled'}>Unselect all</button></div>`}).join('')}${APP?'<div class="act" style="margin:6px 0 0"><button data-a="shot">Add spells from screenshots</button></div>':''}`}
+ ${bk?bookCount(c):''}${bk?'':kinds.map(k=>{const[a,b]=count(c,k),cant=c.ex?c.groups[k].lv.every(l=>!l):k==='cant';return`<div class="cnt1"><span><b>${a} of ${b}</b> ${c.ex?(cant?'cantrips':'spells')+' chosen':cant?'cantrips':k==='prep'?knows(c)?'spells known':'spells prepared':`level ${k} arcanum chosen`}</span><button data-a="clear" data-k="${k}" aria-label="Unselect all ${cant?'cantrips':'spells'}" ${a?'':'disabled'}>Unselect all</button></div>`}).join('')}`}
 // Everything a source can prepare at one level.
 const bookCount=c=>{const n=(c.book||[]).length,m=4+2*c.lv;return`<div class="cnt1"><span><b>${n}</b> ${n===1?'spell':'spells'} in the book<small style="display:block">${n<m?`Level ${c.lv} gives you ${m}, so you can add ${m-n} more.`:`Level ${c.lv} gives you ${m}. Copied spells come on top.`}</small></span></div>`};
 function choices(c,l,bk){const al=alwaysPrepared(c),L=l?listsFor(c):[listId(c)];return[...st.lib,...SP].filter(s=>s.l===l&&((c.ex?!!groupFor(c,s):s.c.some(x=>L.includes(x))||(c.ml||[]).includes(s.n))||al.includes(s.n))&&(bk||!l||c.id!=='wizard'||al.includes(s.n)||inBook(c,s)))}
@@ -215,7 +224,7 @@ function vChoose(v){const{c,ls,lv,bk}=chooseState(v),nd=!!v.kpd&&bareP(v);if(!c)
  const all=ls.flatMap(l=>choices(c,l,bk).filter(s=>inTime(s,v.tp,v.kp,v.kpr,nd)).sort((x,y)=>x.n.localeCompare(y.n))),full=new Map(ls.map(l=>{const[a,b]=count(c,kind(c,{l}));return[l,a>=b]}));let last=-1;
  return all.map(s=>{const h=ls.length>1&&s.l!==last?`<h3>${s.l?'Level '+s.l:'Cantrips'}</h3>`:'';last=s.l;const A=al.includes(s.n),B=inBook(c,s),on=A||(bk?B:pick.includes(s.n));
   return h+row(v,c,s,`<button class="bx" role="checkbox" aria-checked="${on}" aria-label="${bk?'In the book:':knows(c)?'Know':'Prepare'} ${esc(s.n)}" data-a="${bk?'book':'pick'}" data-n="${esc(s.n)}" data-c="${esc(c.id)}" ${A||(!bk&&!on&&full.get(s.l))?'disabled':''}><i>${on?'✓':''}</i></button>`,A?{lv:0}:null).replace('</small></span>',`${A?', always ready':bk&&pick.includes(s.n)?', prepared':''}${on&&isHid(spKey(c,s))?', hidden':''}</small></span>`)}).join('')+(!v.tp&&!v.kp&&!v.kpr&&!nd&&!all.length&&c.id==='wizard'&&!bk?`<p>Your spellbook has no spells at ${ls.length>1?'these levels':'this level'}. Tap Spellbook above to add some.</p>`:'')+(knows(c)&&all.length?'<p><small>Your known spells are always ready to cast, with nothing to prepare. By the rules you can swap one each time you gain a level in this class.</small></p>':'')+((v.tp||v.kp||v.kpr||nd)&&!all.length?`<p>${lv.some(l=>choices(c,l,bk).some(s=>inTime(s,v.tp,v.kp,v.kpr,nd)))?`No spell at ${ls.length>1?'these levels':'this level'} ${hasWhat(v.tp,v.kp,v.kpr,nd)}. The levels that do are not faded.`:`No spell for ${esc(nameOf(c))} ${hasWhat(v.tp,v.kp,v.kpr,nd)}.`}</p>`:'')+
- `<div class="act"><button data-a="paste">Paste a spell</button><button data-a="add">Type in a spell</button></div>`}
+ (APP?'<p><small>A spell is missing? Tap your character’s name at the top, then look under Add spells.</small></p>':`<div class="act"><button data-a="paste">Paste a spell</button><button data-a="add">Type in a spell</button></div>`)}
 const ORD=['1st','2nd','3rd','4th','5th','6th','7th','8th','9th'];
 const ownHp=c=>c.tk.max||guessHp(c,c.sh.at||c.abil.Constitution?c.abil.Constitution:2),mhSum=c=>c.tk.mh.reduce((t,o)=>t+(o.off?0:o.v),0),maxHp=c=>Math.max(1,mhSum(c)+stat5(c,'hp',ownHp(c)+(abMod(c,'Constitution')-(c.abil.Constitution||0))*totalLevel(c)).v),curHp=c=>Math.min(maxHp(c),c.tk.cur??maxHp(c));
 // Change what moves the maximum. Current HP goes up with a raise, and is only cut when it no longer fits.
@@ -463,8 +472,8 @@ const vDefs=(c,s)=>head('Defenses','dnew','Add')+(SHOWN.map(k=>s.text[k]&&!isHid
  c.defs.map((o,i)=>`<div class="slots" ${APP?`data-h="def" data-hn="${esc(o.to.join(', '))}" data-l="ddel" data-li="${i}" data-ll="Delete"`:''}><button class="nmb" data-a="dedit" data-i="${i}"><b>${o.k==='adv'?'<i class="adv" role="img" aria-label="advantage">A</i> ':o.k==='dis'?'<i class="dis" role="img" aria-label="disadvantage">D</i> ':''}<span class="${/vul|dis/.test(o.k)?'bad':'att'}">${DEFS[o.k][0]}</span> ${esc(o.to.join(', '))}</b>${o.n?`<small>${esc(o.n)}</small>`:''}${o.on&&why(c,o)?`<small class="bad">Not counted: ${why(c,o)}</small>`:''}</button><button class="x" data-a="don" data-i="${i}" aria-pressed="${!!o.on}" aria-label="${esc(o.to.join(', '))}, ${o.on?'on':'off'}">${o.on?'On':'Off'}</button></div>`).join('')||'<p>Resistances, immunities, and saves you have advantage on.</p>')+hidBtn('text');
 function vSheet(v){const c=ch(),s=c.sh,S=v.sub||'stats',val=k=>statOf(c,k),mk1=k=>{const t=stat5(c,k);return t.mods.length?' <i class="dot" title="Has a bonus">•</i>':''};
  const big=(k,l,f=x=>x)=>`<button class="tile" data-a="stat" data-v="${k}"><small>${l}</small><b>${f(val(k))}${mk1(k)}${k.startsWith('pass:')?'':badge(c,k)}</b></button>`,pm={0:'',.5:[' half','½P','half proficient'],1:[' full','P','proficient'],2:[' ex','E','expertise']},pl=k=>{const x=pm[s.prof[k]||0];return x?` <i class="pf${x[0]}" role="img" aria-label="${x[2]}">${x[1]}</i>`:''};
- if(S==='stats')return`<div class="tiles"${wide?' hidden':''}>${big('ac','AC')}${big('init','Initiative',sg)}${big('speed','Speed')}<button class="tile" data-a="stat" data-v="pb"><small>Proficiency</small><b>${sg(val('pb'))}</b></button></div>
-  ${vDc()&&!(wide&&oneDc())?`<div style="padding-top:6px">${vDc()}</div>`:''}
+ if(S==='stats')return`<div class="tiles"${wide||flat===2?' hidden':''}>${big('ac','AC')}${big('init','Initiative',sg)}${big('speed','Speed')}<button class="tile" data-a="stat" data-v="pb"><small>Proficiency</small><b>${sg(val('pb'))}</b></button></div>
+  ${vDc()&&!((wide||flat===2)&&oneDc())?`<div style="padding-top:6px">${vDc()}</div>`:''}
   ${wide?'':vDefs(c,s)}
   <h3>Abilities and saves</h3><div class="abs">${ABIL.map(a=>`<div class="ab"><button data-a="stat" data-v="abil:${a}" aria-label="${a}"><small>${a.slice(0,3).toUpperCase()}${s.score[a]||stat5(c,'abil:'+a,0).mods.length?' '+scoreOf(c,a):''}</small><b>${sg(abMod(c,a))}${stat5(c,'abil:'+a,0).mods.length?' <i class="dot" title="Has a bonus">•</i>':''}</b></button><button data-a="stat" data-v="save:${a}" aria-label="${a} save"><small>Save${pl('save:'+a)}</small><b>${sg(val('save:'+a))}${mk1('save:'+a)}${badge(c,'save:'+a)}</b></button></div>`).join('')}</div>${wide?vDefs(c,s):''}
   ${Object.entries(s.text).filter(([k])=>!SHOWN.includes(k)).map(([k,x])=>`<h4>${esc(k)}</h4><p class="pre">${esc(x)}</p>`).join('')}`;
@@ -544,6 +553,7 @@ function vMenu(v){
  return (st.chars.length?'<h2>Characters</h2>'+rows:'<h2>Welcome</h2><p>Import the character sheet PDF you export from D&amp;D Beyond, or set a character up by hand.</p>')+
  `<div class="act"><label class="btn go" for="pdf">Import a D&amp;D Beyond PDF</label><button data-a="cadd">New character</button>${st.chars.length?'<p><small>Swipe a character left to delete it.</small></p>':'<button data-a="demo">Try a sample cleric</button>'}</div>
  <p>After you level up, import again. The same character is updated, and your current HP, spent uses and notes stay.</p>
+ ${st.chars.length?`<h3>Add spells</h3><p style="padding-top:6px">For spells the free rules leave out. Every character can use what you add.</p><div class="act"><button data-a="shot">From screenshots</button></div><div class="act half" style="margin-top:8px"><button data-a="paste">Paste the text</button><button data-a="add">Type it in</button></div>`:''}
  <h3>Backup</h3><p style="padding-top:6px">Everything is kept only on this device. Save a backup now and then, or to move to another device.</p>
  ${st.saved?`<p>Last backup: ${esc(new Date(st.saved).toLocaleDateString())}</p>`:''}<div class="act half"><button data-a="bsave" ${st.chars.length?'':'disabled'}>Save a backup</button><label class="btn" for="bak">Restore a backup</label></div>
  ${st.chars.length?`<h3>One character, or everything else</h3><p style="padding-top:6px">Move or share one character. Its file brings along the spells you added that it can use. Importing never touches your other characters.</p>
@@ -630,10 +640,11 @@ let lock=null;
 async function awake(){try{if(st.awake&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen');else{await lock?.release();lock=null}}catch{if(st.awake){st.awake=0;say('The screen cannot be kept on','<p>This device does not allow it. You can raise Auto-Lock in Settings, under Display &amp; Brightness.</p>');all()}}}
 
 /* drawing */
-const pane=(k,html,top='',foot='')=>`<div class="pane" data-p="${esc(k)}">${top?`<div class="fix">${top}</div>`:''}<div class="flow">${html}</div><div class="pg"></div>${foot?`<div class="foot">${foot}</div>`:''}</div>`;
+const pane=(k,html,top='',foot='')=>flat&&top?pane(k,`<div class="fix">${top}</div>${html}`,'',foot):`<div class="pane" data-p="${esc(k)}">${top?`<div class="fix">${top}</div>`:''}<div class="flow">${html}</div><div class="pg"></div>${foot?`<div class="foot">${foot}</div>`:''}</div>`;
 function draw(id){fixBooks();
  const v=V[id],el=document.querySelector(`[data-dev=${id}]`);
- if(!st.chars.length||APP&&v.tab==='menu'&&!layoutOf()){el.classList.remove('tab','land');wide='';v.tab='menu';el.innerHTML=`<div class="top"><b>5e Sheet</b><span>${st.chars.length?'<button data-a="tab" data-v="track">Close</button>':''}</span></div>${undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span><button data-a="undo">Undo</button></div>`:''}<div class="main">${pane('menu',vMenu(v))}</div>`;el.querySelectorAll('.pane').forEach(P=>page(v,P,0));return}
+ flat=flatOf();el.classList.toggle('flat',!!flat);
+ if(!st.chars.length||APP&&v.tab==='menu'&&!layoutOf()){el.classList.remove('tab','land');wide='';v.tab='menu';el.innerHTML=`<div class="top"><b>5e Sheet</b><span>${st.chars.length?'<button data-a="tab" data-v="track">Close</button>':''}</span></div>${undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span><button data-a="undo">Undo</button></div>`:''}${flat?(()=>{const h=vMenu(v),i=h.indexOf('<h3>Backup');return`<div class="main two">${pane('menu',h.slice(0,i))}${pane('menu2',h.slice(i))}</div>`})():`<div class="main">${pane('menu',vMenu(v))}</div>`}`;el.querySelectorAll('.pane').forEach(P=>page(v,P,0));return}
  const c=ch(),big=DEV[id].two;wide=APP?layoutOf():'';el.classList.toggle('tab',!!wide);el.classList.toggle('land',wide==='land');
  if(v.tab==='res'&&!resOf(c,v.rs))v.tab='track';if(v.tab==='scroll'&&!scList(v.scr.K)[v.scr.i])v.tab='track';if(v.tab==='meta'&&!sorc(c))v.tab='track';if(v.tab==='scp'&&!scList(v.scf?.K)?.[v.scf?.i])v.tab='track';
  const f=document.activeElement,fk=el.contains(f)?JSON.stringify(f.dataset):0;
@@ -654,23 +665,24 @@ function draw(id){fixBooks();
  else if(v.tab==='stat')m=pane('stat:'+v.key,vStat(v),'',DONE);
  else if(wide)m='';
  else if(v.tab==='sheet')m=pane('sh:'+(v.sub||'stats'),vSheet(v),APP?'':vSheetTop(v));
- else if(v.tab==='track')m=big?pane('tr1',vHealth(v)+vSlots()+vRest())+pane('tr2',vUses(v)+vThings(v)):pane('track',vHealth(v)+vSlots()+vUses(v)+vRest()+vThings(v));
+ else if(v.tab==='track')m=big?pane('tr1',vHealth(v)+vSlots()+vRest())+pane('tr2',vUses(v)+vThings(v)):pane('track',(flat===2?'':vHealth(v)+vSlots())+vUses(v)+vRest()+vThings(v));
  else if(v.tab==='char')m=pane('char',vChar())+(big?pane('chs',vHealth(v)+vSlots()):'');
  else{const d=()=>pane('d:'+(v.sel?.n||''),vDetail(v));
-  const list=()=>v.tab==='choose'?pane('ch:'+chooseState(v).c?.id+(chooseState(v).ls||[]).join('')+(v.tp||'')+(v.kp||'')+(v.kpr||'')+(v.kpd||'')+(v.bk1||''),vChoose(v),vChooseTop(v)):pane('sp'+(v.tf||'')+(v.kf||'')+(v.kfr||'')+(v.kfd||''),vSpells(v),ready().length?timeBar('tf',v.tf)+conBar('kf',v.kf,v.kfr||'')+(bareF()?ndBar('kfd',!!v.kfd):''):'');
+  const list=()=>v.tab==='choose'?pane('ch:'+chooseState(v).c?.id+(chooseState(v).ls||[]).join('')+(v.tp||'')+(v.kp||'')+(v.kpr||'')+(v.kpd||'')+(v.bk1||''),vChoose(v),APP&&casters().length+extras().length?foldTop(vChooseTop(v),...chSay(v)):vChooseTop(v)):pane('sp'+(v.tf||'')+(v.kf||'')+(v.kfr||'')+(v.kfd||''),vSpells(v),ready().length?(APP?foldTop:x=>x)(timeBar('tf',v.tf)+conBar('kf',v.kf,v.kfr||'')+(bareF()?ndBar('kfd',!!v.kfd):''),spSay(v)):'');
   m=big?list()+d():v.open?d():list()}
  if(wide){drawWide(v,el,c,m);if(fk)[...el.querySelectorAll('button,input,select,textarea')].find(b=>JSON.stringify(b.dataset)===fk)?.focus({preventScroll:true});return}
  const at={edit:v.ret,stat:v.from,hidden:v.from,add:'choose',paste:'choose',feat:'char',srd:'sheet',meta:v.from,scroll:'track',res:'track',scp:v.scf?.from==='sheet'?'sheet':'track'}[v.tab]||v.tab;
- el.innerHTML=`<div class="top">${!big&&v.open&&/spells|choose/.test(v.tab)?`<button data-a="back">‹ Back</button>`:APP?`<button class="who" data-a="menu" aria-label="Characters and settings"><b>${esc(c.name||label(c))}</b> ▾</button>`:`<b>${esc(c.name||label(c))}</b>`}<span>${sum}</span></div>`+(unsaved?'<div class="msg con" role="alert">Changes are not being saved. Storage on this device is full or blocked.</div>':'')+
- (undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span>${undo.keep?`<button data-a="keep">Rolled ${undo.keep}: keep slot</button>`:''}<button data-a="undo">Undo</button></div>`:'')+(c.con.length?`<div class="msg cons"><span>Concentrating${conMax()>1?` ${c.con.length} of ${conMax()}`:''}</span><div>${c.con.map((x,i)=>`<button data-a="drop" data-i="${i}" aria-label="End concentration on ${esc(x.n)}"><b>${esc(x.n)}</b> <span aria-hidden="true">End</span></button>`).join('')}</div></div>`:'')+
- `<div class="main ${big&&/spells|choose/.test(v.tab)?'two':''}">${m}</div>${(APP?NAV.map(([l,L])=>[l,L.map(([k,t])=>[k,k==='choose'?pickTab():t])]):[['Tabs',[['track','Track'],['sheet','Sheet'],['spells','Spells'],['choose','Prepare'],['char','Character']]]]).map(([l,L])=>`<nav aria-label="${l}">${L.map(([k,t])=>{const sub=APP&&SUBS.some(x=>x[0]===k);return`<button data-a="tab" data-v="${sub?'sheet':k}"${sub?` data-s="${k}"`:''} ${sub?at==='sheet'&&(v.sub||'stats')===k?'aria-current="page"':'':at===k?'aria-current="page"':''}>${t}</button>`}).join('')}</nav>`).join('')}`;
+ const isBack=!big&&v.open&&/spells|choose/.test(v.tab),top=`<div class="top">${!big&&v.open&&/spells|choose/.test(v.tab)?`<button data-a="back">‹ Back</button>`:APP?`<button class="who" data-a="menu" aria-label="Characters and settings"><b>${esc(c.name||label(c))}</b> ▾</button>`:`<b>${esc(c.name||label(c))}</b>`}<span>${sum}</span></div>`,msgs=(unsaved?'<div class="msg con" role="alert">Changes are not being saved. Storage on this device is full or blocked.</div>':'')+
+ (undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span>${undo.keep?`<button data-a="keep">Rolled ${undo.keep}: keep slot</button>`:''}<button data-a="undo">Undo</button></div>`:'')+(c.con.length?`<div class="msg cons"><span>Concentrating${conMax()>1?` ${c.con.length} of ${conMax()}`:''}</span><div>${c.con.map((x,i)=>`<button data-a="drop" data-i="${i}" aria-label="End concentration on ${esc(x.n)}"><b>${esc(x.n)}</b> <span aria-hidden="true">End</span></button>`).join('')}</div></div>`:''),
+  body=`<div class="main ${big&&/spells|choose/.test(v.tab)?'two':''}">${m}</div>`,navs=`${(APP?NAV.map(([l,L])=>[l,L.map(([k,t])=>[k,k==='choose'?pickTab():t])]):[['Tabs',[['track','Track'],['sheet','Sheet'],['spells','Spells'],['choose','Prepare'],['char','Character']]]]).map(([l,L])=>`<nav aria-label="${l}">${L.map(([k,t])=>{const sub=APP&&SUBS.some(x=>x[0]===k);return`<button data-a="tab" data-v="${sub?'sheet':k}"${sub?` data-s="${k}"`:''} ${sub?at==='sheet'&&(v.sub||'stats')===k?'aria-current="page"':'':at===k?'aria-current="page"':''}>${t}</button>`}).join('')}</nav>`).join('')}`;
+ el.innerHTML=!flat?top+msgs+body+navs:`<div class="navs">${navs}</div>${flat===2?`<div class="tab land vw"><section class="vit" aria-label="Vitals"><div class="top"><button class="who" data-a="menu" aria-label="Characters and settings"><b>${esc(c.name||label(c))}</b> ▾</button></div>${pane('w:vit',vVital(c,v))}</section></div>`:''}<div class="work">${flat===2&&!isBack?'':top}${msgs}${body}</div>`;
  el.querySelectorAll('.pane').forEach(P=>page(v,P,0));
  if(fk)[...el.querySelectorAll('button,input,select,textarea')].find(b=>JSON.stringify(b.dataset)===fk)?.focus({preventScroll:true})}
 const oneDc=()=>{const o=dcs();return o.length>0&&o.every(g=>g.dc===o[0].dc&&g.atk===o[0].atk)?o[0]:null};
 // Hit points, the numbers asked for most, and every slot.
 function vVital(c,v){const d=oneDc(),val=(k,l,f=x=>x)=>`<button class="tile" data-a="stat" data-v="${k}"><small>${l}</small><b>${f(statOf(c,k))}${badge(c,k)}</b></button>`,
   dc=d?`<button class="tile" data-a="stat" data-v="sdc"><small>Save DC</small><b>${d.dc}</b></button>`:'',at=d?`<button class="tile" data-a="stat" data-v="satk"><small>Spell atk</small><b>${sg(d.atk)}${badge(c,'satk')}</b></button>`:'',pb=`<button class="tile" data-a="stat" data-v="pb"><small>Prof.</small><b>${sg(profBonus(c))}</b></button>`;
- return`<div class="vt">${vHealth(v)}<div class="tiles">${val('ac','AC')}${dc||(wide==='land'?pb:'')}${wide==='land'?'':at}${val('init','Initiative'.slice(0,wide==='land'?4:10),sg)}${val('speed','Speed')}${wide==='land'?'':pb}</div></div>${vSlots()}`}
+ return`<div class="vt">${vHealth(v)}<div class="tiles">${val('ac','AC')}${dc||((wide==='land'||flat)?pb:'')}${(wide==='land'||flat)?'':at}${val('init','Initiative'.slice(0,(wide==='land'||flat)?4:10),sg)}${val('speed','Speed')}${(wide==='land'||flat)?'':pb}</div></div>${vSlots()}`}
 function drawWide(v,el,c,sub){const b=baseOf(v),land=wide==='land',S=v.sub||'stats',key=b==='sheet'?TWITH[S]||S:b;
  const sh=S=>vSheet({...v,sub:S,ft:null}),none=t=>`<p>${t}</p>`;let L='',R='',cls='';
  if(v.ft!=null){if(typeof v.ft==='string')v.gi=+v.ft.slice(2);else v.fi=v.ft;v.ft=null}
@@ -854,8 +866,10 @@ function takeRead(v,q){
   if(!isBlank(was))q.note.unshift(`This replaces the ${was.n} you already have.`)}
  if(!d.n)q.note.unshift('The name was not found, so type it in.');
  rowsIn(d,d.rows);v.draft=d;v.read=q.note;v.err='';v.pg.add=0;v.tab='add'}
+// Spells added from the menu: Cancel goes back there, and what was open before does not matter.
+const viaMenu=v=>{v.am=v.tab==='menu'?1:0;if(v.am)v.open=false};
 const blankSel=v=>v.open&&v.sel&&isBlank(spell(v.sel.n)||{x:''})?v.sel.n:'';
-const nextRead=v=>{v.pfor='';v.err='';v.read=null;const q=v.queue?.shift();if(q){takeRead(v,q);return true}v.tab=v.scf?'scp':'choose'};
+const nextRead=v=>{v.pfor='';v.err='';v.read=null;const q=v.queue?.shift();if(q){takeRead(v,q);return true}v.tab=v.scf?'scp':v.am?'menu':'choose'};
 let shots=0;
 // Pictures of one item: the text goes into the editor to check.
 async function readItem(v,files){
@@ -951,18 +965,18 @@ const pass={checkup(v){const say=t=>{newer=t;if(v.tab==='menu')draw(v.id)};newer
   const o=ch().gear[0];edit(v,{kind:'src',id:c.id,move:v.sel.n,was:nameOf(c),dest:o?o.k:'',n:'',uses:1,back:'long',slots:0,ab:c.ab})},
  gtog(v,d){v.ft=v.ft==='eq'+d.i?null:'eq'+d.i},ishot(v){v.shotFor='item';$('shot').click()},subshot(v){v.shotFor='sub';$('shot').click()},sub(v,d){v.sub=d.v;v.ft=null},ftog5(v,d){v.ft=v.ft===+d.i?null:+d.i},stat(v,d){if(v.tab!=='stat')v.from=v.tab;v.key=d.v;v.tab='stat';v.pg['stat:'+d.v]=0},
  open(v,d){v.sel={n:d.n,c:d.c};v.open=true;v.bk=''},
- lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.scf=null;if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.bk='';v.pad=null;v.ft=null;v.rk=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='scroll'||v.tab==='res')v.tab='track';else if(v.tab==='meta')v.tab=v.from;else if(v.tab==='scp'){v.tab=v.scf.from;v.scf=null}else if(v.scf&&/^(add|paste)$/.test(v.tab))v.tab='scp';else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else if(v.tab==='srd')v.tab='sheet';else{v.open=false;if(v.bk)v.tab=v.bk}v.bk=''},
+ lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.scf=null;if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.bk='';v.pad=null;v.ft=null;v.rk=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='scroll'||v.tab==='res')v.tab='track';else if(v.tab==='meta')v.tab=v.from;else if(v.tab==='scp'){v.tab=v.scf.from;v.scf=null}else if(v.scf&&/^(add|paste)$/.test(v.tab))v.tab='scp';else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab=v.am?'menu':'choose';else if(v.tab==='feat')v.tab='char';else if(v.tab==='srd')v.tab='sheet';else{v.open=false;if(v.bk)v.tab=v.bk}v.bk=''},
  bkm(v,d){v.bk1=d.v;v.pg={...v.pg}},
  meta(v){v.from=v.tab;v.pg.meta=0;v.tab='meta'},mmt(v,d){const L=mmOn(v,v.sel.n),i=L.indexOf(d.n),c=sorc(),more=n=>/^(Empowered|Seeking)/.test(n);if(i>=0)L.splice(i,1);else{const one=L.filter(n=>!more(n));if(!more(d.n)&&one.length>=(c.lv>=7?2:1))L.splice(L.indexOf(one[0]),1);L.push(d.n)}v.mm={n:v.sel.n,L}},
  cc(v,d){v.cc=d.v},cl(v,d){const{ls}=chooseState(v),l=+d.v;v.cls=ls.includes(l)?ls.filter(x=>x!==l):[...ls,l]},cls(v,d){v.cls=d.v?[...chooseState(v).lv]:[]},tf(v,d){v[d.k]=v[d.k]===d.v?'':d.v},
- add(v){v.queue=[];const{c,cl}=v.scf?{cl:v.scq.l??1}:chooseState(v);v.draft=rowsIn({n:v.scf?v.scq.s:'',l:cl??1,c:c&&!c.ex&&listId(c)?[listId(c)]:[],t:'Action',r:'60 feet',d:'Instantaneous',k:'V, S',con:0,rit:0,a:'',x:'',up:''},[]);v.err='';v.read=null;v.pg.add=0;v.tab='add'},
+ add(v){viaMenu(v);v.queue=[];const{c,cl}=v.scf?{cl:v.scq.l??1}:chooseState(v);v.draft=rowsIn({n:v.scf?v.scq.s:'',l:cl??1,c:c&&!c.ex&&listId(c)?[listId(c)]:[],t:'Action',r:'60 feet',d:'Instantaneous',k:'V, S',con:0,rit:0,a:'',x:'',up:''},[]);v.err='';v.read=null;v.pg.add=0;v.tab='add'},
  dc(v,d){const a=v.draft.c,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
- paste(v){v.queue=[];v.draft={raw:''};v.pfor='';v.err='';v.pg.paste=0;v.tab='paste'},
+ paste(v){viaMenu(v);v.queue=[];v.draft={raw:''};v.pfor='';v.err='';v.pg.paste=0;v.tab='paste'},
  pasteFor(v){pass.paste(v);v.pfor=v.sel.n},
  read(v){const q=readSpell(v.draft.raw||''),e=q.err||takeRead(v,q);v.err=e||''},
- shot(v,d){v.shotFor='';v.pfor=v.scf?'':blankSel(v);$('shot').click()},
+ shot(v,d){viaMenu(v);v.shotFor='';v.pfor=v.scf?'':blankSel(v);$('shot').click()},
  skip(v){nextRead(v)},
- edit(v){v.queue=[];v.draft=toDraft(spell(v.sel.n));v.err='';v.read=null;v.pg.add=0;v.tab='add'}};
+ edit(v){v.am=0;v.queue=[];v.draft=toDraft(spell(v.sel.n));v.err='';v.read=null;v.pg.add=0;v.tab='add'}};
 const DEL={};let tracked='';
 const act={...pass,
  attune(v,d){const c=ch(),o=c.sh.eq[d.i],a=statOf(c,'ac');mark(o.at?`No longer attuned to ${o.n}.`:`Attuned to ${o.n}.`);o.at=o.at?0:1;o.ra=1;if(o.at)wear(c,o);o.me=1;v.ft=null;const n=c.sh.eq.filter(x=>x.at).length;if(o.at&&n>attMax(c))undo.t+=` That makes ${n}, and you have ${attMax(c)} attunement slots.`;undo.t+=o.at?trackOn(c,o):trackOff(c,o);if(statOf(c,'ac')!==a)undo.t+=` AC is now ${statOf(c,'ac')}.`},
@@ -1151,6 +1165,7 @@ document.addEventListener('click',e=>{
  if(d.char){st.cur=+d.char;undo=null;fresh1();return all()}
  if(d.coinp){const k=d.coinp;const P=/^(item|eq):/.exec(k);if(P){const o=scList(P[1]).find(o=>P[0]+idOf(o)===k);if(o)o.q=+d.v}else ch().sh.coin[k]=+d.v;for(const x of b.parentNode.querySelectorAll('button'))x.setAttribute('aria-pressed',x===b);return all()}
  if(b.id==='rep-b'){const f=both;yes=both=null;$('report').hidden=true;f?.();return}
+ if(d.a==='fold')return setFold(!st.fold);
  if(b.dataset.dif){if(pend)settle(b.dataset.dif,!!b.dataset.all);return}
  if(b.id==='rep-y'){const f=yes;yes=null;$('report').hidden=true;f?.();return}
  if(b.id==='rep-x'){yes=null;if($('rep-t')){shots++;SHOT.stop()}$('report').hidden=true;return}
@@ -1197,12 +1212,20 @@ if(APP){
  document.addEventListener('click',e=>{if(mute&&e.detail){e.stopPropagation();e.preventDefault()}mute=0},true)}
 // Return puts the keyboard away, so the buttons at the bottom show.
 document.addEventListener('keydown',e=>{if(APP&&e.key==='Enter'&&e.target.matches('input[data-f],input[data-sq],input[data-cq]'))e.target.blur()});
+// Filters: a swipe up hides them, a swipe down brings them back. Sideways they scroll with the page, so there only the strip works.
+if(APP){let y0=null,x0=0,till=0;
+ document.addEventListener('touchstart',e=>{const f=!flat&&e.touches.length===1&&e.target.closest('.fold');y0=f?e.touches[0].clientY:null;x0=e.touches[0].clientX},{passive:true});
+ document.addEventListener('touchend',e=>{if(y0===null)return;const t=e.changedTouches[0],dy=t.clientY-y0,dx=t.clientX-x0;y0=null;if(Math.abs(dy)<28||Math.abs(dy)<Math.abs(dx)*1.3)return;till=Date.now()+400;e.preventDefault();if((dy<0)!==!!st.fold)setFold(dy<0)});
+ document.addEventListener('touchcancel',()=>{y0=null});
+ document.addEventListener('click',e=>{if(Date.now()<till&&e.detail){till=0;e.stopPropagation();e.preventDefault()}},true)}
 let tx=null;
 document.addEventListener('touchstart',e=>{tx=e.target.closest('.flow')?e.touches[0].clientX:null},{passive:true});
 document.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx,P=e.target.closest('.pane');if(P&&!P.closest('.scrolls')&&Math.abs(dx)>50)page(V[P.closest('[data-dev]').dataset.dev],P,dx<0?1:-1)},{passive:true});
 document.addEventListener('scroll',e=>{const f=e.target;if(f.classList?.contains('flow')&&f.closest('.scrolls'))V[f.closest('[data-dev]').dataset.dev].pg[f.closest('.pane').dataset.p]=f.scrollTop},true);
 addEventListener('resize',fit);
-if(APP)addEventListener('resize',()=>{if(relayout()&&SP.length)draw('m')});
+if(APP){const turn=()=>{if((relayout()||flatOf()!==flat)&&SP.length)draw('m')};addEventListener('resize',turn);
+ // The safe edges and the new size can settle a moment after the phone is turned.
+ addEventListener('orientationchange',()=>{for(const t of[60,350,900])setTimeout(turn,t)})}
 if(APP){
  $('shot').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length&&SP.length)({item:readItem,sub:readSub}[V.m.shotFor]||readShots)(V.m,f)});
  $('one').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;

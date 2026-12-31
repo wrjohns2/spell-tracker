@@ -156,4 +156,17 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 .tab .dcr{flex-wrap:wrap;padding-bottom:4px}.tab .dcr>span{flex:1 1 100%;padding-bottom:0}.scr.tab .dcr .tile{flex:1 1 74px;min-height:46px}
 .tab .slots:has(>div:not(.cnt)>button:nth-child(4)){flex-wrap:wrap}.tab .slots:has(>div:not(.cnt)>button:nth-child(4))>:first-child{flex:1 1 100%!important;padding-bottom:0}
 .scr.tab:not(.land) .vt .tiles:not(:has(>:nth-child(5))){grid-template-columns:1fr 1fr}
+/* a phone on its side */
+.app .scr.flat>*{max-width:none;margin:0}.scr.flat{display:grid;grid-template:minmax(0,1fr)/auto minmax(0,1fr);padding-bottom:env(safe-area-inset-bottom)}
+.scr.flat:has(.vw){grid-template-columns:auto 236px minmax(0,1fr)}.scr.flat:not(:has(.navs)){grid-template:auto auto minmax(0,1fr)/1fr}.scr.flat:not(:has(.navs))>.main{grid-row:3}
+.flat .navs{display:grid;grid-template-columns:78px 78px;border-right:2px solid var(--line)}.app .flat .navs nav,.app .flat .navs nav+nav{display:grid;grid-template:repeat(6,1fr)/1fr;border:0;padding:0}.app .flat .navs nav+nav{border-left:1px solid var(--line)}.app .scr.flat nav button{min-height:0;font-size:14px;padding:0 1px}
+.flat .vw{display:flex;min-height:0}.flat .vw .vit{flex:1;display:flex;flex-direction:column;min-height:0}.scr.flat .vit .sg button{flex:0 0 36px;min-height:34px}.flat .vit .sg span{width:26px}.flat .vit .sg>div{gap:3px}.flat .vit .pane{padding-inline:10px;flex:1}
+.flat .work{display:flex;flex-direction:column;min-height:0}.flat .top{min-height:44px;padding-block:0}.flat .fix{padding:0 0 6px}.flat .work>.msg{padding-block:4px}
+.scr.flat .main .tb button{flex:1 1 auto;padding:2px;font-size:13.5px}.scr.flat .kb button{font-size:13px;padding:2px 3px;white-space:nowrap}
+.scr.flat~#update{left:auto;right:calc(16px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));padding:0 24px}
+.flat .vw .q4 button{font-size:13px;padding:0}
+.scr.flat .slots:has(>div:not(.cnt)>button:nth-child(5)){flex-wrap:wrap}.scr.flat .slots:has(>div:not(.cnt)>button:nth-child(5))>:first-child{flex:1 1 50%}
+/* filters that fold away */
+.scr:not(.flat) .fold,.scr:not(.flat) .fold *{touch-action:none}.scr .foldb{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:4px 12px;text-align:left;font-size:15px;line-height:1.2}.foldb span{flex:1}.foldb b{white-space:nowrap;font-size:14px}.foldb i{font-style:normal;font-size:20px;line-height:1}
+.scr .foldb.up{min-height:32px;margin-top:4px;padding:0;border:0;background:none;justify-content:center;font-size:13px;gap:6px}.foldb.up span{flex:none}.foldb.up i{font-size:16px;transform:translateY(3px)}.foldb:not(.up) i{transform:translateY(-4px)}
 [hidden]{display:none!important}
