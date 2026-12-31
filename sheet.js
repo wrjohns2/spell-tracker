@@ -25,6 +25,11 @@ function needsAttune(o){const n=o.n.toLowerCase().replace(/[’‘]/g,"'").repla
 const isArmor=o=>/^(light|medium|heavy)$/.test(o.ac?.t);
 const gearId=o=>o.o||o.n,itemBy=(c,id)=>c.sh.eq.find(o=>gearId(o)===id);
 // An item gives its benefits only while it is equipped, and attuned if it has to be.
+// Spells that change the caster's own numbers while they last.
+const armored=c=>c.sh.eq.some(o=>o.w&&isArmor(o));
+const SPELLFX={'Shield of Faith':()=>[['add',2,'ac']],Shield:()=>[['add',5,'ac']],Haste:()=>[['add',2,'ac'],['adv',0,'save:Dexterity']],Barkskin:()=>[['min',17,'ac']],'Mage Armor':c=>armored(c)?[]:[['add',3,'ac']]};
+const fxOf=c=>[...c.con,...c.tk.on].filter(x=>Object.hasOwn(SPELLFX,x.n)),fxMods=c=>fxOf(c).filter(x=>!x.off).flatMap(x=>SPELLFX[x.n](c).map(([op,v,k])=>({n:x.n,op,v,to:[k],on:1})));
+const allMods=c=>[...c.mods,...fxMods(c)];
 const itemWhy=o=>!o?'not in your gear':!o.w?'not equipped':o.ra===1&&!o.at?'not attuned':'';
 const why=(c,m)=>!m.on?'off':m.it?itemWhy(itemBy(c,m.it)):'';
 const live=(c,m)=>!why(c,m);
@@ -61,12 +66,12 @@ function baseStat(c,k){
  const now=plainStat(c,k);return v===undefined||!a?now:k==='speed'?v:v+now-plainStat(c,k,a.abil,a.prof,a.pb)}
 const hits=(m,k)=>m.to.includes(k)||k.startsWith('save:')&&m.to.includes('save')||/^(skill|pass):/.test(k)&&(m.to.includes('skill')||m.to.includes(profKey(k)))||k==='conc'&&(m.to.includes('save')||m.to.includes('save:Constitution'));
 // 1 for advantage, -1 for disadvantage. One of each cancels out, however many there are.
-const rollOf=(c,k)=>{const on=c.mods.filter(m=>live(c,m)&&hits(m,k));return on.some(m=>m.op==='adv')-on.some(m=>m.op==='dis')};
+const rollOf=(c,k)=>{const on=allMods(c).filter(m=>live(c,m)&&hits(m,k));return on.some(m=>m.op==='adv')-on.some(m=>m.op==='dis')};
 // A bonus marked as already in the sheet's number is taken out of that number, so it is counted once and can be switched off.
 function stat5(c,k,base=baseStat(c,k)){
  for(const m of c.mods)if(m.inc&&m.op==='add'&&hits(m,k))base-=m.v;
- const on=c.mods.filter(m=>live(c,m)&&hits(m,k)),set=on.filter(m=>m.op==='set').at(-1),add=on.filter(m=>m.op==='add');
- return{base,mods:on.filter(m=>m.op==='set'||m.op==='add'),v:(set?set.v:base)+add.reduce((t,m)=>t+m.v,0)}}
+ const on=allMods(c).filter(m=>live(c,m)&&hits(m,k)),set=on.filter(m=>m.op==='set').at(-1),add=on.filter(m=>m.op==='add'),v=(set?set.v:base)+add.reduce((t,m)=>t+m.v,0);
+ return{base,mods:on.filter(m=>/set|add|min/.test(m.op)),v:Math.max(v,...on.filter(m=>m.op==='min').map(m=>m.v))}}
 const statOf=(c,k)=>stat5(c,k).v;
 const plus=n=>(n<0?'−':'+')+Math.abs(n);
 // "+5" and "1d8+3 Slashing" with the active bonuses worked in.

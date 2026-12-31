@@ -236,7 +236,9 @@ const gives=o=>{const c=ch(),L=[...c.mods.filter(m=>m.it===gearId(o)).map(modTex
 const gearRow=(v,o,i)=>{if(isHid('eq:'+idOf(o)))return'';const on=v.ft==='eq'+i;
  return`<div class="slots"${swp('eq:'+idOf(o),o.n)}${APP?` data-r="${o.ra===0?'equip':'attune'}" data-ri="${i}" data-rl="${o.ra===0?o.w?'Put away':'Equip':o.at?'Unattune':'Attune'}"`:''}><button class="nmb" data-a="gtog" data-i="${i}" aria-expanded="${on}"><b>${esc(o.n)}</b>${o.at?'<small class="att">● Attuned</small>':o.ra===1?'<small class="bad">Needs attunement</small>':''}</button><b class="qty">${o.ac?`<small>${isArmor(o)?'AC '+o.ac.v:sg(o.ac.v)+' AC'}</small>`:''}${o.q>1?'×'+o.q:''}<span aria-hidden="true"> ${on?'−':'+'}</span></b></div>${on?`<div class="eqx"><div class="half"><button data-a="equip" data-i="${i}">${o.w?'Put away':'Equip'}</button><button data-a="attune" data-i="${i}">${o.at?'Unattune':'Attune'}</button></div>${gives(o)}<p class="pre">${esc(o.x||'No text yet. Edit the item to type it in or read it from a screenshot.')}</p><button data-a="eedit" data-i="${i}">Edit this item</button>${itemAdds(o.n,gearId(o))}</div>`:''}`};
 const badge=(c,k)=>{const r=rollOf(c,k);return r?` <i class="${r>0?'adv':'dis'}" role="img" aria-label="${r>0?'advantage':'disadvantage'}">${r>0?'A':'D'}</i>`:''};
-const modText=m=>m.op==='adv'||m.op==='dis'?`${m.op==='adv'?'Advantage':'Disadvantage'} on ${m.to.map(statName).join(', ')}`:`${m.op==='set'?'Sets ':sg(m.v)+' to '}${m.to.map(statName).join(', ')}${m.op==='set'?' to '+m.v:''}`;
+const modText=m=>m.op==='adv'||m.op==='dis'?`${m.op==='adv'?'Advantage':'Disadvantage'} on ${m.to.map(statName).join(', ')}`:`${m.op==='set'?'Sets ':m.op==='min'?'At least '+m.v+' ':sg(m.v)+' to '}${m.to.map(statName).join(', ')}${m.op==='set'?' to '+m.v:''}`;
+// Active spells that change your numbers, with a switch for when the target is someone else.
+const fxRows=c=>fxOf(c).map(x=>{const L=SPELLFX[x.n](c).map(([op,v,k])=>modText({op,v,to:[k]}));return`<div class="slots"><span><b>${esc(x.n)}</b><small>${esc(L.join(', ')||'No change while you wear armor')}, while it lasts</small></span><button class="x fx" data-a="fx" data-n="${esc(x.n)}" aria-pressed="${!x.off}" aria-label="${esc(x.n)}, ${x.off?'on someone else':'on me'}">${x.off?'Not on me':'On me'}</button></div>`}).join('');
 // What the sheet itself says about defenses comes first, then the player's own list.
 const SHOWN=['Defenses','Save notes'];
 const vDefs=(c,s)=>head('Defenses','dnew','Add')+(SHOWN.map(k=>s.text[k]&&!isHid('text:'+k)?`<div class="slots"${swp('text:'+k,k+' from your sheet')}><span><b class="pre">${esc(s.text[k])}</b><small>From your sheet</small></span></div>`:'').join('')+
@@ -245,7 +247,7 @@ function vSheet(v){const c=ch(),s=c.sh,S=v.sub||'stats',val=k=>statOf(c,k),mk1=k
  const big=(k,l,f=x=>x)=>`<button class="tile" data-a="stat" data-v="${k}"><small>${l}</small><b>${f(val(k))}${mk1(k)}${k.startsWith('pass:')?'':badge(c,k)}</b></button>`,pm={0:'',.5:[' half','½P','half proficient'],1:[' full','P','proficient'],2:[' ex','E','expertise']},pl=k=>{const x=pm[s.prof[k]||0];return x?` <i class="pf${x[0]}" role="img" aria-label="${x[2]}">${x[1]}</i>`:''};
  if(S==='stats')return`<div class="tiles">${big('ac','AC')}${big('init','Initiative',sg)}${big('speed','Speed')}<button class="tile" data-a="stat" data-v="pb"><small>Proficiency</small><b>${sg(val('pb'))}</b></button></div>
   ${vDc()?`<div style="padding-top:6px">${vDc()}</div>`:''}
-  ${head('Bonuses and changes','mnew','Add')}${c.mods.map((m,i)=>`<div class="slots" ${APP?`data-h="mod" data-hn="${esc(m.n)}" data-l="mdel" data-li="${i}" data-ll="Delete"`:''}><button class="nmb" data-a="medit" data-i="${i}" aria-label="Edit ${esc(m.n)}"><b>${esc(m.n)}</b><small>${esc(modText(m))}</small>${m.on&&why(c,m)?`<small class="bad">Not counted: ${why(c,m)}</small>`:''}</button><button class="x" data-a="mon" data-i="${i}" aria-pressed="${!!m.on}" aria-label="${esc(m.n)}, ${m.on?'on':'off'}">${m.on?'On':'Off'}</button></div>`).join('')||'<p>Add anything the sheet does not know about, such as a boon from your DM or disadvantage from armor.</p>'}
+  ${head('Bonuses and changes','mnew','Add')}${fxRows(c)}${c.mods.map((m,i)=>`<div class="slots" ${APP?`data-h="mod" data-hn="${esc(m.n)}" data-l="mdel" data-li="${i}" data-ll="Delete"`:''}><button class="nmb" data-a="medit" data-i="${i}" aria-label="Edit ${esc(m.n)}"><b>${esc(m.n)}</b><small>${esc(modText(m))}</small>${m.on&&why(c,m)?`<small class="bad">Not counted: ${why(c,m)}</small>`:''}</button><button class="x" data-a="mon" data-i="${i}" aria-pressed="${!!m.on}" aria-label="${esc(m.n)}, ${m.on?'on':'off'}">${m.on?'On':'Off'}</button></div>`).join('')||'<p>Add anything the sheet does not know about, such as a boon from your DM or disadvantage from armor.</p>'}
    ${vDefs(c,s)}<div class="act"><button data-a="cond">What each condition does</button></div>
   <h3>Abilities and saves</h3><div class="abs">${ABIL.map(a=>`<div class="ab"><button data-a="stat" data-v="abil:${a}" aria-label="${a}"><small>${a.slice(0,3).toUpperCase()}${s.score[a]?' '+s.score[a]:''}</small><b>${sg(abMod(c,a))}</b></button><button data-a="stat" data-v="save:${a}" aria-label="${a} save"><small>Save${pl('save:'+a)}</small><b>${sg(val('save:'+a))}${mk1('save:'+a)}${badge(c,'save:'+a)}</b></button></div>`).join('')}</div>
   <h3>Skills</h3><div class="sk">${Object.keys(SKILL).map(n=>`<button data-a="stat" data-v="skill:${n}"><span>${n} <span class="nw"><i class="ab3">(${SKILL[n].slice(0,3).toUpperCase()})</i>${pl('skill:'+n)}</span></span><b>${sg(val('skill:'+n))}${mk1('skill:'+n)}${badge(c,'skill:'+n)}</b></button>`).join('')}</div>
@@ -256,17 +258,17 @@ function vSheet(v){const c=ch(),s=c.sh,S=v.sub||'stats',val=k=>statOf(c,k),mk1=k
  if(S==='feat'){let g=null;return head('Features','fnew','Add')+(s.feat.map((f,i)=>{if(isHid('feat:'+idOf(f)))return'';const t=f.g!==g?`<h4>${esc(g=f.g)}</h4>`:'';return t+`<div class="ft"${swp('feat:'+idOf(f),f.n)}><button data-a="ftog5" data-i="${i}" aria-expanded="${v.ft===i}"><b>${esc(f.n)}</b><span aria-hidden="true">${v.ft===i?'−':'+'}</span></button>${v.ft===i?`<div><p class="pre">${esc(f.x)||'The sheet has no text for this.'}</p><button data-a="fedit" data-i="${i}">Edit or delete</button></div>`:''}</div>`}).join('')||'<p>None yet.</p>')+hidBtn('feat')}
  return Object.entries(ABOUT).map(([k,l])=>`<label>${l}${/traits|ideals|bonds|flaws|appear|allies|back(story)|notes/.test(k)?`<textarea data-about="${k}" rows="${Math.min(12,Math.max(2,Math.ceil((s.about[k]||'').length/42)))}">${esc(s.about[k]||'')}</textarea>`:`<input data-about="${k}" value="${esc(s.about[k]||'')}">`}</label>`).join('')}
 // One number: where it comes from and every way to change it.
-const rollNote=(c,k)=>{const on=c.mods.filter(m=>live(c,m)&&hits(m,k)),A=on.some(m=>m.op==='adv'),D=on.some(m=>m.op==='dis');
+const rollNote=(c,k)=>{const on=allMods(c).filter(m=>live(c,m)&&hits(m,k)),A=on.some(m=>m.op==='adv'),D=on.some(m=>m.op==='dis');
  return A&&D?'<p>You have both advantage and disadvantage, so they cancel out.</p>':k.startsWith('pass:')&&(A||D)?`<p>${A?'Advantage adds 5 to':'Disadvantage takes 5 from'} a passive score. If your sheet has not counted that, add it as a bonus.</p>`:''};
 function vStat(v){const c=ch(),k=v.key,s=c.sh,line=(a,b)=>`<div class="fxr"><span>${a}</span><b class="lg">${b}</b></div>`,st=(l,x,a,dis)=>`<div class="step"><span>${l}</span><div><button data-a="${a}" data-d="-1" aria-label="${l}, less">−</button><b>${x}</b><button data-a="${a}" data-d="1" aria-label="${l}, more">+</button></div></div>`,done='<div class="act"><button data-a="back">Done</button></div>';
  if(k.startsWith('abil:')){const a=k.slice(5);return`<h2>${a}</h2>${st('Score',s.score[a]??10+2*abMod(c,a),'ascore')}<p>Modifier ${sg(abMod(c,a))}. Saves, skills${INT_WIS_CHA.includes(a)?' and spells':''} follow it.</p>${done}`}
  if(k==='pb')return`<h2>Proficiency bonus</h2><p>${sg(profBonus(c))}, from your total level of ${totalLevel(c)}. Change your level on the Character tab.</p>${done}`;
  const act=`<div class="act"><button class="go" data-a="mnew" data-v="${esc(k)}">Add a bonus or set a number</button>${rollKeys().includes(k)?`<button data-a="mnew" data-v="${esc(k)}" data-op="adv">Add advantage or disadvantage</button>`:''}${done.replace(/<\/?div[^>]*>/g,'')}</div>`,
-  modLines=()=>c.mods.filter(m=>hits(m,k)).map(m=>line(esc(m.n)+(why(c,m)?` (${why(c,m)})`:''),m.op==='adv'?'<i class="adv">A</i> Advantage':m.op==='dis'?'<i class="dis">D</i> Disadvantage':m.op==='set'?'set to '+m.v:sg(m.v))).join('');
+  modLines=()=>allMods(c).filter(m=>hits(m,k)).map(m=>line(esc(m.n)+(why(c,m)?` (${why(c,m)})`:''),m.op==='adv'?'<i class="adv">A</i> Advantage':m.op==='dis'?'<i class="dis">D</i> Disadvantage':m.op==='set'?'set to '+m.v:m.op==='min'?'at least '+m.v:sg(m.v))).join('');
  if(k==='sdc'||k==='satk')return`<h2>${k==='sdc'?'Spell save DC':'Spell attack'}</h2>${dcs().map(g=>{const x=sheetPlus(g.c,k);return`<div class="box"><b>${esc(g.n.join(', '))}</b>${k==='sdc'?line('Base','8'):''}${line('Proficiency bonus',sg(profBonus(c)))}${line(g.ab,sg(abMod(c,g.ab)))}${x?line('Item bonus, from your sheet',sg(x)):''}${modLines()}<div class="fxr tot"><span>Total</span><b>${k==='sdc'?g.dc:sg(g.atk)+badge(c,k)}</b></div></div>`}).join('')}${rollNote(c,k)}${exSwitch(k)}${act}`;
  if(k==='ac'){const t=stat5(c,'ac'),g=gearAc(c),V=s.val.ac,rest=t.base-g.v,imp=c.imp&&V!==undefined;
   return`<h2>AC</h2><div class="box">${g.L.map(([n,x],i)=>line(esc(n),i?sg(x):x)).join('')}${modLines()}${rest?line(imp?'Not explained yet, from your sheet':'Set by hand',sg(rest)):''}<div class="fxr tot"><span>Total</span><b>${t.v}</b></div></div>
-  ${imp?`<p><small>Your sheet says ${V}.${rest?` It does not say where ${sg(rest)} of that comes from. When you know, add it as a bonus and pick “Yes, it is in them”, and the total stays the same.`:''}</small></p>`:''}
+  ${fxRows(c)}${imp?`<p><small>Your sheet says ${V}.${rest?` It does not say where ${sg(rest)} of that comes from. When you know, add it as a bonus and pick “Yes, it is in them”, and the total stays the same.`:''}</small></p>`:''}
   ${imp&&g.v!==s.acg?`<div class="act"><button data-a="acm">What I wear now is what my sheet’s ${V} counts</button></div>`:''}
   ${st('Adjust by hand',sg(rest),'base')}<div class="act"><button class="go" data-a="mnew" data-v="ac">Add a bonus or set a number</button><button data-a="tab" data-v="sheet" data-s="gear">Change armor or shield in Gear</button>${done.replace(/<\/?div[^>]*>/g,'')}</div>`}
  const t=stat5(c,k),f=/^(ac|speed|hp|pass)/.test(k)?x=>x:sg,p=s.prof[profKey(k)]||0,pr=/^(save|skill|pass):/.test(k);
@@ -335,14 +337,14 @@ function cleanChar(x){
  const classes=L(x?.classes).filter(c=>Object.hasOwn(CLASSES,c?.id)).map(c=>({id:c.id,lv:N(c.lv,1,20,1),sub:Object.hasOwn(CLASSES[c.id].subs,c.sub)?c.sub:'',...(c.subn?{subn:T(c.subn,60)}:{}),...(Array.isArray(c.alw)?{alw:L(c.alw).filter(n=>typeof n==='string')}:{})}));if(!classes.length)return null;
  const s=x.species||{},sid=Object.hasOwn(SPECIES,s.id)?s.id:'Other species',lins=Object.keys(SPECIES[sid].lins||{}),ab=v=>INT_WIS_CHA.includes(v)?v:'Charisma',t=x.tk||{};
  const c={classes,abil:Object.fromEntries(ABIL.map(k=>[k,N(x.abil?.[k],-5,10)])),prep:Object.fromEntries(Object.entries(x.prep&&typeof x.prep==='object'?x.prep:{}).slice(0,40).map(([k,v])=>[k,L(v).filter(n=>typeof n==='string')])),
-  used:Array.from({length:9},(_,i)=>N(x.used?.[i],0,9)),pactUsed:N(x.pactUsed,0,9),arcUsed:nums(x.arcUsed,1),freeUsed:nums(x.freeUsed,99),con:L(Array.isArray(x.con)?x.con:x.con?[x.con]:[]).filter(o=>typeof o?.n==='string').slice(0,3).map(o=>({n:T(o.n),lv:N(o.lv,0,9)})),
+  used:Array.from({length:9},(_,i)=>N(x.used?.[i],0,9)),pactUsed:N(x.pactUsed,0,9),arcUsed:nums(x.arcUsed,1),freeUsed:nums(x.freeUsed,99),con:L(Array.isArray(x.con)?x.con:x.con?[x.con]:[]).filter(o=>typeof o?.n==='string').slice(0,3).map(o=>({n:T(o.n),lv:N(o.lv,0,9),...(o.off?{off:1}:{})})),
   gear:L(x.gear).filter(g=>typeof g?.n==='string'&&g.n).map(g=>({k:T(g.k)||T(g.n),n:T(g.n),ab:ab(g.ab),slots:g.slots?1:0,uses:N(g.uses??1,0,9),back:BACKS.includes(g.back)?g.back:'long',...(g.me?{me:1}:{}),spells:L(g.spells).filter(n=>typeof n==='string')})),
   exb:nums(x.exb),
   defs:L(x.defs).filter(o=>Object.hasOwn(DEFS,o?.k)).map(o=>({k:o.k,n:T(o.n),to:L(o.to).filter(t=>typeof t==='string'&&t).map(t=>T(t,120)),on:o.on?1:0,...(typeof o.it==='string'?{it:T(o.it,200)}:{})})),
   mods:L(x.mods).map(m=>({n:T(m?.n),op:['set','adv','dis'].includes(m?.op)?m.op:'add',v:N(m?.v,-999,999),to:L(m?.to).filter(k=>typeof k==='string'&&(Object.hasOwn(TARGETS,k)||Object.hasOwn(ROLLS,k)||/^(save|skill|pass):[A-Z][a-z A-Z]+$/.test(k))),on:m?.on?1:0,...(typeof m?.it==='string'?{it:T(m.it,200)}:{}),...(m?.inc?{inc:1}:{})})),hid:L(x.hid).filter(h=>typeof h==='string'),hide:L(x.hide).filter(h=>typeof h==='string'),lim:Object.fromEntries(Object.entries(x.lim&&typeof x.lim==='object'?x.lim:{}).slice(0,300).map(([k,o])=>[k,{max:N(o?.max,1,9999,1),...(o?.f?{f:T(o.f,60)}:{}),back:BACKS.includes(o?.back)?o.back:'long'}])),moved:Object.fromEntries(Object.entries(x.moved&&typeof x.moved==='object'?x.moved:{}).slice(0,300).map(([k,v])=>[k,T(v)])),sh:cleanSheet(x.sh),
   feats:L(x.feats).filter(f=>Object.hasOwn(FEATS,f?.id)).map(f=>({id:f.id,ab:ab(f.ab)})),species:{id:sid,lin:lins.includes(s.lin)?s.lin:lins[0]||'',ab:ab(s.ab),...(typeof s.nm==='string'&&s.nm?{nm:T(s.nm,40)}:{})},name:T(x.name,40),
   tk:{max:N(t.max,0,999),cur:t.cur===null||t.cur===undefined?null:N(t.cur,0,999),tmp:N(t.tmp,0,999),ok:N(t.ok,0,3),bad:N(t.bad,0,3),hd:nums(t.hd,20),use:nums(t.use,999),insp:N(t.insp,0,1),...(t.lvl?{lvl:N(t.lvl,1,20,1)}:{}),notes:T(t.notes,20000),
-   ovr:Object.fromEntries(Object.entries(t.ovr&&typeof t.ovr==='object'?t.ovr:{}).slice(0,100).map(([k,o])=>[k,o?.hide?{hide:1}:{max:N(o?.max,1,999,1),back:o?.back==='all'?'all':N(o?.back,0,1)}])),own:L(t.own).map(o=>({...mine5(o),n:T(o?.n),max:N(o?.max,1,9999,1),...(o?.f?{f:T(o.f,60)}:{}),back:['short','long','level'].includes(o?.back)?o.back:'',used:N(o?.used,0,9999)})),items:L(t.items).map(o=>({...mine5(o),n:T(o?.n),q:N(o?.q,0,9999),...(o?.x?{x:T(o.x,30000)}:{})})),on:L(t.on).map(o=>({n:T(o?.n),d:T(o?.d)}))}};
+   ovr:Object.fromEntries(Object.entries(t.ovr&&typeof t.ovr==='object'?t.ovr:{}).slice(0,100).map(([k,o])=>[k,o?.hide?{hide:1}:{max:N(o?.max,1,999,1),back:o?.back==='all'?'all':N(o?.back,0,1)}])),own:L(t.own).map(o=>({...mine5(o),n:T(o?.n),max:N(o?.max,1,9999,1),...(o?.f?{f:T(o.f,60)}:{}),back:['short','long','level'].includes(o?.back)?o.back:'',used:N(o?.used,0,9999)})),items:L(t.items).map(o=>({...mine5(o),n:T(o?.n),q:N(o?.q,0,9999),...(o?.x?{x:T(o.x,30000)}:{})})),on:L(t.on).map(o=>({n:T(o?.n),d:T(o?.d),...(o?.off?{off:1}:{})}))}};
  if(typeof x.imp==='string'&&x.imp.length<1e6)c.imp=x.imp;return tidy(c)}
 function cleanSpell(s){
  if(!s||typeof s.n!=='string'||!s.n)return null;const T=v=>typeof v==='string'?v.slice(0,30000):'',A=v=>typeof v==='number'?v:T(v),l=Math.max(0,Math.min(9,Math.trunc(+s.l)||0));
@@ -375,7 +377,7 @@ function draw(id){
  const f=document.activeElement,fk=el.contains(f)?JSON.stringify(f.dataset):0;
  if(big&&!v.sel){const r=ready().find(r=>r.s.own)||ready().find(r=>r.s.u);if(r)v.sel={n:r.s.n,c:r.c.id}}
  const p=pact(c),sl=spellSlots(c),left=sl.reduce((t,n,i)=>t+Math.max(0,n-c.used[i]),0);
- const sum=[v.tab==='sheet'?`AC ${statOf(c,'ac')}`:'',v.tab==='track'?'':`HP ${curHp(c)}`,p.n?`Pact ${Math.max(0,p.n-c.pactUsed)}/${p.n}`:'',sl[0]?`Slots ${left}/${sl.reduce((a,b)=>a+b)}`:''].filter(Boolean).join(', ');
+ const sum=[v.tab==='sheet'||APP&&c.imp?`AC ${statOf(c,'ac')}`:'',v.tab==='track'?'':`HP ${curHp(c)}`,p.n?`Pact ${Math.max(0,p.n-c.pactUsed)}/${p.n}`:'',sl[0]?`Slots ${left}/${sl.reduce((a,b)=>a+b)}`:''].filter(Boolean).join(', ');
  let m;
  if(v.tab==='add')m=pane('add',vAdd(v));
  else if(v.tab==='paste')m=pane('paste',vPaste(v));
@@ -481,7 +483,10 @@ const mark=t=>{undo={t,was:JSON.stringify({chars:st.chars,lib:st.lib})}};
 // A cast that lasts is either the one being concentrated on or joins the active list.
 const conMax=()=>st.conMax||3;
 // Casting the same spell again replaces it. With no room left, the one picked on the spell's page ends.
-const running=(s,k,drop)=>{const c=ch(),on=c.tk.on;if(needsConc(s,k)){c.con=c.con.filter(x=>x.n!==s.n);while(c.con.length>=conMax()){const i=c.con.findIndex(x=>x.n===drop);c.con.splice(Math.max(0,i),1)}c.con.push({n:s.n,lv:k})}else if(!/^inst/i.test(s.d)&&!on.some(o=>o.n===s.n))on.push({n:s.n,d:s.d})};
+// Says the new AC when an action changed it.
+const acSay=a=>{const n=statOf(ch(),'ac');if(undo&&n!==a)undo.t+=` AC is now ${n}.`};
+const running=(s,k,drop)=>{const a=statOf(ch(),'ac');run1(s,k,drop);acSay(a)};
+const run1=(s,k,drop)=>{const c=ch(),on=c.tk.on;if(needsConc(s,k)){c.con=c.con.filter(x=>x.n!==s.n);while(c.con.length>=conMax()){const i=c.con.findIndex(x=>x.n===drop);c.con.splice(Math.max(0,i),1)}c.con.push({n:s.n,lv:k})}else if(!/^inst/i.test(s.d)&&!on.some(o=>o.n===s.n))on.push({n:s.n,d:s.d})};
 const edit=(v,d)=>{v.ret=v.tab;if(v.tab!=='stat')v.from=v.tab;v.draft=d;v.err='';v.pg.edit=0;v.tab='edit'};
 const slotOf=(c,d)=>d.t==='own'?[c.tk.own[d.k],'used']:d.t==='free'?[c.freeUsed,d.k]:[c.tk[d.t],d.k];
 // Puts a spell that was read into the form to check. Returns what is wrong, if anything.
@@ -584,7 +589,8 @@ const act={...pass,
  tuse(v,d){const[o,k]=slotOf(ch(),d),n=+d.m,u=Math.min(o[k]||0,n);undo=null;o[k]=+d.i<n-u?u+1:u-1},
  tstep(v,d){const[o,k]=slotOf(ch(),d),n=+d.m;undo=null;o[k]=Math.max(0,Math.min(n,Math.min(o[k]||0,n)+ +d.d))},
  qty(v,d){const o=ch().tk.items[d.i];undo=null;o.q=Math.max(0,o.q+ +d.d)},
- off(v,d){const a=ch().tk.on;mark(`${a[d.i].n} ended.`);a.splice(d.i,1)},
+ off(v,d){const a=ch().tk.on,w=statOf(ch(),'ac');mark(`${a[d.i].n} ended.`);a.splice(d.i,1);acSay(w)},
+ fx(v,d){const x=fxOf(ch()).find(x=>x.n===d.n);undo=null;if(x)x.off=x.off?0:1},
  insp(){const t=ch().tk;undo=null;t.insp=t.insp?0:1},
  ds(v,d){const t=ch().tk,i=+d.i;undo=null;t[d.k]=i<t[d.k]?i:i+1},
  maxhp(v,d){const c=ch(),full=curHp(c)===maxHp(c);undo=null;c.tk.max=Math.max(1,ownHp(c)+ +d.d);if(full)c.tk.cur=null},
@@ -624,7 +630,7 @@ const act={...pass,
    if(d.move){const m=d.move,to='gear:'+g.k,S=v.sel.c;c.prep[S]=(c.prep[S]||[]).filter(x=>x!==m);if(!g.spells.includes(m))g.spells.push(m);(c.prep[to]??=[]).includes(m)||c.prep[to].push(m);c.moved[m]=g.k;rekey(c,k=>k===S+'|'+m?to+'|'+m:k);v.sel={n:m,c:to};
     if(S==='feat:Other feat or trait'&&!c.prep[S].length)c.feats=c.feats.filter(f=>'feat:'+f.id!==S)}}
   v.ft=null;v.tab=v.ret},
- drop(v,d){const c=ch(),x=c.con[d.i];mark(`Concentration on ${x.n} ended.`);c.con.splice(d.i,1)},
+ drop(v,d){const c=ch(),x=c.con[d.i];const a=statOf(c,'ac');mark(`Concentration on ${x.n} ended.`);c.con.splice(d.i,1);acSay(a)},
  unpick(v){const{n,c:id}=v.sel,c=source(id);mark(`${n} removed${c.gear?` from ${c.name}`:''}.`);ch().prep[id]=(ch().prep[id]||[]).filter(x=>x!==n);v.sel=null;v.open=false},
  grm(v,d){const c=ch(),g=c.gear[d.i];mark(`${g.n} removed.`);c.gear.splice(d.i,1);delete c.prep['gear:'+g.k];c.hid.push('gear:'+g.k)},
  gab(v,d){const g=ch().gear[d.i];undo=null;g.ab=cyc(INT_WIS_CHA,g.ab,d.d)},
