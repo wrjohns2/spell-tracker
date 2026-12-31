@@ -405,11 +405,11 @@ function cleanSpell(s){
  if(Array.isArray(s.cu)&&Array.isArray(s.cu[1])&&s.cu[1].length===4)o.cu=[T(s.cu[0]),s.cu[1].map(T)];return o}
 function readBackup(text){
  let j;try{j=JSON.parse(text)}catch{}
- if(j?.app!=='spell-tracker'||!Array.isArray(j.chars))throw oops('This is not a Spell Tracker backup.');
+ if(j?.app!=='spell-tracker'||!Array.isArray(j.chars))throw oops('This is not a 5e Sheet backup.');
  const chars=j.chars.slice(0,60).map(cleanChar).filter(Boolean);if(!chars.length)throw oops('This backup has no characters in it.');
  return{chars,lib:(Array.isArray(j.lib)?j.lib:[]).slice(0,2000).map(cleanSpell).filter(Boolean),cur:Math.max(0,Math.min(chars.length-1,Math.trunc(+j.cur)||0))}}
 async function saveBackup(){
- const day=new Date(),name=`spell-tracker-${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}.json`;
+ const day=new Date(),name=`5e-sheet-${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}.json`;
  const file=new File([JSON.stringify({app:'spell-tracker',v:st.v,saved:day.toISOString(),cur:st.cur,chars:st.chars,lib:st.lib})],name,{type:'application/json'});
  try{if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});
   else{const u=URL.createObjectURL(file),l=document.createElement('a');l.href=u;l.download=name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
@@ -424,7 +424,7 @@ async function awake(){try{if(st.awake&&document.visibilityState==='visible')loc
 const pane=(k,html,top='',foot='')=>`<div class="pane" data-p="${esc(k)}">${top?`<div class="fix">${top}</div>`:''}<div class="flow">${html}</div><div class="pg"></div>${foot?`<div class="foot">${foot}</div>`:''}</div>`;
 function draw(id){
  const v=V[id],el=document.querySelector(`[data-dev=${id}]`);
- if(APP&&(v.tab==='menu'||!st.chars.length)){v.tab='menu';el.innerHTML=`<div class="top"><b>Spell Tracker</b><span>${st.chars.length?'<button data-a="tab" data-v="track">Close</button>':''}</span></div>${undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span><button data-a="undo">Undo</button></div>`:''}<div class="main">${pane('menu',vMenu(v))}</div>`;el.querySelectorAll('.pane').forEach(P=>page(v,P,0));return}
+ if(APP&&(v.tab==='menu'||!st.chars.length)){v.tab='menu';el.innerHTML=`<div class="top"><b>5e Sheet</b><span>${st.chars.length?'<button data-a="tab" data-v="track">Close</button>':''}</span></div>${undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span><button data-a="undo">Undo</button></div>`:''}<div class="main">${pane('menu',vMenu(v))}</div>`;el.querySelectorAll('.pane').forEach(P=>page(v,P,0));return}
  const c=ch(),big=DEV[id].two;
  const f=document.activeElement,fk=el.contains(f)?JSON.stringify(f.dataset):0;
  if(big&&!v.sel){const r=ready().find(r=>r.s.own)||ready().find(r=>r.s.u);if(r)v.sel={n:r.s.n,c:r.c.id}}

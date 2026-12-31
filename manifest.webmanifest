@@ -1,13 +1,13 @@
 {
- "name": "Spell Tracker",
- "short_name": "Spells",
+ "name": "5e Sheet",
+ "short_name": "5e Sheet",
  "id": "./",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "background_color": "#17141d",
  "theme_color": "#17141d",
- "description": "Tracks D&D 2024 spells, slots, hit points and other limited uses.",
+ "description": "A character sheet for D&D 2024 (5e): spells, slots, hit points, gear, attacks, skills and features.",
  "icons": [
   {
    "src": "icon-192.png",

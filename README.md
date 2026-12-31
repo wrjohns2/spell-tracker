@@ -1,6 +1,6 @@
-# Spell Tracker
+# 5e Sheet
 
-A web app that tracks D&D 2024 (5e) spells, spell slots, hit points and other limited uses. It works offline once added to a phone's home screen, and keeps all characters on the device.
+A character sheet for D&D 2024 (5e) as a web app: spells and slots, hit points, limited uses, gear, attacks, skills, bonuses and features. It works offline once added to a phone's home screen, and keeps all characters on the device.
 
 These files are built, so edit the source and rebuild instead of changing them here.
 
