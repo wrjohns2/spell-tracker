@@ -41,6 +41,8 @@ let st=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY));if(APP?Array.isArray(s?.chars):s?.chars?.length)st=s}catch{}
 const hot=window.claude?.hot;if(hot?.data?.chars)st=hot.data;
 // Added spells used to belong to one character. Now every character shares one library.
+// A spell the player still has to describe: not in the SRD, and only what the PDF prints is known.
+const noText=s=>!!s.own&&(isBlank(s)||!/[a-z0-9]/i.test(((s.x||'')+(s.up||'')).replace(/<[^>]*>/g,'')));
 const isBlank=s=>!!s.blank||/^<p>The PDF does not include/.test(s.x);
 if(!st.lib){st.lib=[];for(const c of st.chars)for(const s of c.own||[]){const i=st.lib.findIndex(o=>o.n===s.n);if(i<0)st.lib.push(s);else if(isBlank(st.lib[i])&&!isBlank(s))st.lib[i]=s}}
 for(const c of st.chars){delete c.own;if(c.imp){const o=JSON.parse(c.imp);delete o.own;c.imp=JSON.stringify(o)}}
@@ -136,7 +138,7 @@ function rowInfo(c,s,k){
  return f}
 function row(v,c,s,box,o,hk){
  const sel=(DEV[v.id].two||wide)&&v.sel?.n===s.n&&v.sel.c===c.id,k=o?.lv||s.l;
- const bits=[esc(short(s.t)),c.ex?esc(c.name):'',s.con?'conc.':'',s.rit?'ritual':'',o&&o.lv>s.l?`<b style="display:inline;font-size:13.5px">cast at ${o.lv}</b>`:'',o?.src==='free'&&o.left?'<b style="display:inline;font-size:13.5px">no slot</b>':o?.src==='chg'?`<b style="display:inline;font-size:13.5px">${charges(o.cost)}</b>`:''].filter(Boolean).join(', ');
+ const bits=[esc(short(s.t)),c.ex?esc(c.name):'',s.con?'conc.':'',s.rit?'ritual':'',o&&o.lv>s.l?`<b style="display:inline;font-size:13.5px">cast at ${o.lv}</b>`:'',o?.src==='free'&&o.left?'<b style="display:inline;font-size:13.5px">no slot</b>':o?.src==='chg'?`<b style="display:inline;font-size:13.5px">${charges(o.cost)}</b>`:'',noText(s)?'<i class="nod">needs description</i>':''].filter(Boolean).join(', ');
  return `<div class="row"${hk?swp(hk,s.n,c.ex&&!alwaysPrepared(c).includes(s.n)?0:undefined):''}>${box||''}<button class="nm" data-a="open" data-n="${esc(s.n)}" data-c="${esc(c.id)}" ${sel?'aria-pressed="true"':''}><span><b>${esc(s.n)}</b><small>${bits}</small></span><span class="fx">${rowInfo(c,s,k)}</span></button></div>`}
 // Spell save DC and spell attack: one entry, or one per class or feature where they differ.
 function dcs(){const R=readyAll(),o=[];
@@ -150,15 +152,15 @@ const vDc=()=>{const o=dcs(),same=o.every(g=>g.dc===o[0].dc&&g.atk===o[0].atk),d
  return same?`<div class="tiles two">${L.map(([k,l,f])=>`<button class="tile" data-a="stat" data-v="${k}"><small>${l}</small><b>${f(o[0])}</b></button>`).join('')}</div>`:
   o.map(g=>`<div class="slots dcr"><span><b>${g.ab}</b><small>${esc(g.n.join(', '))}</small></span>${L.map(([k,l,f])=>`<button class="tile" data-a="stat" data-v="${k}" aria-label="${l}, ${g.ab}"><small>${k==='sdc'?'Save DC':'Attack'}</small><b>${f(g)}</b></button>`).join('')}</div>`).join('')};
 function vSpells(v){
- const r=ready();let h='',last=-1;
+ const r=ready(),nd=!!v.kfd&&bareF();let h='',last=-1;
  for(const c of casters()){const w=[];const[a,b]=count(c,'prep'),[x,y]=count(c,'cant');
   if(a>b)w.push(`${a} of ${b} spells ${knows(c)?'known':'prepared'}`);if(x>y)w.push(`${x} of ${y} cantrips`);
   if(w.length)h+=`<p class="con">${esc(cname(c))}: ${w.join(', ')}. Remove some on ${pickTab()}.</p>`}
- for(const{c,s}of r.filter(x=>inTime(x.s,v.tf,v.kf,v.kfr))){if(s.l!==last){h+=`<h3>${s.l?'Level '+s.l:'Cantrips'}</h3>`;last=s.l}
+ for(const{c,s}of r.filter(x=>inTime(x.s,v.tf,v.kf,v.kfr,nd))){if(s.l!==last){h+=`<h3>${s.l?'Level '+s.l:'Cantrips'}</h3>`;last=s.l}
   h+=row(v,c,s,'',defaultOption(c,castOptions(ch(),c,s)),spKey(c,s))}
- const rites=bookRites().filter(x=>inTime(x.s,'',v.kf,v.kfr)&&(!v.tf||v.tf==='l'));
+ const rites=bookRites().filter(x=>inTime(x.s,'',v.kf,v.kfr,nd)&&(!v.tf||v.tf==='l'));
  if(rites.length)h+='<h3>Rituals from your spellbook</h3><p><small>Not prepared. Read from the book, each takes 10 minutes longer and no slot.</small></p>'+rites.map(({c,s})=>row(v,c,s,'',null,spKey(c,s))).join('');
- return(wide&&oneDc()?'':vDc())+extras().filter(c=>srcOff(c)&&chosen(c).length).map(c=>`<p><small>${esc(c.name)} is ${srcOff(c)}, so its spells are not listed.</small></p>`).join('')+hidBtn('spell')+(h||(r.length?`<p>None of your ready spells ${hasWhat(v.tf,v.kf,v.kfr)}.</p>`:isHidAny('spell')?'<p>Every spell is hidden.</p>':`<p>No spells yet. Open ${pickTab()} to pick some.</p>`))+(APP&&h?'<p style="padding-top:8px"><small>Swipe a spell left to hide it. Spells from items also show Delete, and a long swipe deletes them.</small></p>':'')}
+ return(wide&&oneDc()?'':vDc())+extras().filter(c=>srcOff(c)&&chosen(c).length).map(c=>`<p><small>${esc(c.name)} is ${srcOff(c)}, so its spells are not listed.</small></p>`).join('')+hidBtn('spell')+(h||(r.length?`<p>None of your ready spells ${hasWhat(v.tf,v.kf,v.kfr,nd)}.</p>`:isHidAny('spell')?'<p>Every spell is hidden.</p>':`<p>No spells yet. Open ${pickTab()} to pick some.</p>`))+(APP&&h?'<p style="padding-top:8px"><small>Swipe a spell left to hide it. Spells from items also show Delete, and a long swipe deletes them.</small></p>':'')}
 const usedUp=b=>b===''?'Used up':`Used until ${b==='level'?'you level up':b==='dawn'?'the next dawn':'the next '+b+' rest'}`;
 function vDetail(v){
  const c=v.sel&&source(v.sel.c),s=c&&spell(v.sel.n);
@@ -185,10 +187,13 @@ function vDetail(v){
 // Casting time, in the four groups that matter at the table. A spell with two casting times is in both.
 const TIMES=[['a','Action'],['b','Bonus'],['r','Reaction'],['l','Longer']],TNAME={a:'action',b:'bonus action',r:'reaction',l:'longer casting time'};
 const timeOf=s=>{const t=String(s.t||'').trim().toLowerCase(),o=/^(1 |one )?bonus/.test(t)?'b':/^(1 |one )?reaction/.test(t)?'r':/^(1 |one )?(magic )?action/.test(t)?'a':'';return o+(o!=='b'&&o!=='r'&&/minute|hour/.test(t)?'l':'')};
-const inTime=(s,f,k,rit)=>(!f||timeOf(s).includes(f))&&(!k||!!s.con===(k==='y'))&&(!rit||!!s.rit);
+// The filter for spells without text is offered, and counts, only while there are some.
+const bareF=()=>[...ready(),...bookRites()].some(x=>noText(x.s)),bareP=v=>{const{c,lv,bk}=chooseState(v);return!!c&&lv.some(l=>choices(c,l,bk).some(noText))};
+const ndBar=(k,on)=>`<div class="seg kb"><button data-a="tf" data-k="${k}" data-v="d" aria-pressed="${on}">Needs description</button></div>`;
+const inTime=(s,f,k,rit,nd)=>(!nd||noText(s))&&(!f||timeOf(s).includes(f))&&(!k||!!s.con===(k==='y'))&&(!rit||!!s.rit);
 // Concentration: tap one to use it, tap it again to see both kinds.
 const conBar=(k,f,rit)=>`<div class="seg kb" role="group" aria-label="${rit===undefined?'Concentration':'Concentration and rituals'}">${[['y','Concentration'],['n','No concentration']].map(([x,t])=>`<button data-a="tf" data-k="${k}" data-v="${x}" aria-pressed="${f===x}">${t}</button>`).join('')}${rit===undefined?'':`<button data-a="tf" data-k="${k}r" data-v="r" aria-pressed="${rit==='r'}">Ritual</button>`}</div>`;
-const hasWhat=(f,k,rit)=>[f?`has a ${TNAME[f]}`:'',k?(k==='y'?'needs concentration':'works without concentration'):'',rit?'is a ritual':''].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');
+const hasWhat=(f,k,rit,nd)=>[f?`has a ${TNAME[f]}`:'',k?(k==='y'?'needs concentration':'works without concentration'):'',rit?'is a ritual':'',nd?'needs a description':''].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');
 const timeBar=(k,f)=>`<div class="seg tb" role="group" aria-label="Casting time">${[['','Any'],...TIMES].map(([x,t])=>`<button data-a="tf" data-k="${k}" data-v="${x}" aria-pressed="${(f||'')===x}">${t}</button>`).join('')}</div>`;
 const choosers=()=>sources().filter(c=>!c.ex||c.groups.length);
 function chooseState(v){const cs=choosers(),c=cs.find(k=>k.id===v.cc)||cs[0];if(!c)return{};
@@ -196,20 +201,20 @@ function chooseState(v){const cs=choosers(),c=cs.find(k=>k.id===v.cc)||cs[0];if(
  // Any number of levels can be shown. Until one is picked, that is the lowest spell level.
  const low=Math.min(...(lv.some(x=>x)?lv.filter(x=>x):lv)),had=(v.cls||[]).filter(l=>lv.includes(l)),ls=v.cls&&(had.length||!v.cls.length)?lv.filter(l=>had.includes(l)):[low];
  return{c,lv,ls,bk,cl:ls[0]??low}}
-function vChooseTop(v){const{c,lv,ls,bk}=chooseState(v);if(!c)return'<p>Add a spellcasting class on the Character tab.</p>';
+function vChooseTop(v){const{c,lv,ls,bk}=chooseState(v),nb=bareP(v),nd=nb&&!!v.kpd;if(!c)return'<p>Add a spellcasting class on the Character tab.</p>';
  const kinds=[...new Set(ls.map(l=>kind(c,{l})))];
  return(choosers().length>1?`<label>${knows(c)?'Spells known by':bk?'Spellbook of':'Preparing for'}<select data-a="src" aria-label="Preparing for">${choosers().map(x=>`<option value="${esc(x.id)}" ${x.id===c.id?'selected':''}>${esc(nameOf(x))}</option>`).join('')}</select></label>`:'')+
  (c.id==='wizard'?`<div class="seg kb">${[['','Prepare'],['1','Spellbook']].map(([x,l])=>`<button data-a="bkm" data-v="${x}" aria-pressed="${bk===!!x}">${l}</button>`).join('')}</div>`:'')+
- `<div class="seg lvs">${lv.map(l=>`<button data-a="cl" data-v="${l}" aria-pressed="${ls.includes(l)}" ${(v.tp||v.kp||v.kpr)&&!ls.includes(l)&&!choices(c,l,bk).some(s=>inTime(s,v.tp,v.kp,v.kpr))?'class="fade"':''} aria-label="${l?'Level '+l:'Cantrips'}">${l||'C'}</button>`).join('')}<span><button data-a="cls" data-v="all" aria-pressed="${ls.length===lv.length}">All</button><button data-a="cls" data-v="" aria-pressed="${!ls.length}">None</button></span></div>${timeBar('tp',v.tp)}${conBar('kp',v.kp,v.kpr||'')}
+ `<div class="seg lvs">${lv.map(l=>`<button data-a="cl" data-v="${l}" aria-pressed="${ls.includes(l)}" ${(v.tp||v.kp||v.kpr||nd)&&!ls.includes(l)&&!choices(c,l,bk).some(s=>inTime(s,v.tp,v.kp,v.kpr,nd))?'class="fade"':''} aria-label="${l?'Level '+l:'Cantrips'}">${l||'C'}</button>`).join('')}<span><button data-a="cls" data-v="all" aria-pressed="${ls.length===lv.length}">All</button><button data-a="cls" data-v="" aria-pressed="${!ls.length}">None</button></span></div>${timeBar('tp',v.tp)}${conBar('kp',v.kp,v.kpr||'')}${nb?ndBar('kpd',nd):''}
  ${bk?bookCount(c):''}${bk?'':kinds.map(k=>{const[a,b]=count(c,k),cant=c.ex?c.groups[k].lv.every(l=>!l):k==='cant';return`<div class="cnt1"><span><b>${a} of ${b}</b> ${c.ex?(cant?'cantrips':'spells')+' chosen':cant?'cantrips':k==='prep'?knows(c)?'spells known':'spells prepared':`level ${k} arcanum chosen`}</span><button data-a="clear" data-k="${k}" aria-label="Unselect all ${cant?'cantrips':'spells'}" ${a?'':'disabled'}>Unselect all</button></div>`}).join('')}${APP?'<div class="act" style="margin:6px 0 0"><button data-a="shot">Add spells from screenshots</button></div>':''}`}
 // Everything a source can prepare at one level.
 const bookCount=c=>{const n=(c.book||[]).length,m=4+2*c.lv;return`<div class="cnt1"><span><b>${n}</b> ${n===1?'spell':'spells'} in the book<small style="display:block">${n<m?`Level ${c.lv} gives you ${m}, so you can add ${m-n} more.`:`Level ${c.lv} gives you ${m}. Copied spells come on top.`}</small></span></div>`};
 function choices(c,l,bk){const al=alwaysPrepared(c),L=l?listsFor(c):[listId(c)];return[...st.lib,...SP].filter(s=>s.l===l&&((c.ex?!!groupFor(c,s):s.c.some(x=>L.includes(x))||(c.ml||[]).includes(s.n))||al.includes(s.n))&&(bk||!l||c.id!=='wizard'||al.includes(s.n)||inBook(c,s)))}
-function vChoose(v){const{c,ls,lv,bk}=chooseState(v);if(!c)return'';if(!ls.length)return'<p>Pick one or more levels above.</p>';
+function vChoose(v){const{c,ls,lv,bk}=chooseState(v),nd=!!v.kpd&&bareP(v);if(!c)return'';if(!ls.length)return'<p>Pick one or more levels above.</p>';
  const al=alwaysPrepared(c),pick=ch().prep[c.id]||[];
- const all=ls.flatMap(l=>choices(c,l,bk).filter(s=>inTime(s,v.tp,v.kp,v.kpr)).sort((x,y)=>x.n.localeCompare(y.n))),full=new Map(ls.map(l=>{const[a,b]=count(c,kind(c,{l}));return[l,a>=b]}));let last=-1;
+ const all=ls.flatMap(l=>choices(c,l,bk).filter(s=>inTime(s,v.tp,v.kp,v.kpr,nd)).sort((x,y)=>x.n.localeCompare(y.n))),full=new Map(ls.map(l=>{const[a,b]=count(c,kind(c,{l}));return[l,a>=b]}));let last=-1;
  return all.map(s=>{const h=ls.length>1&&s.l!==last?`<h3>${s.l?'Level '+s.l:'Cantrips'}</h3>`:'';last=s.l;const A=al.includes(s.n),B=inBook(c,s),on=A||(bk?B:pick.includes(s.n));
-  return h+row(v,c,s,`<button class="bx" role="checkbox" aria-checked="${on}" aria-label="${bk?'In the book:':knows(c)?'Know':'Prepare'} ${esc(s.n)}" data-a="${bk?'book':'pick'}" data-n="${esc(s.n)}" data-c="${esc(c.id)}" ${A||(!bk&&!on&&full.get(s.l))?'disabled':''}><i>${on?'✓':''}</i></button>`,A?{lv:0}:null).replace('</small></span>',`${A?', always ready':bk&&pick.includes(s.n)?', prepared':''}${s.own?', yours':''}${on&&isHid(spKey(c,s))?', hidden':''}</small></span>`)}).join('')+(!v.tp&&!v.kp&&!v.kpr&&!all.length&&c.id==='wizard'&&!bk?`<p>Your spellbook has no spells at ${ls.length>1?'these levels':'this level'}. Tap Spellbook above to add some.</p>`:'')+(knows(c)&&all.length?'<p><small>Your known spells are always ready to cast, with nothing to prepare. By the rules you can swap one each time you gain a level in this class.</small></p>':'')+((v.tp||v.kp||v.kpr)&&!all.length?`<p>${lv.some(l=>choices(c,l,bk).some(s=>inTime(s,v.tp,v.kp,v.kpr)))?`No spell at ${ls.length>1?'these levels':'this level'} ${hasWhat(v.tp,v.kp,v.kpr)}. The levels that do are not faded.`:`No spell for ${esc(nameOf(c))} ${hasWhat(v.tp,v.kp,v.kpr)}.`}</p>`:'')+
+  return h+row(v,c,s,`<button class="bx" role="checkbox" aria-checked="${on}" aria-label="${bk?'In the book:':knows(c)?'Know':'Prepare'} ${esc(s.n)}" data-a="${bk?'book':'pick'}" data-n="${esc(s.n)}" data-c="${esc(c.id)}" ${A||(!bk&&!on&&full.get(s.l))?'disabled':''}><i>${on?'✓':''}</i></button>`,A?{lv:0}:null).replace('</small></span>',`${A?', always ready':bk&&pick.includes(s.n)?', prepared':''}${on&&isHid(spKey(c,s))?', hidden':''}</small></span>`)}).join('')+(!v.tp&&!v.kp&&!v.kpr&&!nd&&!all.length&&c.id==='wizard'&&!bk?`<p>Your spellbook has no spells at ${ls.length>1?'these levels':'this level'}. Tap Spellbook above to add some.</p>`:'')+(knows(c)&&all.length?'<p><small>Your known spells are always ready to cast, with nothing to prepare. By the rules you can swap one each time you gain a level in this class.</small></p>':'')+((v.tp||v.kp||v.kpr||nd)&&!all.length?`<p>${lv.some(l=>choices(c,l,bk).some(s=>inTime(s,v.tp,v.kp,v.kpr,nd)))?`No spell at ${ls.length>1?'these levels':'this level'} ${hasWhat(v.tp,v.kp,v.kpr,nd)}. The levels that do are not faded.`:`No spell for ${esc(nameOf(c))} ${hasWhat(v.tp,v.kp,v.kpr,nd)}.`}</p>`:'')+
  `<div class="act"><button data-a="paste">Paste a spell</button><button data-a="add">Type in a spell</button></div>`}
 const ORD=['1st','2nd','3rd','4th','5th','6th','7th','8th','9th'];
 const ownHp=c=>c.tk.max||guessHp(c,c.sh.at||c.abil.Constitution?c.abil.Constitution:2),mhSum=c=>c.tk.mh.reduce((t,o)=>t+(o.off?0:o.v),0),maxHp=c=>Math.max(1,mhSum(c)+stat5(c,'hp',ownHp(c)+(abMod(c,'Constitution')-(c.abil.Constitution||0))*totalLevel(c)).v),curHp=c=>Math.min(maxHp(c),c.tk.cur??maxHp(c));
@@ -618,7 +623,7 @@ function draw(id){fixBooks();
  else if(v.tab==='track')m=big?pane('tr1',vHealth(v)+vSlots()+vRest())+pane('tr2',vUses(v)+vThings(v)):pane('track',vHealth(v)+vSlots()+vUses(v)+vRest()+vThings(v));
  else if(v.tab==='char')m=pane('char',vChar())+(big?pane('chs',vHealth(v)+vSlots()):'');
  else{const d=()=>pane('d:'+(v.sel?.n||''),vDetail(v));
-  const list=()=>v.tab==='choose'?pane('ch:'+chooseState(v).c?.id+(chooseState(v).ls||[]).join('')+(v.tp||'')+(v.kp||'')+(v.kpr||'')+(v.bk1||''),vChoose(v),vChooseTop(v)):pane('sp'+(v.tf||'')+(v.kf||'')+(v.kfr||''),vSpells(v),ready().length?timeBar('tf',v.tf)+conBar('kf',v.kf,v.kfr||''):'');
+  const list=()=>v.tab==='choose'?pane('ch:'+chooseState(v).c?.id+(chooseState(v).ls||[]).join('')+(v.tp||'')+(v.kp||'')+(v.kpr||'')+(v.kpd||'')+(v.bk1||''),vChoose(v),vChooseTop(v)):pane('sp'+(v.tf||'')+(v.kf||'')+(v.kfr||'')+(v.kfd||''),vSpells(v),ready().length?timeBar('tf',v.tf)+conBar('kf',v.kf,v.kfr||'')+(bareF()?ndBar('kfd',!!v.kfd):''):'');
   m=big?list()+d():v.open?d():list()}
  if(wide){drawWide(v,el,c,m);if(fk)[...el.querySelectorAll('button,input,select,textarea')].find(b=>JSON.stringify(b.dataset)===fk)?.focus({preventScroll:true});return}
  const at={edit:v.ret,stat:v.from,hidden:v.from,add:'choose',paste:'choose',feat:'char',srd:'sheet',meta:v.from,scroll:'track',res:'track',scp:v.scf?.from==='sheet'?'sheet':'track'}[v.tab]||v.tab;
@@ -638,7 +643,7 @@ function drawWide(v,el,c,sub){const b=baseOf(v),land=wide==='land',S=v.sub||'sta
  if(key==='track'){L=pane('w:use',vUses({...v,tab:'track',rk:v.tab==='res'?null:v.rk})+vRest());R=()=>pane('w:things',vThings(v))}
  else if(key==='spells'||key==='choose'){
   const seen=v.sel&&source(v.sel.c)&&spell(v.sel.n);if(!seen){const A=ready(),r=A.find(x=>x.s.u)||A[0];v.sel=r?{n:r.s.n,c:r.c.id}:null}
-  const f=key==='choose'?vChooseTop(v):ready().length?timeBar('tf',v.tf)+conBar('kf',v.kf,v.kfr||''):'',q=chooseState(v),k=key==='choose'?'w:ch'+q.c?.id+(q.ls||[]).join('')+(v.tp||'')+(v.kp||'')+(v.kpr||'')+(v.bk1||''):'w:sp'+(v.tf||'')+(v.kf||'')+(v.kfr||''),h=key==='choose'?vChoose(v):vSpells(v);
+  const f=key==='choose'?vChooseTop(v):ready().length?timeBar('tf',v.tf)+conBar('kf',v.kf,v.kfr||'')+(bareF()?ndBar('kfd',!!v.kfd):''):'',q=chooseState(v),k=key==='choose'?'w:ch'+q.c?.id+(q.ls||[]).join('')+(v.tp||'')+(v.kp||'')+(v.kpr||'')+(v.kpd||'')+(v.bk1||''):'w:sp'+(v.tf||'')+(v.kf||'')+(v.kfr||'')+(v.kfd||''),h=key==='choose'?vChoose(v):vSpells(v);
   L=land||key==='choose'?pane(k,`<div class="fix">${f}</div>`+h):pane(k,h,f);R=()=>pane('d:'+(v.sel?.n||''),vDetail(v))}
  else if(key==='atk'){L=pane('sh:atk',sh('atk'));R=()=>pane('sh:bonus',sh('bonus'))}
  else if(key==='stats'){L=pane('sh:stats',sh('stats'));R=()=>pane('sh:skills',sh('skills'));cls='wr'}
@@ -749,7 +754,7 @@ function addImported(res){
  const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
  $('report').innerHTML=`<h2>${esc(res.name)} ${old?'is updated':'is imported'}</h2><p>${esc(res.found)}</p>${res.picks?.length?`<p><b>The sheet has different amounts.</b> Pick the ones to keep.</p>${res.picks.map(([k,a,b,l])=>`<div class="coinp" role="group" aria-label="${esc(l)}"><b>${esc(l)}</b>${[[a,'in the app'],[b,'on the sheet']].map(([n,w],i)=>`<button data-coinp="${esc(k)}" data-v="${n}" aria-pressed="${!i}">${n.toLocaleString('en-US')}<small>${w}</small></button>`).join('')}</div>`).join('')}`:''}${res.check.length?`<p><b>Please check</b></p><ul>${li(res.check)}</ul>`:''}<button id="rep-x">Close</button>`;$('report').hidden=false;all()}
 const COINNAME={CP:'Copper',SP:'Silver',EP:'Electrum',GP:'Gold',PP:'Platinum'};
-const fresh1=()=>{for(const v of Object.values(V))Object.assign(v,{sel:null,open:false,scf:null,pg:{},lvl:{},tab:'track',pad:null,ft:null,cc:0,cls:null,tf:'',tp:'',kf:'',kp:'',kfr:'',kpr:'',bk1:'',mm:null})};
+const fresh1=()=>{for(const v of Object.values(V))Object.assign(v,{sel:null,open:false,scf:null,pg:{},lvl:{},tab:'track',pad:null,ft:null,cc:0,cls:null,tf:'',tp:'',kf:'',kp:'',kfr:'',kpr:'',kfd:'',kpd:'',bk1:'',mm:null})};
 $('pdf').addEventListener('change',async e=>{const f=e.target.files[0],R=$('report');e.target.value='';if(!f||!SP.length)return;
  R.hidden=false;R.innerHTML='<p>Reading the sheet…</p>';
  try{addImported(sheetToCharacter(await readSheet(f),SP,tidy,st.lib))}
@@ -1069,7 +1074,7 @@ const act={...pass,
  saveSpell(v){const d=v.draft,n=d.n.trim(),l=+d.l,bad=t=>{v.err=t;v.pg.add=0};undo=null;
   if(!n)return bad('Give the spell a name.');if(/(…|\.\.\.)$/.test(n))return bad('The name is cut off. Type the rest of it, then save.');
   if(n!==d.old&&[...st.lib,...SP].some(s=>s.n.toLowerCase()===n.toLowerCase()&&s.n!==d.old))return bad('There is already a spell with that name.');
-  const mine=!v.scf&&!d.old&&casters().length?chooseState(v).c:null,own=mine&&isOwn(mine)?mine:null;if(!d.c.length&&!v.scf&&!own)return bad('Pick at least one class that can use it.');
+  const mine=!v.scf&&!d.old&&casters().length?chooseState(v).c:null,own=mine&&isOwn(mine)?mine:null;if(!d.c.length&&!v.scf&&!own&&!st.lib.some(x=>x.n===d.old&&!x.c.length))return bad('Pick at least one class that can use it.');
   const E=[];let cu;
   for(let i=0;i<(l?3:1);i++){const lab=String(d['fl'+i]||'').trim(),b=amount(d['fb'+i]);if(!b)return bad('Write amounts like 3d6, 2d8 + mod or 5.');
    if(!l){const T=String(d.fi0||'').split(',').map(x=>x.trim()).filter(Boolean);if(T.length&&T.length!==3)return bad('Give three amounts, for levels 5, 11 and 17.');if(d.fb0)cu=[lab||'Effect',[d.fb0.trim(),...(T.length?T:Array(3).fill(d.fb0.trim()))]];break}
