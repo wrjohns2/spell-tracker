@@ -58,12 +58,21 @@ function partsOf(c,k){const a=abilOf(k),p=c.sh.prof[profKey(k)]||0,L=[];if(k.sta
 let ITEMS=[];
 const WEAPONS=/\b(club|dagger|greatclub|handaxe|javelin|light hammer|mace|quarterstaff|sickle|spear|dart|crossbow|shortbow|longbow|sling|battleaxe|flail|glaive|greataxe|greatsword|halberd|lance|longsword|maul|morningstar|pike|rapier|scimitar|shortsword|trident|warhammer|war pick|whip|blowgun|musket|pistol|weapon|sword|axe|bow|hammer)\b/;
 const plainName=n=>n.toLowerCase().replace(/[’‘]/g,"'").replace(/\s*\(.*?\)/g,'').trim().replace(/^\+\s?\d\s+/,'').replace(/,?\s*\+\s?\d.*$/,'').trim();
-function srdItem(name){const n=plainName(name),get=x=>ITEMS.find(o=>plainName(o.n)===x),plus=/\+\s?[123]\b/.test(name);if(!n||!ITEMS.length)return;
- if(plus){if(n==='shield')return get('shield');if(/^(arrow|bolt|crossbow bolt|bullet|sling bullet|needle|ammunition)s?$/.test(n))return get('ammunition');if(armorOf(n)&&!/ of /.test(n)&&armorOf(n).t!=='plus'&&!get(n))return get('armor')}
+function srdItem(name){const n=plainName(name),get=x=>ITEMS.find(o=>!o.o&&plainName(o.n)===x),plus=/\+\s?[123]\b/.test(name);if(!n||!ITEMS.length)return;
+ if(plus){if(n==='shield')return get('shield');if(/^(arrow|bolt|crossbow bolt|bullet|sling bullet|needle|ammunition)s?(, (firearm|sling))?$/.test(n))return get('ammunition');if(armorOf(n)&&!/ of /.test(n)&&armorOf(n).t!=='plus'&&!get(n))return get('armor')}
  const e=/^(armor|shield|weapon|ammunition)$/.test(n)?null:get(n);if(e)return e;
- for(const[r,x]of[[/^luckstone$/,'stone of good luck'],[/^(potion of )?((greater|superior|supreme) )?healing( potion)?$|^potion of (greater|superior|supreme) healing$/,'potions of healing'],[/^belt of .*giant strength$/,'belt of giant strength'],[/^potion of .*giant strength$/,'potion of giant strength'],[/^ring of .*resistance$/,'ring of resistance'],[/^potion of .*resistance$/,'potion of resistance'],[/^ioun stone/,'ioun stone'],[/^spell scroll|^scroll of /,'spell scroll'],[/^mithral /,'mithral armor'],[/^adamantine /,'adamantine armor'],[/^vicious /,'vicious weapon'],[/^figurine of wondrous power/,'figurine of wondrous power']])if(r.test(n))return get(x);
- const h=ITEMS.filter(o=>{const x=plainName(o.n);return x.length>9&&n.includes(x)}).sort((a,b)=>b.n.length-a.n.length)[0];if(h)return h;
+ const flip=n.replace(/^(.+), (.+)$/,'$2 $1'),like=x=>[x,x.replace(/ armor$/,''),x.replace(/s$/,''),x.replace(/ \(.*$/,'')],b=!plus&&ITEMS.find(o=>o.o&&like(o.n.toLowerCase()).some(x=>[n,flip,n.replace(/^crossbow (?=bolts?$)/,'')].includes(x)));if(b)return b;
+ for(const[r,x]of[[/^luckstone$/,'stone of good luck'],[/^(potion of )?((greater|superior|supreme) )?healing( potion)?$|^potion of (greater|superior|supreme) healing$/,'potions of healing'],[/^belt of .*giant strength$/,'belt of giant strength'],[/^potion of .*giant strength$/,'potion of giant strength'],[/^ring of .*resistance$/,'ring of resistance'],[/^potion of .*resistance$/,'potion of resistance'],[/^armor of .*resistance$/,'armor of resistance'],[/ of slaying$/,'ammunition of slaying'],[/^ioun stone/,'ioun stone'],[/^spell scroll|^scroll of /,'spell scroll'],[/^mithral /,'mithral armor'],[/^adamantine /,'adamantine armor'],[/^vicious /,'vicious weapon'],[/^figurine of wondrous power/,'figurine of wondrous power']])if(r.test(n))return get(x);
+ const h=ITEMS.filter(o=>{const x=plainName(o.n);return !o.o&&x.length>9&&n.includes(x)}).sort((a,b)=>b.n.length-a.n.length)[0];if(h)return h;
  return plus&&WEAPONS.test(n)&&!/ of /.test(n)?get('weapon'):undefined}
+// The kinds of item on the list, and what a chosen one is called: q.v variant, q.p plus, q.b the armor or weapon it is.
+const KIND=[['armor','Armor'],['weapon','Weapons'],['wondrous','Wondrous'],['potion','Potions'],['ring','Rings'],['rod','Rods'],['scroll','Scrolls'],['staff','Staffs'],['wand','Wands'],['gear','Other gear']];
+const findItems=(q,t)=>{const l=x=>x.toLowerCase().replace(/[’‘]/g,"'"),W=l(q||'').split(/[\s,]+/).filter(Boolean),K=o=>o.t==='ammo'?'weapon':o.t;
+ return ITEMS.filter(o=>(!t.length||t.includes(K(o)))&&W.every(w=>[o.n,...(o.v||[])].some(n=>l(n).includes(w)))).sort((a,b)=>a.n.localeCompare(b.n))};
+function pickedItem(o,q){const b=o.b&&(o.b.includes(q.b)?q.b:o.b[0]),p=o.p?+q.p||1:0,v=o.v&&(o.v.includes(q.v)?q.v:o.v[0]);let n=v||o.n;
+ if(o.p)n=(b||plainTitle(o.n))+`, +${p}`;else if(/^Ammunition of/.test(o.n))n=b+' of Slaying';else if(o.b?.length>1)n+=` (${b})`;
+ const a=o.t==='armor'?armorOf(b):armorOf(n);return{n,ac:a?{t:a.t,v:a.v+(o.t==='armor'?p+(o.u||0):0)}:null,ra:/requires attunement/i.test(o.m)?1:0,to:/^(potion|scroll|ammo)$/.test(o.t)||/^Weapon \(Any Ammunition/.test(o.m)?'item':'eq'}}
+const plainTitle=n=>n.replace(/,? \+1.*$/,'');
 // "1d6 + 4" as its lowest and highest result. A plain number is both.
 const rollOfText=t=>{t=String(t||'').replace(/[−–]/g,'-').trim();if(/^\d+$/.test(t))return{lo:+t,hi:+t};const m=/^(\d*)d(\d+)\s*(?:([+-])\s*(\d+))?$/i.exec(t);if(!m)return null;const n=+(m[1]||1),b=m[4]?(m[3]==='-'?-1:1)*m[4]:0;return n<1||n>20||m[2]<2||m[2]>100?null:{lo:Math.max(0,n+b),hi:Math.max(0,n*m[2]+b),dice:1}};
 // The spells of an item with charges, one per line: "Cure Wounds 1-4", "Fireball 5 (level 5)".
@@ -152,4 +161,4 @@ function readSheetStats(fields,F,ch){
  for(const[k,v]of fields){const m=/^spellcastingclass(\d+)$/.exec(k);if(!m)continue;const c=ch.classes.find(c=>v.toLowerCase().includes(c.id));if(!c||!CLASSES[c.id].ab)continue;
   const at=profBonus(ch)+(ch.abil[CLASSES[c.id].ab]||0),dc=signed(F['spellsavedc'+m[1]]),hit=signed(F['spellatkbonus'+m[1]]);
   if(dc&&Math.abs(dc-8-at)<=5&&dc!==8+at)s.val['sdc:'+c.id]=dc-8-at;if(hit!==undefined&&Math.abs(hit-at)<=5&&hit!==at)s.val['satk:'+c.id]=hit-at}}
-if(typeof module!=='undefined')module.exports={srdItem,setItems:x=>{ITEMS=x},rollOfText,readCharges,chargeText,abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
+if(typeof module!=='undefined')module.exports={srdItem,findItems,pickedItem,setItems:x=>{ITEMS=x},rollOfText,readCharges,chargeText,abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};

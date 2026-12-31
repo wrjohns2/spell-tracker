@@ -174,6 +174,7 @@ function vCharges(c,o,i){const left=chargesLeft(c,o),R=o.due&&o.used>0&&rollOfTe
  (o.sp?.length?`<div class="chg">${off?`<small class="bad">Its spells need it: ${off}.</small>`:''}${o.sp.map((x,j)=>{const s=spell(x[0]);return`<div><${e&&s&&!off?`button class="nmb" data-a="see" data-n="${esc(s.n)}" data-c="${esc(e.id)}"`:'span'}><b>${esc(x[0])}</b></${e&&s&&!off?'button':'span'}><span class="cb">${Array.from({length:x[2]-x[1]+1},(_,n)=>{const k=x[1]+n,l=s?.l?chargeLv(x,s,k):0;return`<button data-a="chg" data-k="${i}" data-i="${j}" data-v="${k}" aria-label="${esc(x[0])}${l?`, level ${l}`:''}, ${charges(k)}" ${left<k||off?'disabled':''}>${k}</button>`}).join('')}</span></div>`}).join('')}<small>Each number is the charges it spends.</small></div>`:'')}
 const HERO={n:'Hero Points',q:'5 + level/2',back:'level'};
 const head=(t,a,l)=>`<h3 class="hd"><span>${t}</span><button data-a="${a}">${l}</button></h3>`;
+const head2=(t,B)=>`<h3 class="hd"><span>${t}</span><span class="hb">${B.map(([a,l])=>`<button data-a="${a}">${l}</button>`).join('')}</span></h3>`;
 // Class features with the player's own changes on top.
 const feats5=c=>features(c).map(f=>({...f,key:f.n,...c.tk.ovr?.[f.n]}));
 const back=b=>b==='all'||b==='short'?'short rest':b===1?'one per short rest':b==='level'?'level up':b===''?'does not refill':'long rest';
@@ -254,6 +255,15 @@ const gives=o=>{const c=ch(),L=[...c.mods.filter(m=>m.it===gearId(o)).map(modTex
  return L.length?`<p><b>Gives:</b> ${esc(L.join('; '))}.${x?` <span class="bad">Not counted, because it is ${x}.</span>`:''}</p>`:''};
 const freeText=n=>{const f=srdItem(n);return f?`<div class="srd"><p><b>${esc(f.n)}</b><br><i>${f.m}</i></p>${f.x}<p><small>From the free rules, SRD 5.2. Your own text takes its place.</small></p></div>`:''};
 const likeName=(a,b)=>{const l=t=>plainName(t).replace(/[^a-z]/g,'');a=l(a);b=l(b);return a===b||a.length>5&&b.length>5&&(a.startsWith(b)||b.startsWith(a))};
+// Add an item from the free rules: filters and a name on top, the list below, and the chosen one opened in place.
+const srdTop=v=>`<label class="sq"><span class="vh">Name of the item</span><input type="search" data-sq="1" value="${esc(v.srd.s)}" placeholder="Name of the item" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label><div class="seg srdk" role="group" aria-label="Kind of item"><button data-a="srdt" data-v="" aria-pressed="${!v.srd.t.length}">All</button>${KIND.map(([k,t])=>`<button data-a="srdt" data-v="${k}" aria-pressed="${v.srd.t.includes(k)}">${t}</button>`).join('')}</div>`;
+const pickSeg=(l,k,L,q)=>L.length>4?`<label>${l}<select data-sv="${k}">${L.map(([x,t])=>`<option value="${esc(x)}" ${q===x?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`:`<div class="cap">${l}</div><div class="seg" style="margin-bottom:8px">${L.map(([x,t])=>`<button data-a="srdv" data-k="${k}" data-v="${esc(x)}" aria-pressed="${q===x}">${esc(t)}</button>`).join('')}</div>`;
+function srdOpen(o,q){const r=pickedItem(o,q),same=L=>L.map(x=>[x,x]),to=q.to||r.to;
+ return`<div class="eqx srdx">${o.v?pickSeg('Which one','v',same(o.v),o.v.includes(q.v)?q.v:o.v[0]):''}${o.p?pickSeg('Bonus','p',[['1','+1'],['2','+2'],['3','+3']],q.p||'1'):''}${o.b?.length>1?pickSeg(o.t==='armor'?'Which armor':/Ammunition/.test(o.m)?'Which ammunition':'Which weapon','b',same(o.b),o.b.includes(q.b)?q.b:o.b[0]):''}
+ ${pickSeg('Keep it on','to',[['item','Track, as a consumable'],['eq','Gear']],to)}${to==='eq'?pickSeg('Right now it is','w',[['0','Carried'],['1','Equipped'],...(r.ra?[['2','Equipped and attuned']]:[])],q.w||'0'):''}
+ <div class="srd">${r.ac?`<p><b>${isArmor(r)?'AC '+r.ac.v:sg(r.ac.v)+' AC'}</b></p>`:''}${o.x}</div></div>`}
+function srdList(v){const q=v.srd,L=findItems(q.s,q.t);return`<p class="srdn" role="status"><small>${L.length===1?'1 item':L.length+' items'}</small></p>`+L.map(o=>{const on=q.n===o.n;return`<div class="slots"><button class="nmb" data-a="srdp" data-n="${esc(o.n)}" aria-pressed="${on}"><b>${esc(o.n)}</b><small>${o.m}</small></button><span aria-hidden="true" class="tick">${on?'✓':''}</span></div>${on?srdOpen(o,q):''}`}).join('')+(L.length?'':'<p>Nothing matches. Try fewer letters or another kind. An item that is not in the free rules goes in with “Add my own”.</p>')}
+const srdFoot=v=>{const o=v.srd.n&&ITEMS.find(o=>o.n===v.srd.n);return`<div class="act half"><button data-a="back">Cancel</button><button class="go" data-a="srdadd" ${o?'':'disabled'}>${o?'Add '+esc(pickedItem(o,v.srd).n):'Add'}</button></div>`};
 const canTrack=o=>{const f=srdItem(o.n);return!!f?.ch&&!ch().tk.own.some(y=>likeName(y.n,o.n)&&(y.sp?.length||!f.ch.sp))};
 // Tapping an item opens its text, or the editor when it has none yet.
 const gearRow=(v,o,i)=>{if(isHid('eq:'+idOf(o)))return'';const on=v.ft==='eq'+i;
@@ -279,7 +289,7 @@ function vSheet(v){const c=ch(),s=c.sh,S=v.sub||'stats',val=k=>statOf(c,k),mk1=k
  if(S==='bonus')return`${head('Bonuses','mnew','Add')}${fxRows(c)}${c.mods.map((m,i)=>`<div class="slots" ${APP?`data-h="mod" data-hn="${esc(m.n)}" data-l="mdel" data-li="${i}" data-ll="Delete"`:''}><button class="nmb" data-a="medit" data-i="${i}" aria-label="Edit ${esc(m.n)}"><b>${esc(m.n)}</b><small>${esc(modText(m))}</small>${m.on&&why(c,m)?`<small class="bad">Not counted: ${why(c,m)}</small>`:''}</button><button class="x" data-a="mon" data-i="${i}" aria-pressed="${!!m.on}" aria-label="${esc(m.n)}, ${m.on?'on':'off'}">${m.on?'On':'Off'}</button></div>`).join('')||'<p>Add anything the sheet does not know about, such as a boon from your DM or disadvantage from armor.</p>'}${hint('Swipe a bonus left to delete it.',c.mods.length)}`;
  if(S==='cond')return vCond();
  if(S==='atk')return head('Attacks','anew','Add')+(s.atk.map((a,i)=>{if(isHid('atk:'+idOf(a)))return'';const n=attackNow(c,a);return`<div class="slots"${swp('atk:'+idOf(a),a.n)}><button class="nmb" data-a="aedit" data-i="${i}" aria-label="Edit ${esc(a.n)}"><b>${esc(a.n)}</b><small>${esc(a.x)}</small></button><span class="hit"><b>${badge(c,'hit')} ${esc(n.hit)}</b><small>${esc(n.dmg)}</small></span></div>`}).join('')||'<p>None yet.</p>')+hidBtn('atk')+hint('Swipe an attack left to hide it.',s.atk.length)+(vDc()?`<h3>Spells</h3><div style="padding-top:6px">${vDc()}</div>`:'');
- if(S==='gear')return`<h3>Money</h3><div class="coins">${COINS.map(k=>`<label>${k}<input data-coin="${k}" inputmode="numeric" value="${s.coin[k]||0}"></label>`).join('')}</div>${head(`Gear <small class="${s.eq.filter(o=>o.at).length>attMax(c)?'bad':'att'}">${s.eq.filter(o=>o.at).length} of ${attMax(c)} attuned</small>`,'enew','Add')}${[[1,'Equipped'],[0,'Carried']].map(([w,t])=>{const R=s.eq.map((o,i)=>[o,i]).filter(([o])=>!!o.w===!!w).sort(([x],[y])=>!!y.at-!!x.at).map(([o,i])=>gearRow(v,o,i)).join('');return R?`<h4>${t}</h4>${R}`:''}).join('')||'<p>None yet.</p>'}${hidBtn('eq')}<p style="padding-top:8px"><small>Potions, scrolls and ammunition are on Track. ${APP?'Swipe an item right a little to see both Equip and Attune, or all the way to equip it or put it away. Swipe left to hide it. Items give their bonuses only while equipped, and attuned if they need it.':''}</small></p>`;
+ if(S==='gear')return`<h3>Money</h3><div class="coins">${COINS.map(k=>`<label>${k}<input data-coin="${k}" inputmode="numeric" value="${s.coin[k]||0}"></label>`).join('')}</div>${head2(`Gear <small class="${s.eq.filter(o=>o.at).length>attMax(c)?'bad':'att'}">${s.eq.filter(o=>o.at).length} of ${attMax(c)} attuned</small>`,[['srd','Add from SRD'],['enew','Add my own']])}${[[1,'Equipped'],[0,'Carried']].map(([w,t])=>{const R=s.eq.map((o,i)=>[o,i]).filter(([o])=>!!o.w===!!w).sort(([x],[y])=>!!y.at-!!x.at).map(([o,i])=>gearRow(v,o,i)).join('');return R?`<h4>${t}</h4>${R}`:''}).join('')||'<p>None yet.</p>'}${hidBtn('eq')}<p style="padding-top:8px"><small>Potions, scrolls and ammunition are on Track. ${APP?'Swipe an item right a little to see both Equip and Attune, or all the way to equip it or put it away. Swipe left to hide it. Items give their bonuses only while equipped, and attuned if they need it.':''}</small></p>`;
  if(S==='feat'){let g=null;return head('Features','fnew','Add')+(s.feat.map((f,i)=>{if(isHid('feat:'+idOf(f)))return'';const t=f.g!==g?`<h4>${esc(g=f.g)}</h4>`:'';return t+`<div class="ft"${swp('feat:'+idOf(f),f.n)}><button data-a="ftog5" data-i="${i}" aria-expanded="${v.ft===i}"><b>${esc(f.n)}</b><span aria-hidden="true">${v.ft===i?'−':'+'}</span></button>${v.ft===i?`<div><p class="pre">${esc(f.x)||'The sheet has no text for this.'}</p><button data-a="fedit" data-i="${i}">Edit this feature</button></div>`:''}</div>`}).join('')||'<p>None yet.</p>')+hidBtn('feat')+hint('Swipe a feature left to hide it.',s.feat.length)}
  return Object.entries(ABOUT).map(([k,l])=>`<label>${l}${/traits|ideals|bonds|flaws|appear|allies|back(story)|notes/.test(k)?`<textarea data-about="${k}" rows="${Math.min(12,Math.max(2,Math.ceil((s.about[k]||'').length/42)))}">${esc(s.about[k]||'')}</textarea>`:`<input data-about="${k}" value="${esc(s.about[k]||'')}">`}</label>`).join('')}
 // One number: where it comes from and every way to change it.
@@ -413,6 +423,7 @@ function draw(id){
  else if(v.tab==='paste')m=pane('paste',vPaste(v),'','<div class="act half"><button data-a="back">Cancel</button><button class="go" data-a="read">Read the spell</button></div>');
  else if(v.tab==='feat')m=pane('feat',vFeats(),'',DONE);
  else if(v.tab==='hidden')m=pane('hidden',vHidden(v),'',DONE);
+ else if(v.tab==='srd')m=pane('srd',`<div data-srd="1">${srdList(v)}</div>`,srdTop(v),srdFoot(v));
  else if(v.tab==='edit')m=pane('edit',vEdit(v),'','<div class="act half"><button data-a="back">Cancel</button><button class="go" data-a="esave">Save</button></div>');
  else if(v.tab==='stat')m=pane('stat:'+v.key,vStat(v),'',DONE);
  else if(v.tab==='sheet')m=pane('sh:'+(v.sub||'stats'),vSheet(v),APP?'':vSheetTop(v));
@@ -421,7 +432,7 @@ function draw(id){
  else{const d=()=>pane('d:'+(v.sel?.n||''),vDetail(v));
   const list=()=>v.tab==='choose'?pane('ch:'+chooseState(v).c?.id+(chooseState(v).ls||[]).join('')+(v.tp||''),vChoose(v),vChooseTop(v)):pane('sp'+(v.tf||''),vSpells(v),ready().length?timeBar('tf',v.tf):'');
   m=big?list()+d():v.open?d():list()}
- const at={edit:v.ret,stat:v.from,hidden:v.from,add:'choose',paste:'choose',feat:'char'}[v.tab]||v.tab;
+ const at={edit:v.ret,stat:v.from,hidden:v.from,add:'choose',paste:'choose',feat:'char',srd:'sheet'}[v.tab]||v.tab;
  el.innerHTML=`<div class="top">${!big&&v.open&&/spells|choose/.test(v.tab)?`<button data-a="back">‹ Back</button>`:APP?`<button class="who" data-a="menu" aria-label="Characters and settings"><b>${esc(c.name||label(c))}</b> ▾</button>`:`<b>${esc(c.name||label(c))}</b>`}<span>${sum}</span></div>`+(unsaved?'<div class="msg con" role="alert">Changes are not being saved. Storage on this device is full or blocked.</div>':'')+
  (undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span>${undo.keep?`<button data-a="keep">Rolled ${undo.keep}: keep slot</button>`:''}<button data-a="undo">Undo</button></div>`:'')+(c.con.length?`<div class="msg cons"><span>Concentrating${conMax()>1?` ${c.con.length} of ${conMax()}`:''}</span><div>${c.con.map((x,i)=>`<button data-a="drop" data-i="${i}" aria-label="End concentration on ${esc(x.n)}"><b>${esc(x.n)}</b> <span aria-hidden="true">End</span></button>`).join('')}</div></div>`:'')+
  `<div class="main ${big&&/spells|choose/.test(v.tab)?'two':''}">${m}</div>${(APP?NAV:[['Tabs',[['track','Track'],['sheet','Sheet'],['spells','Spells'],['choose','Prepare'],['char','Character']]]]).map(([l,L])=>`<nav aria-label="${l}">${L.map(([k,t])=>{const sub=APP&&SUBS.some(x=>x[0]===k);return`<button data-a="tab" data-v="${sub?'sheet':k}"${sub?` data-s="${k}"`:''} ${sub?at==='sheet'&&(v.sub||'stats')===k?'aria-current="page"':'':at===k?'aria-current="page"':''}>${t}</button>`}).join('')}</nav>`).join('')}`;
@@ -583,6 +594,10 @@ const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.dr
   if(d.k==='act'&&d.v!==was){if(d.v){const g=armorOf(D.n||'');D.acv=g?.t===d.v?g.v:{light:11,medium:14,heavy:18,shield:2,plus:1}[d.v]}
    // Another suit is already on: this one is a spare until the player says otherwise.
    const o=ch().sh.eq[D.k],busy=/light|medium|heavy/.test(d.v)&&ch().sh.eq.some(x=>x!==o&&x.w&&isArmor(x))||d.v==='shield'&&ch().sh.eq.some(x=>x!==o&&x.w&&x.ac?.t==='shield');if(busy)D.inc='0';else if(d.v&&D.inc==='1')D.w='1'}},vstep(v,d){v.draft.q=(+v.draft.q||0)+ +d.d},mto(v,d){const a=v.draft.to,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
+ srd(v){v.srd={s:'',t:[],n:null};v.pg.srd=0;v.tab='srd'},
+ srdt(v,d){const t=v.srd.t;v.srd.t=!d.v?[]:t.includes(d.v)?t.filter(x=>x!==d.v):[...t,d.v];v.pg.srd=0},
+ srdp(v,d){const q=v.srd;v.srd={s:q.s,t:q.t,n:q.n===d.n?null:d.n}},
+ srdv(v,d){v.srd[d.k]=d.v},
  cfill(v,d){const f=srdItem(d.n);if(f?.ch)Object.assign(v.draft,fillOf(d.n,f))},
  see(v,d){v.tab='spells';v.sel={n:d.n,c:d.c};v.open=true;v.bk='track'},
  hero(v){Object.assign(v.draft,{q:HERO.q,back:HERO.back},v.draft.k===undefined?{n:HERO.n}:{})},
@@ -600,7 +615,7 @@ const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.dr
   const o=ch().gear[0];edit(v,{kind:'src',id:c.id,move:v.sel.n,was:nameOf(c),dest:o?o.k:'',n:'',uses:1,back:'long',slots:0,ab:c.ab})},
  gtog(v,d){v.ft=v.ft==='eq'+d.i?null:'eq'+d.i},ishot(v){v.shotFor='item';$('shot').click()},sub(v,d){v.sub=d.v;v.ft=null},ftog5(v,d){v.ft=v.ft===+d.i?null:+d.i},stat(v,d){v.from=v.tab;v.key=d.v;v.tab='stat';v.pg['stat:'+d.v]=0},
  open(v,d){v.sel={n:d.n,c:d.c};v.open=true;v.bk=''},
- lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.bk='';v.pad=null;v.ft=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else{v.open=false;if(v.bk)v.tab=v.bk}v.bk=''},
+ lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.bk='';v.pad=null;v.ft=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else if(v.tab==='srd')v.tab='sheet';else{v.open=false;if(v.bk)v.tab=v.bk}v.bk=''},
  cc(v,d){v.cc=d.v},cl(v,d){const{ls}=chooseState(v),l=+d.v;v.cls=ls.includes(l)?ls.filter(x=>x!==l):[...ls,l]},cls(v,d){v.cls=d.v?[...chooseState(v).lv]:[]},tf(v,d){v[d.k]=v[d.k]===d.v?'':d.v},
  add(v){v.queue=[];const{c,cl}=chooseState(v);v.draft=rowsIn({n:'',l:cl??1,c:c&&!c.ex?[c.id]:[],t:'Action',r:'60 feet',d:'Instantaneous',k:'V, S',con:0,rit:0,a:'',x:'',up:''},[]);v.err='';v.read=null;v.pg.add=0;v.tab='add'},
  dc(v,d){const a=v.draft.c,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
@@ -630,6 +645,11 @@ const act={...pass,
   if(d.src==='slot'&&k<5&&hasFeat(c,'Boon of Spell Recall'))undo.keep=k;
   const sc=source(v.sel.c);if(d.src==='free')c.freeUsed[freeKey(sc,s)]=(c.freeUsed[freeKey(sc,s)]||0)+1;else if(d.src==='pact')c.pactUsed++;else if(d.src==='arc')c.arcUsed[k]=1;else c.used[k-1]++;
   running(s,k,v.drop)},
+ srdadd(v){const c=ch(),q=v.srd,o=ITEMS.find(o=>o.n===q.n);if(!o)return;const r=pickedItem(o,q),to=q.to||r.to,w=to==='eq'?+q.w||0:0,was=statOf(c,'ac');
+  mark(`${r.n} added to ${to==='item'?'Track':'Gear'}.`);const u=undo;v.sub='gear';v.ret='sheet';const L=to==='item'?c.tk.items:c.sh.eq,had=L.find(y=>y.n===r.n);
+  if(to==='item'&&had){had.q++;had.me=1;u.t=`${r.n}: you now have ${had.q}.`;v.tab='sheet'}
+  else{v.draft={kind:to,to,n:r.n,q:'1',at:w===2?'1':'0',w:w?'1':'0',ra:String(r.ra),act:r.ac?.t||'',acv:r.ac?String(r.ac.v):'',inc:'0',x:''};act.esave(v)}
+  undo=u;const e=c.sh.eq.at(-1);if(statOf(c,'ac')!==was)undo.t+=` AC is now ${statOf(c,'ac')}.`;const n=c.sh.eq.filter(x=>x.at).length;if(w===2&&n>attMax(c))undo.t+=` That makes ${n} attuned, and you have ${attMax(c)} slots.`;if(to==='eq'){v.ft='eq'+(c.sh.eq.length-1);v.pg['sh:gear']=0}},
  chg(v,d){const o=ch().tk.own[d.k];spend(v,{o,e:o.sp[d.i]},+d.v)},
  dawn(v,d){const c=ch(),o=c.tk.own[d.k];o.used=Math.min(o.used,ownMax(c,o));mark(`${o.n} regained ${Math.min(o.used,+d.v)}.`);o.used=Math.max(0,o.used-d.v);delete o.due},
  ctrack(v,d){const c=ch(),t=c.tk,o=c.sh.eq[d.i],f=srdItem(o.n),q=fillOf(o.n,f);mark(`${o.n} is on Track, with its charges${f.ch.sp?' and spells':''}.`);let y=t.own.find(y=>likeName(y.n,o.n));if(!y)t.own.push(y={n:o.n,used:0,f:''});Object.assign(y,{max:q.q,f:'',back:q.back,rc:q.rc,sp:f.ch.sp||[],used:Math.min(q.q,y.used||0),me:1});linkCharges(c,y,q.dc);c.hide=c.hide.filter(k=>k!=='own:'+idOf(y));v.tab='track';v.ft=null},
@@ -758,8 +778,8 @@ document.addEventListener('click',e=>{
  if(d.a==='pg')return page(v,b.closest('.pane'),+d.d);
  if(pass[d.a]){if(undo&&d.a!=='lvl')undo=null;pass[d.a](v,d);draw(v.id);return}
  act[d.a]?.(v,d);all()});
-document.addEventListener('change',e=>{if(e.target.dataset.a!=='src')return;const v=V[e.target.closest('[data-dev]').dataset.dev];v.cc=e.target.value;v.cls=null;draw(v.id)});
-document.addEventListener('input',e=>{const D=e.target.dataset;if(D.spn){const s=ch().species,n=e.target.value.trim();if(n)s.nm=n.slice(0,40);else delete s.nm;save();return}if(D.coin){ch().sh.coin[D.coin]=Math.max(0,parseInt(e.target.value.replace(/\D/g,''))||0);save();return}if(D.about){ch().sh.about[D.about]=e.target.value;save();return}if(e.target.dataset.name){const c=ch(),n=e.target.value,b=document.querySelector('.who b');c.name=n;if(b)b.textContent=n.trim()||label(c);save();return}if(e.target.dataset.note){ch().tk.notes=e.target.value;save();return}const f=e.target.dataset.f,el=e.target.closest('[data-dev]');if(f&&el)V[el.dataset.dev].draft[f]=e.target.value});
+document.addEventListener('change',e=>{if(e.target.dataset.sv){const v=V[e.target.closest('[data-dev]').dataset.dev];v.srd[e.target.dataset.sv]=e.target.value;return draw(v.id)}if(e.target.dataset.a!=='src')return;const v=V[e.target.closest('[data-dev]').dataset.dev];v.cc=e.target.value;v.cls=null;draw(v.id)});
+document.addEventListener('input',e=>{const D=e.target.dataset;if(D.sq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.srd.s=e.target.value;v.pg.srd=0;const B=el.querySelector('[data-srd]');B.innerHTML=srdList(v);B.closest('.flow').scrollTop=0;return}if(D.sv)return;if(D.spn){const s=ch().species,n=e.target.value.trim();if(n)s.nm=n.slice(0,40);else delete s.nm;save();return}if(D.coin){ch().sh.coin[D.coin]=Math.max(0,parseInt(e.target.value.replace(/\D/g,''))||0);save();return}if(D.about){ch().sh.about[D.about]=e.target.value;save();return}if(e.target.dataset.name){const c=ch(),n=e.target.value,b=document.querySelector('.who b');c.name=n;if(b)b.textContent=n.trim()||label(c);save();return}if(e.target.dataset.note){ch().tk.notes=e.target.value;save();return}const f=e.target.dataset.f,el=e.target.closest('[data-dev]');if(f&&el)V[el.dataset.dev].draft[f]=e.target.value});
 // Swipe a row left to hide it: a short swipe or a long press shows the button, a long swipe hides it at once.
 // To the right, a row can have two actions. A short swipe shows both, and a long one does the outer one.
 if(APP){
@@ -790,7 +810,7 @@ if(APP){
  // Lifting the finger after a swipe is not a tap.
  document.addEventListener('click',e=>{if(mute&&e.detail){e.stopPropagation();e.preventDefault()}mute=0},true)}
 // Return puts the keyboard away, so the buttons at the bottom show.
-document.addEventListener('keydown',e=>{if(APP&&e.key==='Enter'&&e.target.matches('input[data-f]'))e.target.blur()});
+document.addEventListener('keydown',e=>{if(APP&&e.key==='Enter'&&e.target.matches('input[data-f],input[data-sq]'))e.target.blur()});
 let tx=null;
 document.addEventListener('touchstart',e=>{tx=e.target.closest('.flow')?e.touches[0].clientX:null},{passive:true});
 document.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx,P=e.target.closest('.pane');if(P&&!P.closest('.scrolls')&&Math.abs(dx)>50)page(V[P.closest('[data-dev]').dataset.dev],P,dx<0?1:-1)},{passive:true});
