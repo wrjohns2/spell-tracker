@@ -5,9 +5,19 @@ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const rich=t=>esc(t).replace(/&#60;(\/?(?:p|b|i|h4|table|tr|td|th))&#62;/g,'<$1>');
 const cap=t=>t[0].toUpperCase()+t.slice(1),sg=n=>(n<0?'−':'+')+Math.abs(n);
 const HADAR=null;
+const cname=k=>isOwn(k)?k.nm||'My own class':k.id==='non-caster'?'Non-caster':cap(k.id);
+// Moves everything kept under one class to another id.
+function classId(c,a,b){if(a===b)return;const f=k=>k===a?b:k.startsWith(a+'|')?b+k.slice(a.length):k,m=o=>{if(o)for(const k of Object.keys(o)){const y=f(k);if(y!==k){o[y]=o[k];delete o[k]}}};
+ for(const k of c.classes)if(k.id===a)k.id=b;m(c.prep);m(c.lim);m(c.freeUsed);m(c.tk?.hd);const V=c.sh?.val;if(V)for(const k of Object.keys(V))if(k.endsWith(':'+a)){V[k.slice(0,-a.length)+b]=V[k];delete V[k]}
+ if(Array.isArray(c.hide))c.hide=c.hide.map(k=>k.startsWith('spell:')?'spell:'+f(k.slice(6)):k)}
+const freeOwn=c=>['custom1','custom2','custom3'].find(x=>!c.classes.some(k=>k.id===x));
+// The app once had an artificer and a monk subclass from playtest rules. Characters that used them keep them as their own.
+function upgrade(c){if(!Array.isArray(c?.classes))return c;for(const k of c.classes){if(!k)continue;
+  if(k.id==='artificer'){const id=freeOwn(c);if(!id)continue;Object.assign(k,{nm:'Artificer',src:'Artificer',hd:8,ty:'half',cl:'wizard',ca:'Intelligence',cn:k.lv>=14?4:k.lv>=10?3:2,ml:[...new Set([...(c.prep?.artificer||[]),...(k.alw||[])])],me:1});if(k.lv>=14)(c.mods??=[]).push({n:'Artificer',op:'add',v:2,to:['att'],on:1});classId(c,'artificer',id)}
+  if(k.id==='monk'&&k.sub==='Warrior of the Mystic Arts')Object.assign(k,{sub:'',subn:k.sub,cast:1,cl:'sorcerer',ca:'Wisdom'})}return c}
 const mk=(classes,prep,o)=>({classes,prep,used:Array(9).fill(0),pactUsed:0,arcUsed:{},con:null,...o});
 // Fills in what older saved characters lack. Ability modifiers used to sit on each class.
-function tidy(c){c.freeUsed??={};c.gear??=[];for(const g of c.gear){g.k??=g.n;g.slots??=0;g.uses??=1}c.mods??=[];c.defs??=[];c.exb??={};c.hid??=[];c.moved??={};c.sh={...blankSheet(),...c.sh};c.feats??=[];c.species??={id:'Other species',lin:'',ab:'Charisma'};
+function tidy(c){upgrade(c);c.freeUsed??={};c.gear??=[];for(const g of c.gear){g.k??=g.n;g.slots??=0;g.uses??=1}c.mods??=[];c.defs??=[];c.exb??={};c.hid??=[];c.moved??={};c.sh={...blankSheet(),...c.sh};c.feats??=[];c.species??={id:'Other species',lin:'',ab:'Charisma'};
  if(!c.abil){c.abil={Intelligence:0,Wisdom:0,Charisma:0};for(const k of c.classes)if(castAs(k).ab)c.abil[castAs(k).ab]=k.mod}
  for(const k of ABIL)c.abil[k]??=0;
  c.tk??={};const t=c.tk;t.max??=0;t.cur??=null;t.tmp??=0;t.ok??=0;t.bad??=0;t.hd??={};t.use??={};t.own??=[];t.items??=[];t.on??=[];t.mh??=[];t.insp??=0;t.ovr??={};t.lvl??=totalLevel(c);c.con=Array.isArray(c.con)?c.con:c.con?[c.con]:[];t.notes??='';
@@ -25,6 +35,8 @@ const hot=window.claude?.hot;if(hot?.data?.chars)st=hot.data;
 const isBlank=s=>!!s.blank||/^<p>The PDF does not include/.test(s.x);
 if(!st.lib){st.lib=[];for(const c of st.chars)for(const s of c.own||[]){const i=st.lib.findIndex(o=>o.n===s.n);if(i<0)st.lib.push(s);else if(isBlank(st.lib[i])&&!isBlank(s))st.lib[i]=s}}
 for(const c of st.chars){delete c.own;if(c.imp){const o=JSON.parse(c.imp);delete o.own;c.imp=JSON.stringify(o)}}
+for(const c of st.chars)if(c.classes.some(k=>k.id==='artificer')){upgrade(c);const k=c.classes.find(k=>k.src==='Artificer');if(k)k.ml=[...new Set([...k.ml,...st.lib.filter(s=>s.c?.includes('artificer')).map(s=>s.n)])]}
+for(const s of st.lib)if(s.c?.includes('artificer'))s.c=s.c.filter(x=>x!=='artificer');
 st.chars.forEach(tidy);if(!(st.v>=5)){if(st.chars.length<5)st.chars.push(samples()[5]);st.chars.unshift(samples()[0]);st.cur=0}
 hot?.snapshot?.(()=>st);
 let unsaved=false;
@@ -34,11 +46,11 @@ const DEV=APP?{m:{w:0,scroll:1,size:'app'}}:{i:{w:428,h:845,scroll:1,frame:24,si
 const V=Object.fromEntries(Object.keys(DEV).map(id=>[id,{id,tab:'track',pg:{},lvl:{}}]));
 if(!(st.v>=4)){st.size='a';st.look='lcd'}st.v=5;
 const ch=()=>st.chars[st.cur];
-const label=c=>c.classes.map(k=>(k.id==='non-caster'?'Non-caster':cap(k.id))+' '+k.lv).join(' / ')+(c.species.nm?', '+c.species.nm:c.species.id==='Other species'?'':', '+c.species.id);
+const label=c=>c.classes.map(k=>cname(k)+' '+k.lv).join(' / ')+(c.species.nm?', '+c.species.nm:c.species.id==='Other species'?'':', '+c.species.id);
 const spell=n=>st.lib.find(s=>s.n===n)||SP.find(s=>s.n===n);
 const casters=()=>ch().classes.filter(c=>castAs(c).prep);
 const mod=c=>abMod(ch(),c.ab||castAs(c).ab);
-const extras=()=>extraSources(ch()),sources=()=>[...casters(),...extras()],nameOf=c=>c.ex?c.name:cap(c.id);
+const extras=()=>extraSources(ch()),sources=()=>[...casters(),...extras()],nameOf=c=>c.ex?c.name:cname(c);
 const source=id=>sources().find(c=>c.id===id);
 // The sheet's DC can be above the plain one because of an item, such as an Amulet of the Devout. Its bonus is for all of the
 // player's spells, so spells from items and feats get it too, unless it is an item for one class only or the player says no.
@@ -116,7 +128,7 @@ function vSpells(v){
  const r=ready();let h='',last=-1;
  for(const c of casters()){const w=[];const[a,b]=count(c,'prep'),[x,y]=count(c,'cant');
   if(a>b)w.push(`${a} of ${b} spells ${knows(c)?'known':'prepared'}`);if(x>y)w.push(`${x} of ${y} cantrips`);
-  if(w.length)h+=`<p class="con">${cap(c.id)}: ${w.join(', ')}. Remove some on ${pickTab()}.</p>`}
+  if(w.length)h+=`<p class="con">${esc(cname(c))}: ${w.join(', ')}. Remove some on ${pickTab()}.</p>`}
  for(const{c,s}of r.filter(x=>inTime(x.s,v.tf,v.kf))){if(s.l!==last){h+=`<h3>${s.l?'Level '+s.l:'Cantrips'}</h3>`;last=s.l}
   h+=row(v,c,s,'',defaultOption(c,castOptions(ch(),c,s)),spKey(c,s))}
  const rites=bookRites().filter(x=>inTime(x.s,'',v.kf)&&(!v.tf||v.tf==='l'));
@@ -167,7 +179,7 @@ function vChooseTop(v){const{c,lv,ls,bk}=chooseState(v);if(!c)return'<p>Add a sp
  ${bk?bookCount(c):''}${bk?'':kinds.map(k=>{const[a,b]=count(c,k),cant=c.ex?c.groups[k].lv.every(l=>!l):k==='cant';return`<div class="cnt1"><span><b>${a} of ${b}</b> ${c.ex?(cant?'cantrips':'spells')+' chosen':cant?'cantrips':k==='prep'?knows(c)?'spells known':'spells prepared':`level ${k} arcanum chosen`}</span><button data-a="clear" data-k="${k}" aria-label="Unselect all ${cant?'cantrips':'spells'}" ${a?'':'disabled'}>Unselect all</button></div>`}).join('')}${APP?'<div class="act" style="margin:6px 0 0"><button data-a="shot">Add spells from screenshots</button></div>':''}`}
 // Everything a source can prepare at one level.
 const bookCount=c=>{const n=(c.book||[]).length,m=4+2*c.lv;return`<div class="cnt1"><span><b>${n}</b> ${n===1?'spell':'spells'} in the book<small style="display:block">${n<m?`Level ${c.lv} gives you ${m}, so you can add ${m-n} more.`:`Level ${c.lv} gives you ${m}. Copied spells come on top.`}</small></span></div>`};
-function choices(c,l,bk){const al=alwaysPrepared(c),L=l?listsFor(c):[listId(c)];return[...st.lib,...SP].filter(s=>s.l===l&&((c.ex?!!groupFor(c,s):s.c.some(x=>L.includes(x)))||al.includes(s.n))&&(bk||!l||c.id!=='wizard'||al.includes(s.n)||inBook(c,s)))}
+function choices(c,l,bk){const al=alwaysPrepared(c),L=l?listsFor(c):[listId(c)];return[...st.lib,...SP].filter(s=>s.l===l&&((c.ex?!!groupFor(c,s):s.c.some(x=>L.includes(x))||(c.ml||[]).includes(s.n))||al.includes(s.n))&&(bk||!l||c.id!=='wizard'||al.includes(s.n)||inBook(c,s)))}
 function vChoose(v){const{c,ls,lv,bk}=chooseState(v);if(!c)return'';if(!ls.length)return'<p>Pick one or more levels above.</p>';
  const al=alwaysPrepared(c),pick=ch().prep[c.id]||[];
  const all=ls.flatMap(l=>choices(c,l,bk).filter(s=>inTime(s,v.tp,v.kp)).sort((x,y)=>x.n.localeCompare(y.n))),full=new Map(ls.map(l=>{const[a,b]=count(c,kind(c,{l}));return[l,a>=b]}));let last=-1;
@@ -215,11 +227,6 @@ function vMetaPage(){const c=ch(),k=sorc(),left=spLeft(c),used=spUsed(c),sl=spel
  return`<h2>Sorcery points</h2><p><b>${left} of ${spMax(c)}</b> left</p><h3>Turn a slot into points</h3>${used?S.map(([l,q,d])=>`<div class="slots"><span><b>${d==='p'?'Pact level':'Level'} ${l}</b><small>${q} left</small></span><button class="x" data-a="toPts" data-v="${d}" ${q?'':'disabled'} aria-label="Level ${l} slot into ${ptsT(Math.min(l,used))}">+${ptsT(Math.min(l,used)).replace('sorcery ','')}</button></div>`).join(''):'<p>Your points are full.</p>'}
  <h3>Make a slot from points</h3>${SLOTCOST.map((q,i)=>k.lv>=[2,3,5,7,9][i]?`<div class="slots"><span><b>Level ${i+1}</b><small>${Math.max(0,sl[i]-c.used[i])} left</small></span><button class="x" data-a="toSlot" data-v="${i+1}" ${left<q?'disabled':''} aria-label="Make a level ${i+1} slot for ${ptsT(q)}">${q} points</button></div>`:'').join('')}<p><small>A bonus action. Slots you make are gone after a long rest.</small></p>
  <h3>Metamagic <small class="${n>max?'bad':'att'}">${n} of ${max} chosen</small></h3>${META.map(m=>{const on=(k.mm||[]).includes(m[0]);return`<div class="row mmr"><button class="bx" role="checkbox" aria-checked="${on}" aria-label="${m[0]}" data-a="mmk" data-n="${m[0]}" ${!on&&n>=max?'disabled':''}><i>${on?'✓':''}</i></button><div class="srd"><p><b>${m[0]}</b>, ${ptsT(m[1])}</p>${m[2]}</div></div>`}).join('')}`}
-// Mystic Focus: a Warrior of the Mystic Arts turns slots into focus points, and wins spent slots back.
-const FPT='Focus Points',mystic=(c=ch())=>c.classes.find(k=>k.lv>=6&&isMystic(k)),fMax=c=>feats5(c).find(f=>f.key===FPT)?.max||0,fUsed=c=>Math.min(fMax(c),c.tk.use[FPT]||0),fT=n=>n===1?'1 focus point':n+' focus points';
-function vFocus(){const c=ch(),k=mystic(),used=fUsed(c),left=fMax(c)-used,sl=spellSlots(c),S=sl.map((n,i)=>[i+1,n-Math.min(n,c.used[i]),Math.min(n,c.used[i])]).filter(x=>sl[x[0]-1]);
- return`<h2>Focus points</h2><p><b>${left} of ${fMax(c)}</b> left</p><h3>Turn a slot into points</h3>${used?S.map(([l,q])=>`<div class="slots"><span><b>Level ${l}</b><small>${q} left</small></span><button class="x" data-a="toFocus" data-v="${l}" ${q?'':'disabled'} aria-label="Level ${l} slot into ${fT(Math.min(l,used))}">+${fT(Math.min(l,used)).replace('focus ','')}</button></div>`).join(''):'<p>Your points are full.</p>'}
- <h3>Get a spent slot back</h3>${S.filter(([l])=>k.lv>=([6,7,13,19][l-1]||99)).map(([l,,u])=>`<div class="slots"><span><b>Level ${l}</b><small>${u} spent</small></span><button class="x" data-a="fromFocus" data-v="${l}" ${u&&left>=SLOTCOST[l-1]?'':'disabled'} aria-label="Get a level ${l} slot back for ${fT(SLOTCOST[l-1])}">${SLOTCOST[l-1]} points</button></div>`).join('')}<p><small>A bonus action.</small></p>`}
 const HERO={n:'Hero Points',q:'5 + level/2',back:'level'};
 const head=(t,a,l)=>`<h3 class="hd"><span>${t}</span><button data-a="${a}">${l}</button></h3>`;
 const head2=(t,B)=>`<h3 class="hd"><span>${t}</span><span class="hb">${B.map(([a,l])=>`<button data-a="${a}">${l}</button>`).join('')}</span></h3>`;
@@ -246,8 +253,8 @@ function vUses(v){
  const fr=ready().map(({c:k,s})=>({k,s,n:freeCasts(c,k,s)})).filter(x=>x.n),F=feats5(c).filter(f=>!isHid('use:'+f.key));
  const own=t.own.map((o,i)=>isHid('own:'+idOf(o))||offTrack(c,o)?'':use(o.n,back(o.back)+(o.rc&&o.back==='long'?', '+o.rc:''),ownMax(c,o),o.used,'own',i,1,'own:'+idOf(o))+vCharges(c,o,i)).join('');
  const lim=fr.map(({k,s,n})=>use(s.n,`${nameOf(k)}, ${back(freeBack(c,freeKey(k,s)))}`,n,c.freeUsed[freeKey(k,s)],'free',freeKey(k,s),1,spKey(k,s))).join('')+(hasFeat(c,'Ritual Caster')?use('Quick ritual','Ritual Caster, long rest',1,c.freeUsed.quick,'free','quick'):'');
- h+=head('Resources','cnew','Add')+(F.map(f=>use(f.n,back(f.back),f.max,t.use[f.key],'use',f.key,1,'use:'+f.key)+(f.key===SPT?vPoints(c):f.key===FPT&&mystic(c)?'<div class="chg"><div class="act" style="display:block"><button data-a="focus">Swap focus points and spell slots</button></div></div>':'')).join('')+own+lim||'<p>None yet.</p>')+hidBtn('use','own','lim');
- h+='<h3>Hit dice</h3>'+hitDice(c).map(d=>use(`d${d.die}`,d.id==='non-caster'?'Non-caster':cap(d.id),d.n,t.hd[d.id],'hd',d.id)).join('');
+ h+=head('Resources','cnew','Add')+(F.map(f=>use(f.n,back(f.back),f.max,t.use[f.key],'use',f.key,1,'use:'+f.key)+(f.key===SPT?vPoints(c):'')).join('')+own+lim||'<p>None yet.</p>')+hidBtn('use','own','lim');
+ h+='<h3>Hit dice</h3>'+hitDice(c).map(d=>use(`d${d.die}`,cname(c.classes.find(k=>k.id===d.id)),d.n,t.hd[d.id],'hd',d.id)).join('');
  return h}
 function vThings(v){
  const c=ch(),t=c.tk;let h='';
@@ -292,7 +299,9 @@ function vEdit(v){const d=v.draft,K=d.kind,N='inputmode="numeric"';
   (/adv|dis/.test(d.op)?'':d.op==='add'?`<div class="step"><span>Amount</span><div><button data-a="vstep" data-d="-1" aria-label="Less">−</button><b>${sg(+d.q||0)}</b><button data-a="vstep" data-d="1" aria-label="More">+</button></div></div>`:field(d,'q','Exact number',N))+
   (/adv|dis/.test(d.op)?chips('Applies to',Object.keys(ROLLS),d.to)+chips('One save',ABIL.map(x=>'save:'+x),d.to)+chips('One skill',Object.keys(SKILL).map(x=>'skill:'+x),d.to)+'<p><small>For something narrower, such as saves against poison, use Defenses.</small></p>':chips('Applies to',[...new Set([...Object.keys(TARGETS),...d.to.filter(k=>!ROLLS[k]&&!k.startsWith('abil:'))])],d.to)+chips('Ability scores',ABIL.map(a=>'abil:'+a),d.to)+'<p><small>This changes the score, such as 18, and its modifier follows.</small></p>')+(d.op==='add'&&ch().imp?'<div class="cap">Already part of the numbers on your sheet</div>'+segs('inc',[['0','No, add it'],['1','Yes, it is in them']],d):'')+onlyWhile(d)+ends(d.k!==undefined&&'Delete this bonus');
   if(K==='def')return h(d.k===undefined?'Add a defense':'Edit this defense')+segs('t',Object.entries(DEFS).map(([k,x])=>[k,x[1]]),d,'cset','two')+(/adv|dis/.test(d.t)?'':chips('Damage',HARM,d.to))+chips('Conditions and effects',STATE,d.to)+field(d,'q','Anything else','placeholder="Spells, being knocked prone"')+field(d,'n','What it is from','placeholder="Dwarven Resilience"')+onlyWhile(d)+ends(d.k!==undefined&&'Delete this defense');
-  if(K==='sub')return h('Edit this subclass')+field(d,'n','Name','placeholder="Forge Domain"')+(canCast(d)?'<div class="cap">This subclass casts spells</div>'+segs('cast',[['','No'],['1','Yes, one-third casting']],d)+(d.cast?'<div class="cap">Picks spells from the list of</div>'+segs('cl',OWNERS.map(k=>[k,cap(k)]),d,'cset','own9')+'<div class="cap">Casts with</div>'+segs('ca',INT_WIS_CHA.map(x=>[x,x]),d)+'<p><small>It gets cantrips, spells and slots like an Eldritch Knight, from level 3.</small></p>':''):'')+(CLASSES[d.id].prep||d.cast?`<label>Spells it always prepares, one per line<textarea data-f="x" rows="8">${esc(d.x)}</textarea></label><p><small>These are always ready and do not count toward your prepared spells. List only the ones you have at your level.</small></p>`:'')+'<p><small>Its features go on the Features tab, and anything with limited uses goes on Track.</small></p>'+ends(false);
+  if(K==='sub')return h('Edit this subclass')+field(d,'n','Name','placeholder="Forge Domain"')+(canCast(d)?'<div class="cap">This subclass casts spells</div>'+segs('cast',[['','No'],['1','Yes, one-third casting']],d)+(d.cast?'<div class="cap">Picks spells from the list of</div>'+segs('cl',OWNERS.map(k=>[k,cap(k)]),d,'cset','own9')+'<div class="cap">Casts with</div>'+segs('ca',INT_WIS_CHA.map(x=>[x,x]),d)+'<p><small>It gets cantrips, spells and slots like an Eldritch Knight, from level 3.</small></p>':''):'')+(CLASSES[d.id].prep||d.cast||d.own?`<label>Spells it always prepares, one per line<textarea data-f="x" rows="8">${esc(d.x)}</textarea></label><p><small>These are always ready and do not count toward your prepared spells. List only the ones you have at your level.</small></p>`:'')+'<p><small>Its features go on the Features tab, and anything with limited uses goes on Track.</small></p>'+ends(false);
+  if(K==='cls'){const std=OWNPREP[d.ty]?.[d.lv-1],num=(l,k,v)=>`<div class="step"><span>${l}</span><div><button data-a="kstep" data-k="${k}" data-d="-1" aria-label="${l}, less">−</button><b>${v}</b><button data-a="kstep" data-k="${k}" data-d="1" aria-label="${l}, more">+</button></div></div>`;
+   return h(d.n?'Edit this class':'Set up your own class')+field(d,'n','Name','maxlength="40" placeholder="Blood Hunter"')+'<div class="cap">Hit die</div>'+segs('hd',[6,8,10,12].map(x=>[x,'d'+x]),d)+'<div class="cap">Casts spells</div>'+segs('ty',[['','No'],['full','Fully, like a cleric'],['half','Half, like a paladin'],['third','A third, from level 3']],d,'cset','two')+(d.ty?'<div class="cap">Picks spells from the list of</div>'+segs('cl',[...OWNERS.map(k=>[k,cap(k)]),['','None']],d,'cset','own9')+'<div class="cap">Casts with</div>'+segs('ca',INT_WIS_CHA.map(x=>[x,x]),d)+num('Cantrips','cn',d.cn)+(std?num(`Spells prepared at level ${d.lv}`,'pd',Math.max(1,std+d.pd))+'<p><small>This starts at the usual number for that kind of caster, and moves with your level.</small></p>':'')+`<label>Other spells on its list, one per line<textarea data-f="ml" rows="6">${esc(d.ml)}</textarea></label><p><small>For spells the list above does not have. You still choose which ones to prepare.</small></p>`:'')+'<p><small>Its features go on the Features tab, and anything with limited uses goes on Track.</small></p>'+ends(false)}
   if(K==='src')return h(d.move?'Move this spell':'Edit this item’s spells')+(d.move?`<p>${esc(d.move)} is under “${esc(d.was)}”.</p>${ch().gear.filter(g=>'gear:'+g.k!==d.id).length?'<div class="cap">Move it to</div>'+segs('dest',[...ch().gear.filter(g=>'gear:'+g.k!==d.id).map(g=>[esc(g.k),esc(g.n)]),['','A new source']],d):''}`:'')+
   (d.dest?'':field(d,'n',d.move?'Name of the new source':'Name','placeholder="Dragon-Touched Focus"')+'<div class="cap">Uses of each spell, without a slot</div>'+segs('uses',[[0,'None'],[1,1],[2,2],[3,3]],d)+'<p><small>To give one spell a different number, tap it on Track.</small></p><div class="cap">Comes back on</div>'+segs('back',BACKSEG,d)+'<div class="cap">Can also use your own slots</div>'+segs('slots',[[0,'No, only this'],[1,'Yes']],d)+'<div class="cap">Casts with</div>'+segs('ab',INT_WIS_CHA.map(x=>[x,x]),d))+ends(!d.move&&'Delete this item and its spells');
  return''}
@@ -323,7 +332,7 @@ const isScroll=o=>!!o&&(!!o.sc||srdItem(o.n)?.n==='Spell Scroll'),scList=(K,c=ch
 const nameLv=n=>{const m=/level (\d)|(\d)(?:st|nd|rd|th)?[- ]level/i.exec(n);return/cantrip/i.test(n)?0:m?+(m[1]||m[2]):null};
 const scLv=(o,s)=>Math.max(s.l,o.sl??nameLv(o.n)??s.l),scName=l=>`Spell Scroll (${l?'Level '+l:'Cantrip'})`;
 // Whose spell it is: the class that has it on its list and casts the highest level, if any does.
-function reader1(s,l){const top=c=>Math.max(0,maxSpell(c),...arcana(c)),L=casters().filter(c=>listsFor(c).some(x=>s.c.includes(x))||alwaysPrepared(c).includes(s.n)).sort((a,b)=>top(b)-top(a)||mod(b)-mod(a)),c=L[0];return{c,off:!c&&s.c.length>0,over:!!c&&l>top(c)}}
+function reader1(s,l){const top=c=>Math.max(0,maxSpell(c),...arcana(c)),L=casters().filter(c=>listsFor(c).some(x=>s.c.includes(x))||(c.ml||[]).includes(s.n)||alwaysPrepared(c).includes(s.n)).sort((a,b)=>top(b)-top(a)||mod(b)-mod(a)),c=L[0];return{c,off:!c&&s.c.length>0,over:!!c&&l>top(c)}}
 const scFacts=(s,l)=>{const[dc,at]=SCROLLDC[l],roll=(s.a||'').replace(/(Ranged|Melee|Spell) attack/,`$1 attack ${sg(at)}`).replace(/save$/,`save, DC ${dc}`);
  return`<dl><dt>Time</dt><dd>${esc(s.t)}</dd><dt>Range</dt><dd>${esc(s.r)}</dd><dt>Lasts</dt><dd>${esc(s.d)}${needsConc(s,l)&&!/concentration/i.test(s.d)?', concentration':''}</dd>${roll?`<dt>Roll</dt><dd>${esc(roll)}</dd>`:''}</dl>`};
 const scLines=(s,l)=>{const r=reader1(s,l).c;return s.cu?`<div class="fxr"><span>${esc(s.cu[0])}</span><b>${esc(s.cu[1][cantripTier(ch())])}</b></div>`:lines(s,l,r?mod(r):0).map(([a,now])=>`<div class="fxr"><span>${esc(a)}</span><b class="${now.length>14?'lg':''}">${esc(now)}</b></div>`).join('')};
@@ -410,9 +419,9 @@ function vChar(){
  const hp=()=>`<div class="cls">${step(c.tk.max?'Maximum HP':'Maximum HP (estimate)',ownHp(c),'maxhp',0,1)}<div class="half"><button data-a="maxhp" data-d="-10">10 fewer</button><button data-a="maxhp" data-d="10">10 more</button></div></div>`;
  const feats=()=>`<div class="cls long"><b>Feats and features</b>${c.feats.map((f,i)=>{const F=FEATS[f.id];return `<div class="slots"${APP?` data-h="feat" data-hn="${esc(f.id)}" data-l="frm" data-li="${i}" data-ll="Delete"`:''}><span><b>${esc(f.id)}</b>${F.need(c)?F.note?`<small>${F.note}</small>`:'':`<small class="con">Needs ${F.req}</small>`}</span>${APP?'':`<button class="x" data-a="frm" data-i="${i}">Delete</button>`}</div>${F.ab||F.none?'':step('Casts with',f.ab,'fab',i)}`}).join('')||'<p>None yet.</p>'}<div class="act"><button data-a="featlist">Add a feat or feature</button></div></div>`;
  return(APP?`<label>Name<input data-name="1" maxlength="40" value="${esc(c.name||'')}"></label>`:'')+c.classes.map((k,i)=>{const K={...CLASSES[k.id],prep:castAs(k).prep},subs=Object.keys(K.subs);
-  return `<div class="cls">${step('Class',k.id==='non-caster'?'Non-caster':cap(k.id),'cid',i)}${step('Level',k.lv,'clv',i,1)}${k.lv>=3&&k.id!=='non-caster'?(subs.length?step('Subclass',k.sub||k.subn||'Other','csub',i):k.subn?`<div class="slots"><span>Subclass</span><b>${esc(k.subn)}</b></div>`:'')+(k.sub?'':`<div class="act" style="margin:4px 0"><button data-a="sedit" data-i="${i}">${k.subn?`Edit ${esc(k.subn)}`:'Name this subclass and its spells'}</button></div>`):''}${K.prep?`<small>${count(k,'prep')[1]} spells up to level ${maxSpell(k)}</small>`:''}${c.classes.length>1?`<div class="act"><button data-a="rm" data-i="${i}">Delete this class</button></div>`:''}</div>`}).join('')+
+  return `<div class="cls">${step('Class',cname(k),'cid',i)}${step('Level',k.lv,'clv',i,1)}${isOwn(k)?`<div class="act" style="margin:4px 0"><button data-a="kedit" data-i="${i}">${k.nm?`Edit ${esc(k.nm)}`:'Set up this class'}</button></div>`:''}${k.lv>=3&&k.id!=='non-caster'?(subs.length?step('Subclass',k.sub||k.subn||'Other','csub',i):k.subn?`<div class="slots"><span>Subclass</span><b>${esc(k.subn)}</b></div>`:'')+(k.sub?'':`<div class="act" style="margin:4px 0"><button data-a="sedit" data-i="${i}">${k.subn?`Edit ${esc(k.subn)}`:'Name this subclass and its spells'}</button></div>`):''}${K.prep?`<small>${count(k,'prep')[1]} spells up to level ${maxSpell(k)}</small>`:''}${c.classes.length>1?`<div class="act"><button data-a="rm" data-i="${i}">Delete this class</button></div>`:''}</div>`}).join('')+
  hp()+species()+feats()+(c.gear.length?`<div class="cls long"><b>Items and other spell sources</b>${c.gear.map((g,i)=>`<div class="slots"${APP?` data-h="gear" data-hn="${esc(g.n)}" data-l="grm" data-li="${i}" data-ll="Delete"`:''}><button class="nmb" data-a="gedit" data-i="${i}"><b>${esc(g.n)}</b><small>${(c.prep['gear:'+g.k]||[]).length} of ${g.spells.length} spells kept</small></button>${APP?'':`<button class="x" data-a="grm" data-i="${i}">Delete</button>`}</div>`).join('')}</div>`:'')+(APP&&(c.feats.length||c.gear.length)?`<p style="padding-top:8px"><small>Swipe a feat${c.gear.length?' or an item':''} left to delete it.</small></p>`:'')+
- `<p style="padding-top:8px"><b>Character level ${t}</b>${t>=20?', the maximum':''}</p><p><small>Ability scores are on the Stats tab. Tap one to change it.</small></p><div class="act"><button data-a="addc" ${t>=20||c.classes.length>=Object.keys(CLASSES).length?'disabled':''}>Add another class</button>${APP?c.imp?'<button data-a="reset">Go back to the last import</button>':'':'<button data-a="reset">Reset this character</button>'}</div>`}
+ `<p style="padding-top:8px"><b>Character level ${t}</b>${t>=20?', the maximum':''}</p><p><small>Ability scores are on the Stats tab. Tap one to change it.</small></p><div class="act"><button data-a="addc" ${t>=20||c.classes.length>=10?'disabled':''}>Add another class</button>${APP?c.imp?'<button data-a="reset">Go back to the last import</button>':'':'<button data-a="reset">Reset this character</button>'}</div>`}
 function vFeats(){const c=ch();return `<h2>Add a feat or feature</h2><p>Only the ones that change your spells are listed. Raise the ability score yourself if the feat gives +1.</p><div class="act long">`+Object.entries(FEATS).map(([id,F])=>{const got=c.feats.some(f=>f.id===id),ok=F.need(c);return `<button data-a="fadd" data-v="${esc(id)}" ${got||!ok?'disabled':''}>${esc(id)}${got?'<br><small>Added</small>':F.req?`<br><small>Needs ${F.req}</small>`:''}</button>`}).join('')+'</div>'}
 const FIELDS={n:'Name',t:'Casting time',r:'Range',d:'Duration',a:'Attack or save',k:'Components'};
 const OWNERS=Object.keys(CLASSES).filter(k=>CLASSES[k].prep);
@@ -461,10 +470,10 @@ function cleanSheet(x){
  for(const k in ABOUT)if(typeof x.about?.[k]==='string')s.about[k]=x.about[k].slice(0,20000);for(const[k,v]of Object.entries(x.text&&typeof x.text==='object'?x.text:{}).slice(0,20))s.text[k]=T(v,5000);return s}
 const ab0=v=>INT_WIS_CHA.includes(v)?v:'Intelligence';
 const BACKS=['short','long','level',''];
-function cleanChar(x){
+function cleanChar(x){if(x&&typeof x==='object')upgrade(x);
  const N=(v,a,b,z=0)=>Number.isFinite(+v)&&v!==null&&v!==''?Math.max(a,Math.min(b,Math.trunc(+v))):z,T=(v,n=200)=>typeof v==='string'?v.slice(0,n):'',L=v=>Array.isArray(v)?v.slice(0,300):[];
  const nums=(o,b)=>Object.fromEntries(Object.entries(o&&typeof o==='object'?o:{}).slice(0,300).map(([k,v])=>[k,N(v,0,b)]));
- const classes=L(x?.classes).filter(c=>Object.hasOwn(CLASSES,c?.id)).map(c=>({id:c.id,lv:N(c.lv,1,20,1),sub:Object.hasOwn(CLASSES[c.id].subs,c.sub)?c.sub:'',...(c.subn?{subn:T(c.subn,60)}:{}),...(Array.isArray(c.alw)?{alw:L(c.alw).filter(n=>typeof n==='string')}:{}),...(c.cast&&canCast(c)?{cast:1,cl:Object.hasOwn(CLASSES,c.cl)&&CLASSES[c.cl].prep?c.cl:'wizard',ca:ab0(c.ca)}:{}),...(c.id==='wizard'?Object.fromEntries(['book','bx'].filter(k=>Array.isArray(c[k])).map(k=>[k,c[k].slice(0,600).filter(n=>typeof n==='string')])):{}),...(c.id==='sorcerer'&&Array.isArray(c.mm)?{mm:META.map(m=>m[0]).filter(n=>c.mm.includes(n))}:{})}));if(!classes.length)return null;
+ const classes=L(x?.classes).filter(c=>Object.hasOwn(CLASSES,c?.id)).map(c=>({id:c.id,lv:N(c.lv,1,20,1),sub:Object.hasOwn(CLASSES[c.id].subs,c.sub)?c.sub:'',...(c.subn?{subn:T(c.subn,60)}:{}),...(Array.isArray(c.alw)?{alw:L(c.alw).filter(n=>typeof n==='string')}:{}),...(c.cast&&canCast(c)?{cast:1,cl:Object.hasOwn(CLASSES,c.cl)&&CLASSES[c.cl].prep?c.cl:'wizard',ca:ab0(c.ca)}:{}),...(isOwn(c)?{nm:T(c.nm,40),hd:[6,8,10,12].includes(c.hd)?c.hd:8,ty:Object.hasOwn(OWNPREP,c.ty)?c.ty:'',cl:OWNERS.includes(c.cl)?c.cl:'',ca:ab0(c.ca),cn:N(c.cn,0,10),pd:N(c.pd,-15,15),ml:L(c.ml).filter(n=>typeof n==='string'),...(c.src?{src:T(c.src,60)}:{}),...(c.me?{me:1}:{})}:{}),...(c.id==='wizard'?Object.fromEntries(['book','bx'].filter(k=>Array.isArray(c[k])).map(k=>[k,c[k].slice(0,600).filter(n=>typeof n==='string')])):{}),...(c.id==='sorcerer'&&Array.isArray(c.mm)?{mm:META.map(m=>m[0]).filter(n=>c.mm.includes(n))}:{})}));if(!classes.length)return null;
  const s=x.species||{},sid=Object.hasOwn(SPECIES,s.id)?s.id:'Other species',lins=Object.keys(SPECIES[sid].lins||{}),ab=v=>INT_WIS_CHA.includes(v)?v:'Charisma',t=x.tk||{};
  const c={classes,abil:Object.fromEntries(ABIL.map(k=>[k,N(x.abil?.[k],-5,10)])),prep:Object.fromEntries(Object.entries(x.prep&&typeof x.prep==='object'?x.prep:{}).slice(0,40).map(([k,v])=>[k,L(v).filter(n=>typeof n==='string')])),
   used:Array.from({length:9},(_,i)=>N(x.used?.[i],0,9)),...(Array.isArray(x.xs)?{xs:Array.from({length:9},(_,i)=>N(x.xs[i],0,9))}:{}),pactUsed:N(x.pactUsed,0,9),arcUsed:nums(x.arcUsed,1),freeUsed:nums(x.freeUsed,99),con:L(Array.isArray(x.con)?x.con:x.con?[x.con]:[]).filter(o=>typeof o?.n==='string').slice(0,3).map(o=>({n:T(o.n),lv:N(o.lv,0,9),...(o.off?{off:1}:{})})),
@@ -504,7 +513,7 @@ function draw(id){fixBooks();
  const v=V[id],el=document.querySelector(`[data-dev=${id}]`);
  if(APP&&(v.tab==='menu'||!st.chars.length)){v.tab='menu';el.innerHTML=`<div class="top"><b>5e Sheet</b><span>${st.chars.length?'<button data-a="tab" data-v="track">Close</button>':''}</span></div>${undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span><button data-a="undo">Undo</button></div>`:''}<div class="main">${pane('menu',vMenu(v))}</div>`;el.querySelectorAll('.pane').forEach(P=>page(v,P,0));return}
  const c=ch(),big=DEV[id].two;
- if(v.tab==='scroll'&&!scList(v.scr.K)[v.scr.i])v.tab='track';if(v.tab==='focus'&&!mystic(c)||v.tab==='meta'&&!sorc(c))v.tab='track';if(v.tab==='scp'&&!scList(v.scf?.K)?.[v.scf?.i])v.tab='track';
+ if(v.tab==='scroll'&&!scList(v.scr.K)[v.scr.i])v.tab='track';if(v.tab==='meta'&&!sorc(c))v.tab='track';if(v.tab==='scp'&&!scList(v.scf?.K)?.[v.scf?.i])v.tab='track';
  const f=document.activeElement,fk=el.contains(f)?JSON.stringify(f.dataset):0;
  if(big&&!v.sel){const r=ready().find(r=>r.s.own)||ready().find(r=>r.s.u);if(r)v.sel={n:r.s.n,c:r.c.id}}
  const p=pact(c),sl=spellSlots(c),left=sl.reduce((t,n,i)=>t+Math.max(0,n-c.used[i]),0);
@@ -516,7 +525,6 @@ function draw(id){fixBooks();
  else if(v.tab==='hidden')m=pane('hidden',vHidden(v),'',DONE);
  else if(v.tab==='srd')m=pane('srd',`<div data-srd="1">${srdList(v)}</div>`,srdTop(v),srdFoot(v));
  else if(v.tab==='meta')m=pane('meta',vMetaPage(),'',DONE);
- else if(v.tab==='focus')m=pane('focus',vFocus(),'',DONE);
  else if(v.tab==='scp')m=pane('scp',`<div data-scl="1">${scRows(v)}</div>`,scTop(v),scFoot(v));
  else if(v.tab==='scroll')m=pane('scroll',vScroll(v),'',DONE);
  else if(v.tab==='edit')m=pane('edit',vEdit(v),'','<div class="act half"><button data-a="back">Cancel</button><button class="go" data-a="esave">Save</button></div>');
@@ -527,7 +535,7 @@ function draw(id){fixBooks();
  else{const d=()=>pane('d:'+(v.sel?.n||''),vDetail(v));
   const list=()=>v.tab==='choose'?pane('ch:'+chooseState(v).c?.id+(chooseState(v).ls||[]).join('')+(v.tp||'')+(v.kp||'')+(v.bk1||''),vChoose(v),vChooseTop(v)):pane('sp'+(v.tf||'')+(v.kf||''),vSpells(v),ready().length?timeBar('tf',v.tf)+conBar('kf',v.kf):'');
   m=big?list()+d():v.open?d():list()}
- const at={edit:v.ret,stat:v.from,hidden:v.from,add:'choose',paste:'choose',feat:'char',srd:'sheet',meta:v.from,focus:'track',scroll:'track',scp:v.scf?.from==='sheet'?'sheet':'track'}[v.tab]||v.tab;
+ const at={edit:v.ret,stat:v.from,hidden:v.from,add:'choose',paste:'choose',feat:'char',srd:'sheet',meta:v.from,scroll:'track',scp:v.scf?.from==='sheet'?'sheet':'track'}[v.tab]||v.tab;
  el.innerHTML=`<div class="top">${!big&&v.open&&/spells|choose/.test(v.tab)?`<button data-a="back">‹ Back</button>`:APP?`<button class="who" data-a="menu" aria-label="Characters and settings"><b>${esc(c.name||label(c))}</b> ▾</button>`:`<b>${esc(c.name||label(c))}</b>`}<span>${sum}</span></div>`+(unsaved?'<div class="msg con" role="alert">Changes are not being saved. Storage on this device is full or blocked.</div>':'')+
  (undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span>${undo.keep?`<button data-a="keep">Rolled ${undo.keep}: keep slot</button>`:''}<button data-a="undo">Undo</button></div>`:'')+(c.con.length?`<div class="msg cons"><span>Concentrating${conMax()>1?` ${c.con.length} of ${conMax()}`:''}</span><div>${c.con.map((x,i)=>`<button data-a="drop" data-i="${i}" aria-label="End concentration on ${esc(x.n)}"><b>${esc(x.n)}</b> <span aria-hidden="true">End</span></button>`).join('')}</div></div>`:'')+
  `<div class="main ${big&&/spells|choose/.test(v.tab)?'two':''}">${m}</div>${(APP?NAV.map(([l,L])=>[l,L.map(([k,t])=>[k,k==='choose'?pickTab():t])]):[['Tabs',[['track','Track'],['sheet','Sheet'],['spells','Spells'],['choose','Prepare'],['char','Character']]]]).map(([l,L])=>`<nav aria-label="${l}">${L.map(([k,t])=>{const sub=APP&&SUBS.some(x=>x[0]===k);return`<button data-a="tab" data-v="${sub?'sheet':k}"${sub?` data-s="${k}"`:''} ${sub?at==='sheet'&&(v.sub||'stats')===k?'aria-current="page"':'':at===k?'aria-current="page"':''}>${t}</button>`}).join('')}</nav>`).join('')}`;
@@ -554,7 +562,7 @@ function rekey(c,f){for(const k of['lim','freeUsed'])for(const x of Object.keys(
 function mergeSheet(old,N){
  let was={};try{was=tidy(JSON.parse(old.imp))}catch{}
  const id=x=>x.o||x.n,hid=k=>x=>!old.hid.includes(k+':'+id(x));
- N.mods=old.mods;N.defs=old.defs;N.exb=old.exb;for(const m of N.classes){const o=old.classes.find(o=>o.id===m.id);if(o&&!m.sub){if(o.subn)m.subn=o.subn;if(o.alw?.length)m.alw=o.alw;if(o.cast)Object.assign(m,{cast:1,cl:o.cl,ca:o.ca});else if(o.subn&&canCast(m)){delete m.cast;delete m.cl;delete m.ca}}if(o&&m.id==='wizard'){m.bx=o.bx||[];m.book=[...new Set([...(o.book||[]),...(m.book||[]).filter(n=>!m.bx.includes(n))])]}if(o&&!m.sub&&/^(Eldritch|Arcane|Warrior)/.test(o.sub))m.sub=o.sub;if(o?.mm&&!m.mm?.length)m.mm=o.mm}N.hid=old.hid;N.moved=old.moved;
+ N.mods=old.mods;N.defs=old.defs;N.exb=old.exb;for(const m of N.classes){const o=old.classes.find(o=>o.id===m.id);if(o&&!m.sub){if(o.subn)m.subn=o.subn;if(o.alw?.length)m.alw=o.alw;if(o.cast)Object.assign(m,{cast:1,cl:o.cl,ca:o.ca});else if(o.subn&&canCast(m)){delete m.cast;delete m.cl;delete m.ca}}if(o&&m.id==='wizard'){m.bx=o.bx||[];m.book=[...new Set([...(o.book||[]),...(m.book||[]).filter(n=>!m.bx.includes(n))])]}if(o&&!m.sub&&/^(Eldritch|Arcane)/.test(o.sub))m.sub=o.sub;if(o&&isOwn(m)){m.ml=[...new Set([...(o.ml||[]),...(m.ml||[])])];if(o.me)for(const k of['nm','hd','ty','cl','ca','cn','pd','me'])if(o[k]!==undefined)m[k]=o[k]}if(o?.mm&&!m.mm?.length)m.mm=o.mm}N.hid=old.hid;N.moved=old.moved;
  const list=(a,b)=>[...a.map(x=>b.find(y=>y.me&&id(y)===id(x))||x),...b.filter(y=>y.me&&!a.some(x=>id(x)===id(y)))];
  for(const[k,g]of[['atk','atk'],['feat','feat']])N.sh[k]=list(N.sh[k].filter(hid(g)),old.sh[k]);
  // An item the player added can turn up on a later sheet under another spelling. It stays one item, the player's.
@@ -585,10 +593,16 @@ function addedAc(old,N,fresh){let P;try{P=tidy(JSON.parse(old.imp))}catch{return
  const id=x=>x.o||x.n,ab=old.abil,a=gearAc(P,ab).v,gain=L=>{const c={...P,sh:{...P.sh,eq:P.sh.eq.map(o=>({...o}))}};for(const y of L){const o={...y,at:1};c.sh.eq=c.sh.eq.filter(z=>id(z)!==id(y));c.sh.eq.push(o);wear(c,o)}return Math.max(0,gearAc(c,ab).v-a)};
  const on=old.sh.eq.filter(y=>y.me&&y.w&&y.ac&&N.sh.eq.includes(y));
  return Math.max(gain(fresh.filter(y=>y.ac)),Math.min(gain(on),Math.max(0,gearAc(old,ab).v-old.sh.acg)))}
+// A class of the player's own is the same one on a new sheet when it has the same name there.
+function sameOwn(old,N){const L=N.classes.filter(isOwn),nm=k=>(k.src||k.nm||'').toLowerCase(),used=new Set(old.classes.filter(isOwn).map(k=>k.id)),to=new Map;
+ for(const m of L){const o=old.classes.find(o=>isOwn(o)&&nm(o)===nm(m)&&![...to.values()].includes(o.id));if(o)to.set(m,o.id)}
+ for(const m of L)if(!to.has(m)){const id=['custom1','custom2','custom3'].find(x=>!used.has(x))||['custom1','custom2','custom3'].find(x=>![...to.values()].includes(x));used.add(id);to.set(m,id)}
+ for(const m of L)classId(N,m.id,'t'+m.id);for(const m of L)classId(N,m.id,to.get(m))}
 function addImported(res){
  const own=res.char.own;delete res.char.own;
  // The same character again means a level up: replace it, and keep the ability choices made by hand.
  const i=st.chars.findIndex(c=>c.imp&&(c.name===res.name||JSON.parse(c.imp).name===res.name)),old=st.chars[i],N=res.char,day={tk:N.tk,used:N.used,pactUsed:0,arcUsed:{},freeUsed:{},con:null},clean=JSON.stringify(day),full=JSON.stringify({prep:N.prep,gear:N.gear,sh:N.sh,feats:N.feats,mods:[],hid:[],moved:{}});
+ if(old)sameOwn(old,N);
  const taken=dropRemoved(old,N);
  if(old){mark(`${res.name} updated.`);if(old.species.id===N.species.id){N.species.ab=old.species.ab;if(old.species.lin)N.species.lin=old.species.lin}
   let was;try{was=JSON.parse(old.imp).species}catch{}if(old.species.nm&&old.species.nm!==was?.nm)N.species.nm=old.species.nm;
@@ -602,7 +616,8 @@ function addImported(res){
  if(taken.size)res.check=res.check.filter(x=>!/ brought \d+ spell/.test(x)).concat(`Still left out, as you had them: ${[...taken].join(', ')}.`);
  if(mine.length)res.check.push(`Not in the free rules, so only the basics came across: ${mine.join(', ')}. Open each one and tap “Paste its description”. You only do that once per spell.`);
  if(old)res.check=res.check.filter(x=>!N.classes.some(k=>k.subn&&x.startsWith(`The ${k.id} subclass`)));
- if(old)res.check=res.check.filter(x=>!/casting with|set to cast with|^Circle of the Land/.test(x));
+ if(old)res.check=res.check.filter(x=>!N.classes.some(k=>isOwn(k)&&k.me&&x.startsWith(k.src+' is not in the free rules')));
+ if(old)res.check=res.check.filter(x=>/set up as a class of your own/.test(x)||!/casting with|set to cast with|^Circle of the Land/.test(x));
  setGear(N);
  {for(const y of[...N.tk.own])if(y.it&&!itemBy(N,y.it)){const o=N.sh.eq.find(o=>sameItem(o.n,y.it));if(o)y.it=gearId(o);else if(old&&itemBy(old,y.it)&&!N.tk.items.some(o=>gearId(o)===y.it))dropCharges(N,[y])}
  const was=old?usedIds(old):new Set(),L=N.sh.eq.filter(o=>inUse(o)&&!was.has(gearId(o))&&!N.hid.includes('own:'+o.n)&&trackOn(N,o)===' Its charges are on Track.').map(o=>o.n);if(L.length)res.check.push(`Charges put on Track for ${L.join(', ')}. They come off when you unattune or put the item away.`)}
@@ -708,7 +723,7 @@ async function readShots(v,files){
    const cut=/…$/.test(q.draft.n||''),stem=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');if(want&&(!q.draft.n||cut&&stem(want).startsWith(stem(q.draft.n))))q.draft.n=want;else if(cut)q.note.unshift('D&D Beyond cut the name off in this picture. Type the rest of it.');
    const f=q.draft.n&&findSpell(q.draft.n,SP);if(f&&v.scf){giveScroll(v,f.n);no.push(`${f.n} is on the scroll, with the text from the free rules.`);continue}if(f){no.push(`${f.n} is already in the app, with its full text.`);continue}
    const old=q.draft.n&&findSpell(q.draft.n,st.lib);
-   if(v.scf)q.note=q.note.filter(x=>!/^No class/.test(x));else if(!q.draft.c.length&&!old?.c.length&&c&&!c.ex){q.draft.c=[listId(c)];q.note=q.note.map(x=>/^No class/.test(x)?`No class was found, so it is set to ${nameOf(c)}.`:x)}
+   if(v.scf)q.note=q.note.filter(x=>!/^No class/.test(x));else if(!q.draft.c.length&&!old?.c.length&&c&&!c.ex){q.draft.c=listId(c)?[listId(c)]:[];q.note=q.note.map(x=>/^No class/.test(x)?`No class was found, so it is set to ${nameOf(c)}.`:x)}
    good.push(q)}
   for(const i of lost)no.push(`${files.length>1?`Picture ${i+1} does`:'This picture does'} not look like a spell. The top of the spell, with its name and casting time, has to be in one of the pictures.`);
   const G=good.length;v.queue=good;if(G)nextRead(v);all();
@@ -719,7 +734,7 @@ const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.dr
  cset(v,d){const D=v.draft,was=D[d.k];D[d.k]=d.v;if(d.k==='at'&&d.v==='1')D.w='1';
   if(d.k==='act'&&d.v!==was){if(d.v){const g=armorOf(D.n||'');D.acv=g?.t===d.v?g.v:{light:11,medium:14,heavy:18,shield:2,plus:1}[d.v]}
    // Another suit is already on: this one is a spare until the player says otherwise.
-   const o=ch().sh.eq[D.k],busy=/light|medium|heavy/.test(d.v)&&ch().sh.eq.some(x=>x!==o&&x.w&&isArmor(x))||d.v==='shield'&&ch().sh.eq.some(x=>x!==o&&x.w&&x.ac?.t==='shield');if(busy)D.inc='0';else if(d.v&&D.inc==='1')D.w='1'}},vstep(v,d){v.draft.q=(+v.draft.q||0)+ +d.d},mto(v,d){const a=v.draft.to,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
+   const o=ch().sh.eq[D.k],busy=/light|medium|heavy/.test(d.v)&&ch().sh.eq.some(x=>x!==o&&x.w&&isArmor(x))||d.v==='shield'&&ch().sh.eq.some(x=>x!==o&&x.w&&x.ac?.t==='shield');if(busy)D.inc='0';else if(d.v&&D.inc==='1')D.w='1'}},kstep(v,d){const D=v.draft,n=D[d.k]+ +d.d;if(d.k==='cn'?n>=0&&n<=10:n>=-15&&n<=15&&OWNPREP[D.ty][D.lv-1]+n>=1)D[d.k]=n},vstep(v,d){v.draft.q=(+v.draft.q||0)+ +d.d},mto(v,d){const a=v.draft.to,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
  srd(v){v.srd={s:'',t:[],n:null};v.pg.srd=0;v.tab='srd'},
  srdt(v,d){const t=v.srd.t;v.srd.t=!d.v?[]:t.includes(d.v)?t.filter(x=>x!==d.v):[...t,d.v];v.pg.srd=0},
  srdp(v,d){const q=v.srd;v.srd={s:q.s,t:q.t,n:q.n===d.n?null:d.n}},
@@ -734,7 +749,8 @@ const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.dr
  mnew(v,d){edit(v,{kind:'mod',it:d.it||'',itk:'1',inc:'0',n:d.n||'',op:d.op||'add',q:1,to:d.v?[d.v]:[]})},
  dnew(v,d){edit(v,{kind:'def',it:d.it||'',itk:'1',t:'res',n:d.n||'',q:'',to:[]})},
  dedit(v,d){const o=ch().defs[d.i],K=[...HARM,...STATE];edit(v,{kind:'def',it:o.it||'',itk:'1',k:+d.i,t:o.k,n:o.n,q:o.to.filter(t=>!K.includes(t)).join(', '),to:o.to.filter(t=>K.includes(t))})},
- sedit(v,d){const k=ch().classes[d.i];edit(v,{kind:'sub',i:+d.i,id:k.id,n:k.subn||'',x:(k.alw||[]).join('\n'),cast:k.cast||canCast(k)&&isThird({...k,lv:3})?'1':'',cl:k.cl||(canCast(k)&&isThird({...k,lv:3})?listId({...k,lv:3}):'wizard'),ca:k.ca||(canCast(k)&&isThird({...k,lv:3})?castAs({...k,lv:3}).ab:'Intelligence')})},
+ kedit(v,d){const k=ch().classes[d.i];edit(v,{kind:'cls',i:+d.i,lv:k.lv,n:k.nm||'',hd:k.hd||8,ty:k.ty||'',cl:k.cl??'wizard',ca:k.ca||'Intelligence',cn:k.cn||0,pd:k.pd||0,ml:(k.ml||[]).join('\n')})},
+ sedit(v,d){const k=ch().classes[d.i];edit(v,{kind:'sub',own:ownCasts(k),i:+d.i,id:k.id,n:k.subn||'',x:(k.alw||[]).join('\n'),cast:k.cast||canCast(k)&&isThird({...k,lv:3})?'1':'',cl:k.cl||(canCast(k)&&isThird({...k,lv:3})?listId({...k,lv:3}):'wizard'),ca:k.ca||(canCast(k)&&isThird({...k,lv:3})?castAs({...k,lv:3}).ab:'Intelligence')})},
  redit(v,d){const t=ch().tk;if(d.t==='item'){const o=t.items[d.k];edit(v,{kind:'item',to:'item',k:+d.k,n:o.n,q:o.q,at:'0',x:o.x||''})}else if(d.t==='own'){const o=t.own[d.k];edit(v,{kind:'own',k:+d.k,n:o.n,q:o.f||o.max,back:o.back,rc:o.rc||'',sp:chargeText(o.sp)})}else if(d.t==='free'){const c=ch(),r=readyAll().find(r=>freeKey(r.c,r.s)===d.k);edit(v,{kind:'lim',k:d.k,n:r.s.n,from:nameOf(r.c),q:c.lim[d.k]?.f||freeCasts(c,r.c,r.s),back:freeBack(c,d.k)})}else{const f=feats5(ch()).find(f=>f.key===d.k);edit(v,{kind:'use',k:d.k,n:f.n,q:f.max,back:String(f.back)})}},
  eedit(v,d){const o=ch().sh.eq[d.i];edit(v,{kind:'eq',to:'eq',k:+d.i,n:o.n,q:o.q,at:String(o.at||0),w:String(o.w||0),ra:o.ra===undefined?'':String(o.ra),act:o.ac?.t||'',acv:o.ac?.v??'',inc:fromPdf(o)?'1':'0',x:o.x||''})},aedit(v,d){edit(v,{kind:'atk',k:+d.i,...ch().sh.atk[d.i]})},fedit(v,d){const o=ch().sh.feat[d.i];edit(v,{kind:'feat',k:+d.i,n:o.n,x:o.x})},
  mhedit(v,d){const o=ch().tk.mh[d.i];edit(v,{kind:'mh',k:+d.i,n:o.n,q:String(Math.abs(o.v)||''),up:o.v<0?'0':'1',stay:o.stay?'1':'0'})},
@@ -745,11 +761,11 @@ const pass={hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.dr
   const o=ch().gear[0];edit(v,{kind:'src',id:c.id,move:v.sel.n,was:nameOf(c),dest:o?o.k:'',n:'',uses:1,back:'long',slots:0,ab:c.ab})},
  gtog(v,d){v.ft=v.ft==='eq'+d.i?null:'eq'+d.i},ishot(v){v.shotFor='item';$('shot').click()},sub(v,d){v.sub=d.v;v.ft=null},ftog5(v,d){v.ft=v.ft===+d.i?null:+d.i},stat(v,d){v.from=v.tab;v.key=d.v;v.tab='stat';v.pg['stat:'+d.v]=0},
  open(v,d){v.sel={n:d.n,c:d.c};v.open=true;v.bk=''},
- lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.scf=null;if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.bk='';v.pad=null;v.ft=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='scroll'||v.tab==='focus')v.tab='track';else if(v.tab==='meta')v.tab=v.from;else if(v.tab==='scp'){v.tab=v.scf.from;v.scf=null}else if(v.scf&&/^(add|paste)$/.test(v.tab))v.tab='scp';else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else if(v.tab==='srd')v.tab='sheet';else{v.open=false;if(v.bk)v.tab=v.bk}v.bk=''},
+ lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.scf=null;if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.bk='';v.pad=null;v.ft=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='scroll')v.tab='track';else if(v.tab==='meta')v.tab=v.from;else if(v.tab==='scp'){v.tab=v.scf.from;v.scf=null}else if(v.scf&&/^(add|paste)$/.test(v.tab))v.tab='scp';else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste')v.tab='choose';else if(v.tab==='feat')v.tab='char';else if(v.tab==='srd')v.tab='sheet';else{v.open=false;if(v.bk)v.tab=v.bk}v.bk=''},
  bkm(v,d){v.bk1=d.v;v.pg={...v.pg}},
- focus(v){v.pg.focus=0;v.tab='focus'},meta(v){v.from=v.tab;v.pg.meta=0;v.tab='meta'},mmt(v,d){const L=mmOn(v,v.sel.n),i=L.indexOf(d.n),c=sorc(),more=n=>/^(Empowered|Seeking)/.test(n);if(i>=0)L.splice(i,1);else{const one=L.filter(n=>!more(n));if(!more(d.n)&&one.length>=(c.lv>=7?2:1))L.splice(L.indexOf(one[0]),1);L.push(d.n)}v.mm={n:v.sel.n,L}},
+ meta(v){v.from=v.tab;v.pg.meta=0;v.tab='meta'},mmt(v,d){const L=mmOn(v,v.sel.n),i=L.indexOf(d.n),c=sorc(),more=n=>/^(Empowered|Seeking)/.test(n);if(i>=0)L.splice(i,1);else{const one=L.filter(n=>!more(n));if(!more(d.n)&&one.length>=(c.lv>=7?2:1))L.splice(L.indexOf(one[0]),1);L.push(d.n)}v.mm={n:v.sel.n,L}},
  cc(v,d){v.cc=d.v},cl(v,d){const{ls}=chooseState(v),l=+d.v;v.cls=ls.includes(l)?ls.filter(x=>x!==l):[...ls,l]},cls(v,d){v.cls=d.v?[...chooseState(v).lv]:[]},tf(v,d){v[d.k]=v[d.k]===d.v?'':d.v},
- add(v){v.queue=[];const{c,cl}=v.scf?{cl:v.scq.l??1}:chooseState(v);v.draft=rowsIn({n:v.scf?v.scq.s:'',l:cl??1,c:c&&!c.ex?[listId(c)]:[],t:'Action',r:'60 feet',d:'Instantaneous',k:'V, S',con:0,rit:0,a:'',x:'',up:''},[]);v.err='';v.read=null;v.pg.add=0;v.tab='add'},
+ add(v){v.queue=[];const{c,cl}=v.scf?{cl:v.scq.l??1}:chooseState(v);v.draft=rowsIn({n:v.scf?v.scq.s:'',l:cl??1,c:c&&!c.ex&&listId(c)?[listId(c)]:[],t:'Action',r:'60 feet',d:'Instantaneous',k:'V, S',con:0,rit:0,a:'',x:'',up:''},[]);v.err='';v.read=null;v.pg.add=0;v.tab='add'},
  dc(v,d){const a=v.draft.c,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
  paste(v){v.queue=[];v.draft={raw:''};v.pfor='';v.err='';v.pg.paste=0;v.tab='paste'},
  pasteFor(v){pass.paste(v);v.pfor=v.sel.n},
@@ -839,7 +855,7 @@ const act={...pass,
   else if(K==='atk')keep(s.atk,{n,hit:d.hit.trim(),dmg:d.dmg.trim(),x:d.x.trim(),me:1});
   else if(K==='feat')keep(s.feat,{n,x:d.x.trim(),g:s.feat[d.k]?.g||'Added by you',me:1});
   else if(K==='def'){const to=[...d.to.filter(t=>!(/adv|dis/.test(d.t)&&HARM.includes(t))),...String(d.q||'').split(/[,\n]/).map(x=>x.trim().slice(0,120)).filter(Boolean)];if(!to.length)return bad('Pick or type at least one thing.');const o={k:d.t,n,to,on:1,it:d.itk==='0'?'':d.it||''};if(d.k===undefined)c.defs.push(o);else c.defs[d.k]={...o,on:c.defs[d.k].on}}
-   else if(K==='sub'){const k=c.classes[d.i],L=[...new Set(String(d.x||'').split(/[\n;]/).map(x=>x.trim().slice(0,200)).filter(Boolean).map(x=>findSpell(x,[...st.lib,...SP])?.n||x))],miss=L.filter(x=>!spell(x));k.subn=n.slice(0,60);k.alw=L;if(canCast(k)){if(d.cast)Object.assign(k,{cast:1,cl:d.cl,ca:d.ca});else{delete k.cast;delete k.cl;delete k.ca}}if(miss.length)say('Saved, with some spells missing',`<p>These are not in the app yet, or are spelled another way. They appear once you add them on ${pickTab()}.</p><ul>${miss.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`)}
+   else if(K==='sub'||K==='cls'){const k=c.classes[d.i],L=[...new Set(String((K==='cls'?d.ml:d.x)||'').split(/[\n;]/).map(x=>x.trim().slice(0,200)).filter(Boolean).map(x=>findSpell(x,[...st.lib,...SP])?.n||x))],miss=L.filter(x=>!spell(x));if(K==='cls'){Object.assign(k,{nm:n.slice(0,40),hd:+d.hd,ty:d.ty,cl:d.cl,ca:d.ca,cn:d.cn,pd:d.pd,ml:L,me:1})}else{k.subn=n.slice(0,60);k.alw=L;if(canCast(k)){if(d.cast)Object.assign(k,{cast:1,cl:d.cl,ca:d.ca});else{delete k.cast;delete k.cl;delete k.ca}}}if(miss.length)say('Saved, with some spells missing',`<p>These are not in the app yet, or are spelled another way. They appear once you add them on ${pickTab()}.</p><ul>${miss.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`)}
    else if(K==='mod'&&/adv|dis/.test(d.op)){const to=d.to.filter(k=>rollKeys().includes(k));if(!to.length)return bad('Pick at least one thing it applies to.');const o={n,op:d.op,v:0,to,it:d.itk==='0'?'':d.it||'',inc:undefined};if(d.k===undefined)c.mods.push({...o,on:1});else Object.assign(c.mods[d.k],o)}
    else if(K==='mod'){d.to=d.to.filter(k=>k!=='conc');if(!Number.isInteger(q)||Math.abs(q)>999||String(d.q).trim()==='')return bad('Write the number as digits.');if(!d.to.length)return bad('Pick at least one thing it applies to.');if(d.k===undefined)c.mods.push({n,op:d.op,v:q,to:d.to,on:1,it:d.itk==='0'?'':d.it||'',inc:d.op==='add'&&d.inc==='1'?1:undefined});else Object.assign(c.mods[d.k],{n,op:d.op,v:q,to:d.to,it:d.itk==='0'?'':d.it||'',inc:d.op==='add'&&d.inc==='1'?1:undefined})}
   else if(K==='src'){let g=c.gear.find(g=>g.k===(d.dest||d.k));const o={n,uses:+d.uses,back:d.back,slots:+d.slots,ab:d.ab};
@@ -857,8 +873,6 @@ const act={...pass,
  mmk(v,d){const k=sorc(),L=k.mm??=[],i=L.indexOf(d.n);undo=null;if(i>=0)L.splice(i,1);else if(L.length<mmMax(k))L.push(d.n)},
  sp(v,d){const c=ch(),n=+d.v;if(spLeft(c)<n)return;mark(`${d.n}, ${ptsT(n)}.`);if(d.n==='Innate Sorcery')undo.t='Innate Sorcery is on for 1 minute, for 2 sorcery points.';c.tk.use[SPT]=spUsed(c)+n},
  sprest(v,d){const c=ch(),n=Math.min(spUsed(c),Math.floor(sorc().lv/2));mark(`Regained ${ptsT(n)}.`);c.tk.use[SPT]=spUsed(c)-n;c.tk.use['Sorcerous Restoration']=1},
- toFocus(v,d){const c=ch(),l=+d.v,n=Math.min(l,fUsed(c));if(!n)return;mark(`Level ${l} slot turned into ${fT(n)}.`);c.used[l-1]++;c.tk.use[FPT]=fUsed(c)-n},
- fromFocus(v,d){const c=ch(),l=+d.v,n=SLOTCOST[l-1],i=l-1;if(fMax(c)-fUsed(c)<n||!c.used[i])return;mark(`Got a level ${l} slot back for ${fT(n)}.`);c.tk.use[FPT]=fUsed(c)+n;c.used[i]=Math.min(c.used[i],spellSlots(c)[i])-1},
  toPts(v,d){const c=ch(),p=d.v==='p',l=p?pact(c).lv:+d.v,n=Math.min(l,spUsed(c));if(!n)return;mark(`Level ${l} slot turned into ${ptsT(n)}.`);if(p)c.pactUsed++;else c.used[l-1]++;c.tk.use[SPT]=spUsed(c)-n},
  toSlot(v,d){const c=ch(),l=+d.v,n=SLOTCOST[l-1];if(spLeft(c)<n)return;mark(`Made a level ${l} slot for ${ptsT(n)}.`);c.tk.use[SPT]=spUsed(c)+n;if(c.used[l-1]>0)c.used[l-1]=Math.min(c.used[l-1],spellSlots(c)[l-1])-1;else(c.xs??=Array(9).fill(0))[l-1]++},
  pick(v,d){const a=ch().prep[d.c]??=[],i=a.indexOf(d.n);undo=null;i<0?a.push(d.n):a.splice(i,1)},
@@ -870,7 +884,7 @@ const act={...pass,
   for(const f of feats5(c))if(f.back&&t.use[f.key])t.use[f.key]=f.back==='all'?0:Math.max(0,Math.min(f.max,t.use[f.key])-f.back);
   for(const o of t.own)if(o.back==='short')o.used=0;for(const k in c.freeUsed)if(freeBack(c,k)==='short')delete c.freeUsed[k];t.on=t.on.filter(o=>!/round|minute|1 hour/i.test(o.d))},
  long(){mark('Long rest. HP, slots and hit dice are back.');const c=ch(),t=c.tk;t.cur=null;t.tmp=t.ok=t.bad=0;t.hd={};t.use={};const R=[];for(const o of t.own)if(o.back&&o.back!=='level'){const q=o.back==='long'&&o.rc?rollOfText(o.rc):null;if(!q)o.used=0;else if(!q.dice)o.used=Math.max(0,(o.used||0)-q.lo);else if(o.used>0){o.due=1;if(!offTrack(c,o))R.push(o.n)}}if(R.length)undo.t+=` Roll for the charges of ${R.join(' and ')}.`;{const m=maxHp(c);t.mh=t.mh.filter(o=>o.stay);if(m!==maxHp(c))undo.t+=` Your max HP is ${mhSum(c)?'now':'back to'} ${maxHp(c)}.`;const L=t.mh.filter(o=>!o.off&&(o.v||o.roll)).map(o=>o.n);if(L.length)undo.t+=` Still counting for max HP: ${L.join(', ')}. Tap End when it is over.`}t.on=t.on.filter(o=>/24 hour|day|dispel/i.test(o.d));c.pactUsed=0;c.used.fill(0);delete c.xs;c.arcUsed={};for(const k in c.freeUsed)if(/^(short|long)$/.test(freeBack(c,k)))delete c.freeUsed[k];c.con=[]},
- cid(v,d){const c=ch(),k=c.classes[d.i],ids=Object.keys(CLASSES).filter(x=>x===k.id||!c.classes.some(y=>y.id===x));undo=null;k.id=ids[(ids.indexOf(k.id)+ +d.d+ids.length)%ids.length];k.sub='';delete k.subn;delete k.alw;for(const x of['book','bx','mm','cast','cl','ca'])delete k[x]},
+ cid(v,d){const c=ch(),k=c.classes[d.i],ids=Object.keys(CLASSES).filter(x=>x===k.id||!c.classes.some(y=>y.id===x)&&(!isOwn({id:x})||!isOwn(k)&&x===freeOwn(c)));undo=null;k.id=ids[(ids.indexOf(k.id)+ +d.d+ids.length)%ids.length];k.sub='';delete k.subn;delete k.alw;for(const x of['book','bx','mm','cast','cl','ca','nm','hd','ty','cn','pd','ml','src','me'])delete k[x]},
  clv(v,d){const c=ch(),k=c.classes[d.i],n=k.lv+ +d.d;undo=null;if(n>=1&&(d.d<0||totalLevel(c)<20))k.lv=n},
  spc(v,d){const s=ch().species;undo=null;delete s.nm;s.id=cyc(Object.keys(SPECIES),s.id,d.d);s.lin=Object.keys(SPECIES[s.id].lins||{})[0]||'';elf()},
  lin(v,d){const s=ch().species;undo=null;s.lin=cyc(Object.keys(SPECIES[s.id].lins),s.lin,d.d);elf()},
@@ -889,7 +903,7 @@ const act={...pass,
  saveSpell(v){const d=v.draft,n=d.n.trim(),l=+d.l,bad=t=>{v.err=t;v.pg.add=0};undo=null;
   if(!n)return bad('Give the spell a name.');if(/(…|\.\.\.)$/.test(n))return bad('The name is cut off. Type the rest of it, then save.');
   if(n!==d.old&&[...st.lib,...SP].some(s=>s.n.toLowerCase()===n.toLowerCase()&&s.n!==d.old))return bad('There is already a spell with that name.');
-  if(!d.c.length&&!v.scf)return bad('Pick at least one class that can use it.');
+  const mine=!v.scf&&!d.old&&casters().length?chooseState(v).c:null,own=mine&&isOwn(mine)?mine:null;if(!d.c.length&&!v.scf&&!own)return bad('Pick at least one class that can use it.');
   const E=[];let cu;
   for(let i=0;i<(l?3:1);i++){const lab=String(d['fl'+i]||'').trim(),b=amount(d['fb'+i]);if(!b)return bad('Write amounts like 3d6, 2d8 + mod or 5.');
    if(!l){const T=String(d.fi0||'').split(',').map(x=>x.trim()).filter(Boolean);if(T.length&&T.length!==3)return bad('Give three amounts, for levels 5, 11 and 17.');if(d.fb0)cu=[lab||'Effect',[d.fb0.trim(),...(T.length?T:Array(3).fill(d.fb0.trim()))]];break}
@@ -901,8 +915,9 @@ const act={...pass,
   const s={n,own:1,l,s:d.s||was?.s||'Your own',c:[...d.c],t:d.t||'Not entered',r:d.r||'Not entered',d:d.d||'Not entered',k:d.k||'Not entered',con:+d.con,rit:+d.rit,a:d.a,x:paras(d.x),up:paras(d.up)};
   if(cu)s.cu=cu;if(l&&E.length+keep.length)s.u=[...E,...(v.read?[]:keep)];
   st.lib=[...st.lib.filter(x=>x!==was),s];
-  if(was&&was.n!==n)for(const c of st.chars){for(const k in c.prep)c.prep[k]=c.prep[k].map(x=>x===was.n?n:x);for(const x of c.con)if(x.n===was.n)x.n=n;for(const o of c.tk.own)for(const e of o.sp||[])if(e[0]===was.n)e[0]=n;for(const o of[...c.tk.items,...c.sh.eq])if(o.sc===was.n){o.sc=n;if(o.n.startsWith('Spell Scroll: '+was.n)){if(!o.o&&!o.of)o.of=o.n;o.n=o.n.replace(was.n,()=>n)}}for(const g of c.gear)g.spells=g.spells.map(x=>x===was.n?n:x);for(const k of c.classes)if(k.book)k.book=k.book.map(x=>x===was.n?n:x);for(const k of c.classes)if(k.alw)k.alw=k.alw.map(x=>x===was.n?n:x);rekey(c,k=>k.endsWith('|'+was.n)?k.slice(0,-was.n.length)+n:k)}
-  const c=ch(),at=readyAll().find(q=>q.s===s)?.c,k=at||casters().find(x=>d.c.includes(listId(x)));
+  if(was&&was.n!==n)for(const c of st.chars){for(const k in c.prep)c.prep[k]=c.prep[k].map(x=>x===was.n?n:x);for(const x of c.con)if(x.n===was.n)x.n=n;for(const o of c.tk.own)for(const e of o.sp||[])if(e[0]===was.n)e[0]=n;for(const o of[...c.tk.items,...c.sh.eq])if(o.sc===was.n){o.sc=n;if(o.n.startsWith('Spell Scroll: '+was.n)){if(!o.o&&!o.of)o.of=o.n;o.n=o.n.replace(was.n,()=>n)}}for(const g of c.gear)g.spells=g.spells.map(x=>x===was.n?n:x);for(const k of c.classes)if(k.book)k.book=k.book.map(x=>x===was.n?n:x);for(const k of c.classes)for(const y of['alw','ml'])if(k[y])k[y]=k[y].map(x=>x===was.n?n:x);rekey(c,k=>k.endsWith('|'+was.n)?k.slice(0,-was.n.length)+n:k)}
+  if(own&&!d.c.some(x=>listsFor(own).includes(x))&&!(own.ml||[]).includes(n))(own.ml??=[]).push(n);
+  const c=ch(),at=readyAll().find(q=>q.s===s)?.c,k=at||own||casters().find(x=>d.c.includes(listId(x)));
   if(k&&k.id==='wizard'&&l&&!was&&!v.scf)setBook(k,n,true);
   if(k&&!at&&!was&&!v.scf&&!(k.id==='wizard'&&v.bk1)&&can(k,s)){const[a,b]=count(k,kind(k,s));if(a<b)(c.prep[k.id]??=[]).push(n)}
   if(v.scf){giveScroll(v,n);if(v.queue?.length){nextRead(v);return}v.read=null;return}
@@ -918,7 +933,7 @@ for(const[k,q]of Object.entries({
  edel:v=>/^(use|lim)$/.test(v.draft.kind)?null:[({own:ch().tk.own,item:ch().tk.items,eq:ch().sh.eq,atk:ch().sh.atk,feat:ch().sh.feat,mod:ch().mods,def:ch().defs,src:{[v.draft.k]:{n:v.draft.kind==='src'?ch().gear.find(g=>g.k===v.draft.k)?.n:''}}}[v.draft.kind][v.draft.k]).n||'this defense',(v.draft.kind==='src'?'Its spells go with it. ':v.draft.kind==='eq'?goesToo(ch().sh.eq[v.draft.k]):'')+UNDO],
  grm:(v,d)=>[ch().gear[d.i].n,'Its spells go with it. '+UNDO],
  frm:(v,d)=>[ch().feats[d.i].id,'Its spells go with it. '+UNDO],
- rm:(v,d)=>{const k=ch().classes[d.i].id;return[k==='non-caster'?'this class':cap(k),'Its levels and prepared spells go with it. '+UNDO]},
+ rm:(v,d)=>{const k=ch().classes[d.i].id;return[k==='non-caster'?'this class':cname(ch().classes[d.i]),'Its levels and prepared spells go with it. '+UNDO]},
  reset:()=>APP?['Go back to the last import?','This undoes everything you changed or added on this character since then, and refills it. '+UNDO,'Go back']:null,
  mdel:(v,d)=>[ch().mods[d.i].n,UNDO],
  ddel:(v,d)=>[ch().defs[d.i].to.join(', '),UNDO],
@@ -993,6 +1008,6 @@ if(APP){
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})})}).catch(()=>{});
 }
 fetch('items.json').then(r=>r.json()).then(j=>{ITEMS=j;if(SP.length)all()}).catch(()=>{});
-fetch('spells.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(async j=>{for(const n of ARTIFICER){const s=findSpell(n,j);if(s&&!s.c.includes('artificer'))s.c.push('artificer')}SP=j;all();await document.fonts?.ready;all()})
+fetch('spells.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(async j=>{SP=j;all();await document.fonts?.ready;all()})
  .catch(()=>document.querySelectorAll('.scr').forEach(e=>e.innerHTML='<p style="padding:20px">The spell list did not load. Reload the page to try again.</p>'));
 }

@@ -39,12 +39,9 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
  const check=[],classes=[];let other=0;
  for(const m of cl.matchAll(/([A-Za-z][A-Za-z ]*?)\s+(\d+)/g)){const id=m[1].trim().toLowerCase(),lv=+m[2];
   if(CLASSES[id]&&id!=='non-caster')classes.push({id,lv,sub:''});
-  else{other+=lv;check.push(`${m[1].trim()} is not supported yet, so it counts as a non-caster with d8 hit dice.`)}}
+  else if(id!=='non-caster'&&classes.filter(isOwn).length<3)classes.push({id:'custom'+(classes.filter(isOwn).length+1),lv,sub:'',nm:m[1].trim().slice(0,40),src:m[1].trim().slice(0,60),hd:8,ty:'',ml:[]});
+  else{other+=lv;if(id!=='non-caster')check.push(`${m[1].trim()} counts as a non-caster with d8 hit dice, because three classes of your own is the most this app holds.`)}}
 
- // A subclass from outside the free rules: its name, and for a fighter or rogue with spells of its own, that it casts.
- const all0=fields.filter(([k])=>/^(featurestraits|actions)/.test(k)).map(x=>x[1]).join('\n').replace(/[’‘]/g,"'");
- for(const c of classes){if(c.id==='artificer'&&c.lv>=3){const n=['Alchemist','Armorer','Artillerist','Battle Smith','Cartographer'].find(n=>new RegExp('(^|[^a-z])'+n+'([^a-z]|$)','i').test(all0+'\n'+fields.filter(([k])=>/^spellsource/.test(k)).map(x=>x[1]).join('\n')));if(n)c.subn=n}
-  if(canCast(c)&&c.lv>=3&&!/eldritch knight|arcane trickster|warrior of the mystic arts/i.test(all0)&&fields.some(([k,v])=>/^spellsource/.test(k)&&v.trim().toLowerCase()===c.id)){Object.assign(c,{cast:1,cl:'wizard',ca:'Intelligence',subn:'Spellcaster'});check.push(`The sheet lists ${c.id} spells, so the subclass is set to one-third casting with Intelligence, from the wizard list. Change that on the Character tab, under Edit Spellcaster.`)}}
  if(!classes.length&&!other)throw oops('No class and level were found in this sheet.');
  if(other)classes.push({id:'non-caster',lv:other,sub:''});
  const abil={};for(const[A,k]of[['Intelligence','int'],['Wisdom','wis'],['Charisma','cha']]){
@@ -59,15 +56,27 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
   else if((m=/^spellname(\d+)$/.exec(k))){const g=c=>F['spell'+c+m[1]]||'';
    rows.push({name:v.replace(/\s*\[R\]$/i,''),l:lv,s:findSpell(v,SP)||findSpell(v,lib),mark:g('prepared'),src:g('source'),a:g('savehit'),t:g('castingtime'),r:g('range').replace(/\s*null$/,''),d:g('duration'),k:g('components')})}}
  const names=new Set(rows.map(r=>r.s?.n));
+ // Casting from outside the free rules is worked out from the sheet: a class of its own, or a fighter, rogue, barbarian or monk whose subclass casts.
+ const srcOf=c=>(c.src||c.id).toLowerCase(),from1=c=>rows.filter(r=>{const f=r.src.toLowerCase().trim();return f===srcOf(c)||f.startsWith(srcOf(c)+' ')}),AB={INT:'Intelligence',WIS:'Wisdom',CHA:'Charisma'};
+ const abilOf=c=>{for(const[k,v]of fields){const m=/^spellcastingclass(\d+)$/.exec(k);if(m&&v.toLowerCase().includes(srcOf(c))){const a=AB[(F['spellcastingability'+m[1]]||'').trim().slice(0,3).toUpperCase()];if(a)return a}}return null};
+ const listOf=R=>{const S=R.map(r=>r.s).filter(s=>s&&!s.own),n=k=>S.filter(s=>s.c.includes(k)).length;return Object.keys(CLASSES).filter(k=>CLASSES[k].prep).sort((a,b)=>n(b)-n(a)||(b==='wizard')-(a==='wizard'))[0]};
+ const feats0=fields.filter(([k])=>/^(featurestraits|actions)/.test(k)).map(x=>x[1]).join('\n').replace(/[’‘]/g,"'"),slots0=fields.filter(([k])=>/^spellslot/.test(k)).map(([,v])=>/^(\d+) slots?\b/i.exec(v)?.[1]).filter(Boolean).join('');
+ for(const c of classes){const R=from1(c),sees=fields.some(([k,v])=>/^spellcastingclass\d+$/.test(k)&&v.toLowerCase().includes(srcOf(c)));
+  if(isOwn(c)){if(!R.length&&!sees){check.push(`${c.nm} is not in the free rules, so it is set up as a class of your own, with a d8 hit die and no spells. Check it under Edit ${c.nm} on the Character tab.`);continue}
+   const top=Math.max(0,...R.map(r=>r.s?r.s.l:r.l??0)),alone=classes.length===1&&!other,fits=t=>spellSlots({classes:[{...c,ty:t}]}).join('').replace(/0+$/,'')===slots0;
+   c.ty=alone&&slots0&&['full','half','third'].find(fits)||(top>maxSpell({...c,ty:'half'})?'full':'half');c.ca=abilOf(c)||'Intelligence';c.cl=listOf(R);c.cn=R.filter(r=>(r.s?r.s.l:r.l)===0).length;c.ml=[...new Set(R.filter(r=>!r.s||!r.s.c.includes(c.cl)).map(r=>r.s?.n||r.name))];
+   check.push(`${c.nm} is not in the free rules, so it is set up as a class of your own, worked out from the sheet: ${{full:'full',half:'half',third:'one-third'}[c.ty]} casting with ${c.ca}, from the ${c.cl} list. Check that, its hit die (d8) and its numbers under Edit ${c.nm} on the Character tab.`);continue}
+  if(canCast(c)&&c.lv>=3&&R.length&&!/eldritch knight|arcane trickster/i.test(feats0)){const n=/(?:^|\n)[*|\s]*((?:warrior|way|path) of (?:the )?[a-z][a-z' ]{2,40}?)\s*(?:•|\n|$)/i.exec(/monk|barbarian/.test(c.id)?feats0:'')?.[1];
+   Object.assign(c,{cast:1,cl:listOf(R),ca:abilOf(c)||'Intelligence',subn:n||'Spellcaster'});check.push(`The sheet lists ${c.id} spells, so the subclass is set to one-third casting with ${c.ca}, from the ${c.cl} list. Change that on the Character tab, under Edit ${c.subn}.`)}}
  const ch=tidy({classes,abil,prep:{},used:Array(9).fill(0),pactUsed:0,arcUsed:{},con:null,own:[],feats:[],species:{id:'Other species',lin:'',ab:'Charisma'}});
  ch.name=(F.charactername||'').slice(0,40)||'Imported';
  const top=INT_WIS_CHA.reduce((a,b)=>abil[b]>abil[a]?b:a);
  // subclass
- const SUB={'Life Domain':/life domain/i,'Oath of Devotion':/oath of devotion/i,Draconic:/draconic (sorcery|bloodline)/i,'Eldritch Knight':/eldritch knight/i,'Arcane Trickster':/arcane trickster/i,'Warrior of the Mystic Arts':/warrior of the mystic arts/i,Fiend:/(^|[^a-z])(the )?fiend( patron)?([^a-z]|$)/i};
+ const SUB={'Life Domain':/life domain/i,'Oath of Devotion':/oath of devotion/i,Draconic:/draconic (sorcery|bloodline)/i,'Eldritch Knight':/eldritch knight/i,'Arcane Trickster':/arcane trickster/i,Fiend:/(^|[^a-z])(the )?fiend( patron)?([^a-z]|$)/i};
  for(const c of classes){const subs=Object.keys(CLASSES[c.id].subs);if(c.lv<3||!subs.length)continue;
   if(c.id==='druid'){if(/circle of the land/i.test(text)){c.sub=subs.map(s=>[s,Object.values(CLASSES.druid.subs[s]).flat().filter(n=>names.has(n)).length]).sort((a,b)=>b[1]-a[1])[0][0];check.push(`Circle of the Land: set to ${c.sub.slice(6)}. Change it on the Character tab if your land differs.`)}}
   else c.sub=subs.find(s=>SUB[s].test(text))||'';
-  if(!c.sub&&!/fighter|rogue|monk/.test(c.id)&&!c.subn)check.push(`The ${c.id} subclass is not one of the free-rules ones. Its extra spells are taken from the sheet. You can name it on the Character tab.`)}
+  if(!c.sub&&!/fighter|rogue/.test(c.id))check.push(`The ${c.id} subclass is not one of the free-rules ones. Its extra spells are taken from the sheet. You can name it on the Character tab.`)}
  // species and lineage
  const race=F.race||'',sid=Object.keys(SPECIES).find(s=>s!=='Other species'&&new RegExp('(^|[^a-z])'+s+'([^a-z]|$)','i').test(race.replace(/half-?\s?(elf|orc)/i,'')));
  if(race.trim()&&(!sid||race.trim().toLowerCase()!==sid.toLowerCase()))ch.species.nm=race.trim().slice(0,40);
@@ -90,10 +99,10 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
  const third=classes.filter(isThird),mine=[],unready=[],shelf=[],wiz=classes.find(c=>c.id==='wizard');if(wiz)wiz.book=[];let count=0;
  const other1=()=>{if(!ch.feats.some(f=>f.id==='Other feat or trait'))ch.feats.push({id:'Other feat or trait',ab:top});return'feat:Other feat or trait'};
  const seen=new Set(),letters=t=>plain(t).replace(/[^a-z]/g,''),held=fields.filter(([k])=>/^(eq|attuned) name ?\d+$/.test(k)).map(x=>x[1]);
- const itemOf=src=>{const a=letters(src);return a.length>3&&!classes.some(c=>c.id===a)?held.find(h=>{const b=letters(h);return b===a||b.length>5&&a.length>5&&(b.startsWith(a)||a.startsWith(b))}):null};
+ const itemOf=src=>{const a=letters(src);return a.length>3&&!classes.some(c=>letters(srcOf(c))===a)?held.find(h=>{const b=letters(h);return b===a||b.length>5&&a.length>5&&(b.startsWith(a)||a.startsWith(b))}):null};
  for(const r of rows){let s=r.s;const item=itemOf(r.src);const key=(s?.n||r.name)+'|'+r.src;if(seen.has(key))continue;seen.add(key);
   const l=s?s.l:r.l??1;
-  const from=r.src.toLowerCase().trim(),of=id=>from===id||from.startsWith(id+' ')||third.some(c=>c.id===id&&from===c.sub.toLowerCase())||!from&&cs.length===1&&cs[0].id===id,known=['bard','sorcerer','warlock',...third.map(c=>c.id)].some(of),inBook=!!wiz&&l>0&&!item&&of('wizard'),idle=l&&!item&&!r.mark&&!known&&rows.some(x=>x.mark);
+  const from=r.src.toLowerCase().trim(),of=id=>{const n=srcOf(classes.find(c=>c.id===id)||{id});return from===n||from.startsWith(n+' ')||third.some(c=>c.id===id&&from===c.sub.toLowerCase())||!from&&cs.length===1&&cs[0].id===id},known=['bard','sorcerer','warlock',...third.map(c=>c.id)].some(of),inBook=!!wiz&&l>0&&!item&&of('wizard'),idle=l&&!item&&!r.mark&&!known&&rows.some(x=>x.mark);
   if(idle&&!inBook){unready.push(r.name);continue}
   if(!s){s=ch.own.find(o=>o.n===r.name);if(!s){const T={A:'Action',BA:'Bonus Action',R:'Reaction'}[(/^1?\s*(BA|A|R)$/i.exec(r.t)||[])[1]?.toUpperCase()]||r.t||'Not in the sheet',sv=/(STR|DEX|CON|INT|WIS|CHA)/i.exec(r.a);
     s={n:r.name,own:1,l,s:'Your own',c:[],t:T,rit:0,r:r.r||'Not in the sheet',k:r.k||'Not in the sheet',d:r.d||'Not in the sheet',con:/concentration/i.test(r.d)?1:0,a:sv?sv[1].toUpperCase()+' save':/^[+\-]\d/.test(r.a)?'Spell attack':'',x:'<p>The PDF does not include what this spell does. </p>',up:'',blank:1};ch.own.push(s)}}
@@ -103,10 +112,10 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
   const group=(k,slots)=>{let g=ch.gear.find(g=>g.k===k);if(!g)ch.gear.push(g={k,n:k,ab:top,slots,uses:1,spells:[]});if(!g.spells.includes(s.n))g.spells.push(s.n);put('gear:'+k,s.n)};
   if(item){group(item,0);continue}
   const ex=extraSources(ch),src=r.src.toLowerCase().replace(/[’‘]/g,"'");
-  const c=cs.find(c=>src===c.id)||cs.find(c=>src.startsWith(c.id+' '))||third.find(c=>src===c.sub.toLowerCase());
-  // What an artificer's subclass gives is always ready and does not count.
-  {const a=cs.find(c=>c.id==='artificer'),n=a?.subn?.toLowerCase();if(a&&(r.mark==='P'&&src==='artificer'||n&&src.startsWith(n))){if(!alwaysPrepared(a).includes(s.n))(a.alw??=[]).push(s.n);if(s.own&&!s.c.includes('artificer'))s.c.push('artificer');continue}}
-  if(c||(!src&&cs.length)){const k=c||cs.find(c=>s.c.some(x=>listsFor(c).includes(x)))||cs[0];if(s.own&&!s.c.includes(listId(k)))s.c.push(listId(k));
+  const c=cs.find(c=>src===srcOf(c))||cs.find(c=>src.startsWith(srcOf(c)+' '))||third.find(c=>src===c.sub.toLowerCase());
+  // What a subclass gives a class of the player's own is always ready and does not count.
+  {const L=cs.filter(isOwn),a=L[0],sp=/^(.{3,60}) spells$/i.exec(r.src.trim())?.[1];if(a&&L.length===1&&r.mark==='P'&&(src===srcOf(a)||sp&&a.lv>=3&&(!a.subn||a.subn===sp)&&!cs.some(c=>c!==a&&c.lv>=3&&!c.sub)&&!ex.some(x=>x.name.toLowerCase()===sp.toLowerCase()))){if(sp&&src!==srcOf(a))a.subn=sp;(a.alw??=[]).includes(s.n)||a.alw.push(s.n);continue}}
+  if(c||(!src&&cs.length)){const k=c||cs.find(c=>s.c.some(x=>listsFor(c).includes(x)))||cs[0];if(isOwn(k)){if(!listsFor(k).some(x=>s.c.includes(x))&&!k.ml.includes(s.n))k.ml.push(s.n)}else if(s.own&&!s.c.includes(listId(k)))s.c.push(listId(k));
    if(!alwaysPrepared(k).includes(s.n))put(k.id,s.n);continue}
   const e=ex.find(x=>x.id!=='species'&&src.includes(x.name.toLowerCase().replace(/^.*: /,'')))||ex.find(x=>x.name.startsWith('Magic Initiate')&&src.includes('magic initiate')&&groupFor(x,s))||(ex.find(x=>x.id==='species'&&(s.n in x.fixed||x.groups.length&&!s.l&&/elf|elven|lineage/.test(src))));
   if(e&&s.n in e.fixed)continue;
