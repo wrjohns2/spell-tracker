@@ -7,7 +7,7 @@ const cap=t=>t[0].toUpperCase()+t.slice(1),sg=n=>(n<0?'−':'+')+Math.abs(n);
 const HADAR=null;
 const mk=(classes,prep,o)=>({classes,prep,used:Array(9).fill(0),pactUsed:0,arcUsed:{},con:null,...o});
 // Fills in what older saved characters lack. Ability modifiers used to sit on each class.
-function tidy(c){c.freeUsed??={};c.gear??=[];for(const g of c.gear){g.k??=g.n;g.slots??=0;g.uses??=1}c.mods??=[];c.defs??=[];c.hid??=[];c.moved??={};c.sh={...blankSheet(),...c.sh};c.feats??=[];c.species??={id:'Other species',lin:'',ab:'Charisma'};
+function tidy(c){c.freeUsed??={};c.gear??=[];for(const g of c.gear){g.k??=g.n;g.slots??=0;g.uses??=1}c.mods??=[];c.defs??=[];c.exb??={};c.hid??=[];c.moved??={};c.sh={...blankSheet(),...c.sh};c.feats??=[];c.species??={id:'Other species',lin:'',ab:'Charisma'};
  if(!c.abil){c.abil={Intelligence:0,Wisdom:0,Charisma:0};for(const k of c.classes)if(CLASSES[k.id].ab)c.abil[CLASSES[k.id].ab]=k.mod}
  for(const k of ABIL)c.abil[k]??=0;
  c.tk??={};const t=c.tk;t.max??=0;t.cur??=null;t.tmp??=0;t.ok??=0;t.bad??=0;t.hd??={};t.use??={};t.own??=[];t.items??=[];t.on??=[];t.insp??=0;t.ovr??={};t.lvl??=totalLevel(c);c.con=Array.isArray(c.con)?c.con:c.con?[c.con]:[];t.notes??='';
@@ -40,7 +40,13 @@ const casters=()=>ch().classes.filter(c=>CLASSES[c.id].prep);
 const mod=c=>ch().abil[c.ab||CLASSES[c.id].ab]||0;
 const extras=()=>extraSources(ch()),sources=()=>[...casters(),...extras()],nameOf=c=>c.ex?c.name:cap(c.id);
 const source=id=>sources().find(c=>c.id===id);
-const stat=c=>{const x=ch(),b=profBonus(x)+mod(c);return{dc:stat5(x,'sdc',8+b+(x.sh.val['sdc:'+c.id]||0)).v,atk:stat5(x,'satk',b+(x.sh.val['satk:'+c.id]||0)).v}};
+// The sheet's DC can be above the plain one because of an item, such as an Amulet of the Devout. Its bonus is for all of the
+// player's spells, so spells from items and feats get it too, unless it is an item for one class only or the player says no.
+const ONECLASS=/pact keeper|arcane grimoire|moon sickle|bloodwell vial|rhythm-maker|all-purpose tool/i;
+function shared(k){const x=ch(),V=c=>x.sh.val[k+':'+c.id]||0,L=casters();return ab=>{const q=L.filter(c=>CLASSES[c.id].ab===ab),p=(q.length?q:L).map(V);return p.length&&p.every(n=>n===p[0])?p[0]:0}}
+const onExtra=c=>ch().exb[c.id]??(ch().sh.eq.some(o=>ONECLASS.test(o.n))?0:1);
+const sheetPlus=(c,k)=>c.ex?onExtra(c)?shared(k)(c.ab):0:ch().sh.val[k+':'+c.id]||0;
+const stat=c=>{const x=ch(),b=profBonus(x)+mod(c);return{dc:stat5(x,'sdc',8+b+sheetPlus(c,'sdc')).v,atk:stat5(x,'satk',b+sheetPlus(c,'satk')).v}};
 const can=(c,s)=>c.ex?!!groupFor(c,s):!s.l||s.l<=maxSpell(c)||arcana(c).includes(s.l);
 const chosen=c=>(ch().prep[c.id]||[]).map(spell).filter(s=>s&&can(c,s));
 function count(c,kind){ // kind: 'cant', 'prep' or an arcanum level
@@ -88,6 +94,9 @@ function row(v,c,s,box,o,hk){
 function dcs(){const R=readyAll(),o=[];
  for(const c of[...casters(),...extras().filter(e=>R.some(r=>r.c.id===e.id))]){const t=stat(c),ab=c.ab||CLASSES[c.id].ab,g=o.find(g=>g.ab===ab&&g.dc===t.dc&&g.atk===t.atk);if(g)g.n.push(nameOf(c));else o.push({...t,ab,n:[nameOf(c)],c})}
  return o}
+// One switch for each item or feat, only where the sheet has a bonus to pass on.
+const exSwitch=k=>{const R=readyAll(),L=extras().filter(e=>R.some(r=>r.c.id===e.id)&&(shared('sdc')(e.ab)||shared('satk')(e.ab)));
+ return L.length?`<div class="cap">Count your sheet’s item bonus for</div>${L.map(e=>`<div class="slots"><span><b>${esc(e.name)}</b></span><button class="x" data-a="exb" data-v="${esc(e.id)}" aria-pressed="${!!onExtra(e)}" aria-label="${esc(e.name)}, ${onExtra(e)?'on':'off'}">${onExtra(e)?'On':'Off'}</button></div>`).join('')}<p><small>Turn one off if your DM says the bonus does not reach it.</small></p>`:''};
 const vDc=()=>{const o=dcs(),same=o.every(g=>g.dc===o[0].dc&&g.atk===o[0].atk),dot=k=>stat5(ch(),k,0).mods.length?' <i class="dot" title="Has a bonus">•</i>':'';
  if(!o.length)return'';const L=[['sdc','Spell save DC',g=>g.dc+dot('sdc')],['satk','Spell attack',g=>sg(g.atk)+dot('satk')+badge(ch(),'satk')]];
  return same?`<div class="tiles two">${L.map(([k,l,f])=>`<button class="tile" data-a="stat" data-v="${k}"><small>${l}</small><b>${f(o[0])}</b></button>`).join('')}</div>`:
@@ -235,7 +244,7 @@ function vStat(v){const c=ch(),k=v.key,s=c.sh,line=(a,b)=>`<div class="fxr"><spa
  if(k==='pb')return`<h2>Proficiency bonus</h2><p>${sg(profBonus(c))}, from your total level of ${totalLevel(c)}. Change your level on the Character tab.</p>${done}`;
  const act=`<div class="act"><button class="go" data-a="mnew" data-v="${esc(k)}">Add a bonus or set a number</button>${rollKeys().includes(k)?`<button data-a="mnew" data-v="${esc(k)}" data-op="adv">Add advantage or disadvantage</button>`:''}${done.replace(/<\/?div[^>]*>/g,'')}</div>`,
   modLines=()=>c.mods.filter(m=>hits(m,k)).map(m=>line(esc(m.n)+(m.on?'':' (off)'),m.op==='adv'?'<i class="adv">A</i> Advantage':m.op==='dis'?'<i class="dis">D</i> Disadvantage':m.op==='set'?'set to '+m.v:sg(m.v))).join('');
- if(k==='sdc'||k==='satk')return`<h2>${k==='sdc'?'Spell save DC':'Spell attack'}</h2>${dcs().map(g=>{const x=s.val[k+':'+g.c.id]||0;return`<div class="box"><b>${esc(g.n.join(', '))}</b>${k==='sdc'?line('Base','8'):''}${line('Proficiency bonus',sg(profBonus(c)))}${line(g.ab,sg(abMod(c,g.ab)))}${x?line('Other, from your sheet',sg(x)):''}${modLines()}<div class="fxr tot"><span>Total</span><b>${k==='sdc'?g.dc:sg(g.atk)+badge(c,k)}</b></div></div>`}).join('')}${rollNote(c,k)}${act}`;
+ if(k==='sdc'||k==='satk')return`<h2>${k==='sdc'?'Spell save DC':'Spell attack'}</h2>${dcs().map(g=>{const x=sheetPlus(g.c,k);return`<div class="box"><b>${esc(g.n.join(', '))}</b>${k==='sdc'?line('Base','8'):''}${line('Proficiency bonus',sg(profBonus(c)))}${line(g.ab,sg(abMod(c,g.ab)))}${x?line('Item bonus, from your sheet',sg(x)):''}${modLines()}<div class="fxr tot"><span>Total</span><b>${k==='sdc'?g.dc:sg(g.atk)+badge(c,k)}</b></div></div>`}).join('')}${rollNote(c,k)}${exSwitch(k)}${act}`;
  const t=stat5(c,k),f=/^(ac|speed|hp|pass)/.test(k)?x=>x:sg,p=s.prof[profKey(k)]||0,pr=/^(save|skill|pass):/.test(k);
  return`<h2>${esc(statName(k))}</h2><div class="box">${line(s.val[k]!==undefined?'From your sheet':'Worked out',f(t.base))}${modLines()}<div class="fxr tot"><span>Total</span><b>${f(t.v)}${k.startsWith('pass:')?'':badge(c,k)}</b></div></div>${rollNote(c,k)}
  ${/^(ac|speed)$/.test(k)?st('Change the base number',t.base,'base'):''}${pr?'<div class="cap">Proficiency</div>'+segs('p',k.startsWith('save')?[[0,'No'],[1,'Yes']]:[[0,'None'],[.5,'Half'],[1,'Proficient'],[2,'Expert']],{p},'prof'):''}
@@ -304,6 +313,7 @@ function cleanChar(x){
  const c={classes,abil:Object.fromEntries(ABIL.map(k=>[k,N(x.abil?.[k],-5,10)])),prep:Object.fromEntries(Object.entries(x.prep&&typeof x.prep==='object'?x.prep:{}).slice(0,40).map(([k,v])=>[k,L(v).filter(n=>typeof n==='string')])),
   used:Array.from({length:9},(_,i)=>N(x.used?.[i],0,9)),pactUsed:N(x.pactUsed,0,9),arcUsed:nums(x.arcUsed,1),freeUsed:nums(x.freeUsed,99),con:L(Array.isArray(x.con)?x.con:x.con?[x.con]:[]).filter(o=>typeof o?.n==='string').slice(0,3).map(o=>({n:T(o.n),lv:N(o.lv,0,9)})),
   gear:L(x.gear).filter(g=>typeof g?.n==='string'&&g.n).map(g=>({k:T(g.k)||T(g.n),n:T(g.n),ab:ab(g.ab),slots:g.slots?1:0,uses:N(g.uses??1,0,9),back:BACKS.includes(g.back)?g.back:'long',...(g.me?{me:1}:{}),spells:L(g.spells).filter(n=>typeof n==='string')})),
+  exb:nums(x.exb),
   defs:L(x.defs).filter(o=>Object.hasOwn(DEFS,o?.k)).map(o=>({k:o.k,n:T(o.n),to:L(o.to).filter(t=>typeof t==='string'&&t).map(t=>T(t,120)),on:o.on?1:0})),
   mods:L(x.mods).map(m=>({n:T(m?.n),op:['set','adv','dis'].includes(m?.op)?m.op:'add',v:N(m?.v,-999,999),to:L(m?.to).filter(k=>typeof k==='string'&&(Object.hasOwn(TARGETS,k)||Object.hasOwn(ROLLS,k)||/^(save|skill|pass):[A-Z][a-z A-Z]+$/.test(k))),on:m?.on?1:0})),hid:L(x.hid).filter(h=>typeof h==='string'),hide:L(x.hide).filter(h=>typeof h==='string'),lim:Object.fromEntries(Object.entries(x.lim&&typeof x.lim==='object'?x.lim:{}).slice(0,300).map(([k,o])=>[k,{max:N(o?.max,1,9999,1),...(o?.f?{f:T(o.f,60)}:{}),back:BACKS.includes(o?.back)?o.back:'long'}])),moved:Object.fromEntries(Object.entries(x.moved&&typeof x.moved==='object'?x.moved:{}).slice(0,300).map(([k,v])=>[k,T(v)])),sh:cleanSheet(x.sh),
   feats:L(x.feats).filter(f=>Object.hasOwn(FEATS,f?.id)).map(f=>({id:f.id,ab:ab(f.ab)})),species:{id:sid,lin:lins.includes(s.lin)?s.lin:lins[0]||'',ab:ab(s.ab)},name:T(x.name,40),
@@ -382,7 +392,7 @@ function rekey(c,f){for(const k of['lim','freeUsed'])for(const x of Object.keys(
 function mergeSheet(old,N){
  let was={};try{was=tidy(JSON.parse(old.imp))}catch{}
  const id=x=>x.o||x.n,hid=k=>x=>!old.hid.includes(k+':'+id(x));
- N.mods=old.mods;N.defs=old.defs;for(const m of N.classes){const o=old.classes.find(o=>o.id===m.id);if(o&&!m.sub){if(o.subn)m.subn=o.subn;if(o.alw)m.alw=o.alw}}N.hid=old.hid;N.moved=old.moved;
+ N.mods=old.mods;N.defs=old.defs;N.exb=old.exb;for(const m of N.classes){const o=old.classes.find(o=>o.id===m.id);if(o&&!m.sub){if(o.subn)m.subn=o.subn;if(o.alw)m.alw=o.alw}}N.hid=old.hid;N.moved=old.moved;
  const list=(a,b)=>[...a.map(x=>b.find(y=>y.me&&id(y)===id(x))||x),...b.filter(y=>y.me&&!a.some(x=>id(x)===id(y)))];
  for(const[k,g]of[['atk','atk'],['feat','feat']])N.sh[k]=list(N.sh[k].filter(hid(g)),old.sh[k]);
  // Counts on Track are the player's own. An item stays on whichever list it was moved to.
@@ -554,6 +564,7 @@ const act={...pass,
    if(c.con.length){const L=c.con.map(x=>x.n).join(', ');if(t.cur)undo.t+=` CON save DC ${dc}${{1:' with advantage','-1':' with disadvantage'}[rollOf(ch(),'conc')]||''} to keep ${L}.`;else{undo.t+=` Concentration ended: ${L}.`;c.con=[]}}}},
  mdel(v,d){const L=ch().mods;mark(`${L[d.i].n} deleted.`);L.splice(d.i,1)},
  ddel(v,d){const L=ch().defs;mark(`${L[d.i].to.join(', ')} deleted.`);L.splice(d.i,1)},
+ exb(v,d){const e=extras().find(e=>e.id===d.v);undo=null;if(e)ch().exb[e.id]=onExtra(e)?0:1},
  don(v,d){const o=ch().defs[d.i];undo=null;o.on=o.on?0:1},
  alwt(v){const c=source(v.sel.c),n=v.sel.n;c.alw??=[];mark(c.alw.includes(n)?`${n} counts as a prepared spell again.`:`${n} is always prepared.`);if(c.alw.includes(n)){c.alw=c.alw.filter(x=>x!==n);const p=ch().prep[c.id]??=[];if(!p.includes(n))p.push(n)}else c.alw.push(n)},
  mon(v,d){const m=ch().mods[d.i];undo=null;m.on=m.on?0:1},
