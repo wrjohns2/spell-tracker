@@ -72,7 +72,7 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 .side nav{grid-column:1;grid-row:1/4;grid-template:repeat(5,1fr)/none;border-top:0;border-right:2px solid var(--line)}.side nav button{padding:2px;font-size:14px}
 .slots small{display:block;font-size:13px;line-height:1.2}.slots b{line-height:1.2}
 .scr .slots button{color:var(--ink);font-size:17px;flex:none}.scr .slots button[aria-pressed=true]{color:var(--selt)}.scr .slots .x{width:auto;padding:0 12px;font-size:14px}
-.slots .cnt{align-items:center}.cnt b{min-width:52px;text-align:center;font-size:20px}.scr .slots .cnt button{font-size:22px}
+.slots .cnt{align-items:center}.cnt b{min-width:52px;text-align:center;font-size:20px}.scr .slots .cnt button{width:66px;font-size:15px}
 .hp{break-inside:avoid;padding-bottom:4px}.big{display:flex;align-items:center;gap:10px;line-height:1.2}.big>b{font-size:46px;line-height:1}.tmp{color:var(--sel)}
 .bar1{height:10px;border:1.5px solid var(--ink);border-radius:5px;margin:4px 0 8px;overflow:hidden}.bar1 i{display:block;height:100%;background:var(--sel)}
 .tri3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:6px 0}.scr .keys button{font-size:20px;padding:0}.pad output{font-size:18px}.pad output b{font-size:24px}
@@ -89,6 +89,7 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 .coins{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding-top:6px}.pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .ft{border-bottom:1px solid var(--line)}.scr .ft>button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;padding:4px 0;text-align:left}.ft>div{padding-bottom:10px}.tot{border-top:1.5px solid var(--line);margin-top:4px;padding-top:4px}
 .scr nav button{padding-inline:2px}
+.msg.cons{display:block}.cons>div{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}.scr .cons button{padding:2px 9px;flex:0 1 auto}.cons button span{opacity:.75;margin-left:4px}.cons>span{flex:none}
 
 
 .app .scr{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);-webkit-user-select:none;user-select:none}
