@@ -117,7 +117,8 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 #report h2{font-size:21px;line-height:1.15;margin:0 0 6px}#report p{margin:0 0 10px}#report ul{margin:0 0 14px;padding-left:20px}#report li{margin-bottom:6px}
 #report button{width:100%;min-height:48px;border:0;border-radius:8px;background:#2b0d12;color:#fff4ea;font-weight:700}
 #report #rep-y{background:#a3271f;color:#fff;margin-bottom:8px}
-#report #rep-b,#report #rep-z{margin-bottom:8px}
+#report #rep-b{margin-bottom:8px}
+#report .dif{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;max-height:46vh;overflow-y:auto;margin:0 0 12px;border-block:1px solid #2b0d1266;padding-top:8px;font-size:15px;overflow-wrap:anywhere}#report .dif h3{margin:0 0 4px;font-size:16px}#report .dif table{font-size:13px}.difb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #update{position:fixed;z-index:2;left:12px;right:12px;bottom:calc(107px + env(safe-area-inset-bottom));min-height:48px;border:0;border-radius:8px;background:#fff4ea;color:#2b0d12;font-weight:700}
 @media(max-width:380px){.sg{grid-template-columns:1fr!important}}
 /* tablet: vitals always in view, two working panes */
