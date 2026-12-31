@@ -462,6 +462,9 @@ function mergeSheet(old,N){
  N.mods=old.mods;N.defs=old.defs;N.exb=old.exb;for(const m of N.classes){const o=old.classes.find(o=>o.id===m.id);if(o&&!m.sub){if(o.subn)m.subn=o.subn;if(o.alw)m.alw=o.alw}}N.hid=old.hid;N.moved=old.moved;
  const list=(a,b)=>[...a.map(x=>b.find(y=>y.me&&id(y)===id(x))||x),...b.filter(y=>y.me&&!a.some(x=>id(x)===id(y)))];
  for(const[k,g]of[['atk','atk'],['feat','feat']])N.sh[k]=list(N.sh[k].filter(hid(g)),old.sh[k]);
+ // An item the player added can turn up on a later sheet under another spelling. It stays one item, the player's.
+ const had=new Set([...(was.sh?.eq||[]),...(was.tk?.items||[])].map(id)),mineI=[...old.sh.eq.filter(y=>y.me),...old.tk.items].filter(y=>!had.has(id(y))),sheetI=new Set([...N.sh.eq,...N.tk.items].map(id)),same=[],fresh=[],mineAll=new Set([...old.sh.eq,...old.tk.items].map(id)),taken=new Set();
+ for(const x of[...N.sh.eq,...N.tk.items]){const i=id(x),known=had.has(i);let y=mineI.find(y=>id(y)===i);if(!y){if(mineAll.has(i)||old.hid.includes('item:'+i))continue;y=mineI.find(y=>!sheetI.has(id(y))&&!taken.has(y)&&sameItem(y.n,x.n));if(!y)continue;taken.add(y);if(!known)same.push([y,x.n]);x.o=id(y)}if(!known)fresh.push(y)}
  // Counts on Track are the player's own. An item stays on whichever list it was moved to.
  const T=N.tk,O=old.tk,on=(L,x)=>L.some(y=>id(y)===id(x));
  T.own=[...T.own.filter(hid('own')).map(x=>{const y=O.own.find(y=>id(y)===id(x));return y?y.me?y:{...x,used:y.used}:x}),...O.own.filter(y=>!on(T.own,y))];
@@ -477,7 +480,12 @@ function mergeSheet(old,N){
  for(const o of old.gear)if(o.me&&!N.gear.some(g=>g.k===o.k)&&Object.values(old.moved).includes(o.k))N.gear.push({...o,spells:[]});
  for(const[n,k]of Object.entries(old.moved)){const g=N.gear.find(g=>g.k===k);if(!g)continue;let had=false;for(const x in N.prep)if(!Object.hasOwn(CLASSES,x)&&N.prep[x].includes(n)){had=true;if(x!=='gear:'+k)N.prep[x]=N.prep[x].filter(y=>y!==n)}
   if(!had)continue;for(const z of N.gear)if(z!==g)z.spells=z.spells.filter(y=>y!==n);if(!g.spells.includes(n))g.spells.push(n);const p=N.prep['gear:'+k]??=[];if(!p.includes(n)&&(old.prep['gear:'+k]||[]).includes(n))p.push(n)}
- N.gear=N.gear.filter(g=>g.spells.length);const F='feat:Other feat or trait';if(!(N.prep[F]||[]).length)N.feats=N.feats.filter(f=>'feat:'+f.id!==F)}
+ N.gear=N.gear.filter(g=>g.spells.length);const F='feat:Other feat or trait';if(!(N.prep[F]||[]).length)N.feats=N.feats.filter(f=>'feat:'+f.id!==F);return{same,fresh}}
+// What the items the player added bring to the AC that the old sheet stood for. Once the sheet lists them, its own AC may count them already.
+function addedAc(old,N,fresh){let P;try{P=tidy(JSON.parse(old.imp))}catch{return 0}P.sh.val.ac=old.sh.val.ac;delete P.sh.acg;P.mods=[];P.defs=[];setGear(P);
+ const id=x=>x.o||x.n,ab=old.abil,a=gearAc(P,ab).v,gain=L=>{const c={...P,sh:{...P.sh,eq:P.sh.eq.map(o=>({...o}))}};for(const y of L){const o={...y,at:1};c.sh.eq=c.sh.eq.filter(z=>id(z)!==id(y));c.sh.eq.push(o);wear(c,o)}return Math.max(0,gearAc(c,ab).v-a)};
+ const on=old.sh.eq.filter(y=>y.me&&y.w&&y.ac&&N.sh.eq.includes(y));
+ return Math.max(gain(fresh.filter(y=>y.ac)),Math.min(gain(on),Math.max(0,gearAc(old,ab).v-old.sh.acg)))}
 function addImported(res){
  const own=res.char.own;delete res.char.own;
  // The same character again means a level up: replace it, and keep the ability choices made by hand.
@@ -486,7 +494,7 @@ function addImported(res){
  if(old){mark(`${res.name} updated.`);if(old.species.id===N.species.id){N.species.ab=old.species.ab;if(old.species.lin)N.species.lin=old.species.lin}
   let was;try{was=JSON.parse(old.imp).species}catch{}if(old.species.nm&&old.species.nm!==was?.nm)N.species.nm=old.species.nm;
   for(const f of N.feats)f.ab=old.feats.find(o=>o.id===f.id)?.ab||f.ab;
-  mergeSheet(old,N);const o=old.tk,t=N.tk;if(curHp(old)<maxHp(old))t.cur=curHp(old);for(const k of['tmp','ok','bad','hd','use','on','insp','notes','ovr','lvl'])if(o[k]!==undefined)t[k]=o[k];
+  const M=mergeSheet(old,N);res.fresh=M.fresh;if(M.same.length)res.check.push(`Kept as one item, because the sheet only spells it differently: ${M.same.map(([y,n])=>`${y.n} (${n} on the sheet)`).join(', ')}.`);const o=old.tk,t=N.tk;if(curHp(old)<maxHp(old))t.cur=curHp(old);for(const k of['tmp','ok','bad','hd','use','on','insp','notes','ovr','lvl'])if(o[k]!==undefined)t[k]=o[k];
   
   for(const k of['used','pactUsed','arcUsed','freeUsed','con','hide','lim'])N[k]=old[k];res.found=res.found.replace('Everything starts full.','Your HP, spent uses, item counts, notes and changes were kept.');
   const l=old.classes.find(c=>c.id==='druid'),m=N.classes.find(c=>c.id==='druid');if(l&&m&&m.sub&&l.sub)m.sub=l.sub}
@@ -498,7 +506,7 @@ function addImported(res){
  if(old)res.check=res.check.filter(x=>!/casting with|set to cast with|^Circle of the Land/.test(x));
  setGear(N);
  // What the new sheet changed is already in its AC. Only the player's own swaps of gear move it.
- if(old&&old.sh.acg!==undefined)N.sh.acg=old.sh.acg+gearAc(N,N.abil).v-gearAc(old,old.abil).v;
+ if(old&&old.sh.acg!==undefined){const g=gearAc(N,N.abil).v-gearAc(old,old.abil).v,up=(N.sh.val.ac??0)-(old.sh.val.ac??0)-g;N.sh.acg=old.sh.acg+g+Math.max(0,Math.min(up,up>0?addedAc(old,N,res.fresh):0))}
  st.lib=[...res.lib,...own];const c={...N,name:old?.name||N.name,imp:JSON.stringify({...N,...JSON.parse(clean),...JSON.parse(full)})};
  if(APP&&!old)undo=null;if(old)st.chars[i]=c;else st.chars.push(c);st.cur=old?i:st.chars.length-1;fresh1();
  const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
@@ -646,8 +654,8 @@ const act={...pass,
   const sc=source(v.sel.c);if(d.src==='free')c.freeUsed[freeKey(sc,s)]=(c.freeUsed[freeKey(sc,s)]||0)+1;else if(d.src==='pact')c.pactUsed++;else if(d.src==='arc')c.arcUsed[k]=1;else c.used[k-1]++;
   running(s,k,v.drop)},
  srdadd(v){const c=ch(),q=v.srd,o=ITEMS.find(o=>o.n===q.n);if(!o)return;const r=pickedItem(o,q),to=q.to||r.to,w=to==='eq'?+q.w||0:0,was=statOf(c,'ac');
-  mark(`${r.n} added to ${to==='item'?'Track':'Gear'}.`);const u=undo;v.sub='gear';v.ret='sheet';const L=to==='item'?c.tk.items:c.sh.eq,had=L.find(y=>y.n===r.n);
-  if(to==='item'&&had){had.q++;had.me=1;u.t=`${r.n}: you now have ${had.q}.`;v.tab='sheet'}
+  mark(`${r.n} added to ${to==='item'?'Track':'Gear'}.`);const u=undo;v.sub='gear';v.ret='sheet';const L=to==='item'?c.tk.items:c.sh.eq,had=L.find(y=>y.n===r.n)||L.find(y=>sameItem(y.n,r.n));
+  if(had){had.q++;had.me=1;u.t=`${to==='item'?'':'That was already in your gear. '}${had.n}: you now have ${had.q}.`;v.tab='sheet';undo=u;return}
   else{v.draft={kind:to,to,n:r.n,q:'1',at:w===2?'1':'0',w:w?'1':'0',ra:String(r.ra),act:r.ac?.t||'',acv:r.ac?String(r.ac.v):'',inc:'0',x:''};act.esave(v)}
   undo=u;const e=c.sh.eq.at(-1);if(statOf(c,'ac')!==was)undo.t+=` AC is now ${statOf(c,'ac')}.`;const n=c.sh.eq.filter(x=>x.at).length;if(w===2&&n>attMax(c))undo.t+=` That makes ${n} attuned, and you have ${attMax(c)} slots.`;if(to==='eq'){v.ft='eq'+(c.sh.eq.length-1);v.pg['sh:gear']=0}},
  chg(v,d){const o=ch().tk.own[d.k];spend(v,{o,e:o.sp[d.i]},+d.v)},

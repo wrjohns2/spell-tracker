@@ -77,6 +77,11 @@ const plainTitle=n=>n.replace(/,? \+1.*$/,'');
 const rollOfText=t=>{t=String(t||'').replace(/[−–]/g,'-').trim();if(/^\d+$/.test(t))return{lo:+t,hi:+t};const m=/^(\d*)d(\d+)\s*(?:([+-])\s*(\d+))?$/i.exec(t);if(!m)return null;const n=+(m[1]||1),b=m[4]?(m[3]==='-'?-1:1)*m[4]:0;return n<1||n>20||m[2]<2||m[2]>100?null:{lo:Math.max(0,n+b),hi:Math.max(0,n*m[2]+b),dice:1}};
 // The spells of an item with charges, one per line: "Cure Wounds 1-4", "Fireball 5 (level 5)".
 const chargeText=L=>(L||[]).map(([n,a,b,l])=>`${n} ${a===b?a:a+'-'+b}${l?` (level ${l})`:''}`).join('\n');
+// Two spellings of one item: "+1 Shield" and "Shield, +1", or "Flame Tongue Longsword" and "Flame Tongue (Longsword)". A different bonus or variant is a different item.
+const itemKey=n=>n.toLowerCase().replace(/[’‘']/g,'').replace(/\+\s+(?=\d)/g,'+').replace(/[^a-z0-9+]+/g,' ').split(' ').filter(w=>w&&!/^(of|the|a|an|and|armor)$/.test(w)).map(w=>w.length>3?w.replace(/s$/,''):w).sort();
+function sameItem(a,b){const A=itemKey(a),B=itemKey(b);if(!A.length||!B.length)return a===b;if(A.join()===B.join())return true;
+ const f=srdItem(a);if(!f||f!==srdItem(b)||f.v)return false;const plus=L=>L.filter(w=>/^\+?\d+$/.test(w)&&w[0]==='+').join();if(plus(A)!==plus(B))return false;
+ return!f.b&&!f.p&&!f.o||A.every(w=>B.includes(w))||B.every(w=>A.includes(w))}
 function readCharges(t){const out=[];for(const x of String(t||'').split(/[\n;]/).map(x=>x.trim()).filter(Boolean)){const m=/^(.+?)[\s:,]+(\d+)(?:\s*(?:-|–|to)\s*(\d+))?(?:\s*charges?)?(?:\s*\(level (\d)\))?$/i.exec(x),a=m&&+m[2],b=m&&+(m[3]??m[2]);
  if(!m||b<a||b>99||b-a>8)return{err:x};out.push([m[1].trim(),a,b,...(m[4]?[+m[4]]:[])])}return{L:out}}
 // One suit of armor and one shield at a time.
