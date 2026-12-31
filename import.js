@@ -79,7 +79,7 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
   if(yes&&FEATS[id].need(ch))ch.feats.push({id,ab:top})}
  if(/magic initiate/i.test(text)&&!ch.feats.some(f=>/^Magic/.test(f.id)))check.push('Magic Initiate was found without its spell list. Add it on the Character screen.');
  const pickAb=ch.feats.filter(f=>!FEATS[f.id].ab&&!FEATS[f.id].none);if(pickAb.length)check.push(`${pickAb.map(f=>f.id).join(', ')}: set to cast with ${top}. Change it if you chose another ability.`);
- const tk=readTracker(fields,F,ch,check);
+ const tk=readTracker(fields,F,ch,check);readSheetStats(fields,F,ch);
  // spells
  const put=(id,n)=>{const a=ch.prep[id]??=[];if(!a.includes(n))a.push(n)},cs=classes.filter(c=>CLASSES[c.id].prep);
  const mine=[],unready=[];let count=0;
@@ -93,7 +93,8 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
     s={n:r.name,own:1,l,s:'Your own',c:[],t:T,rit:0,r:r.r||'Not in the sheet',k:r.k||'Not in the sheet',d:r.d||'Not in the sheet',con:/concentration/i.test(r.d)?1:0,a:sv?sv[1].toUpperCase()+' save':/^[+\-]\d/.test(r.a)?'Spell attack':'',x:'<p>The PDF does not include what this spell does. </p>',up:'',blank:1};ch.own.push(s)}}
   if(s.blank||/^<p>The PDF does not include/.test(s.x))mine.push(s.n);
   count++;
-  if(item){let g=ch.gear.find(g=>g.n===item);if(!g)ch.gear.push(g={n:item,ab:top,spells:[]});if(!g.spells.includes(s.n))g.spells.push(s.n);put('gear:'+item,s.n);continue}
+  const group=(k,slots)=>{let g=ch.gear.find(g=>g.k===k);if(!g)ch.gear.push(g={k,n:k,ab:top,slots,uses:1,spells:[]});if(!g.spells.includes(s.n))g.spells.push(s.n);put('gear:'+k,s.n)};
+  if(item){group(item,0);continue}
   const ex=extraSources(ch),src=r.src.toLowerCase().replace(/[’‘]/g,"'");
   const c=cs.find(c=>src===c.id)||cs.find(c=>src.startsWith(c.id+' '));
   if(c||(!src&&cs.length)){const k=c||cs.find(c=>s.c.some(x=>listsFor(c).includes(x)))||cs[0];if(s.own&&!s.c.includes(k.id))s.c.push(k.id);
@@ -103,9 +104,10 @@ function sheetToCharacter(fields,SP,tidy,lib=[]){
   if(e&&groupFor(e,s)){put(e.id,s.n);continue}
   // A subclass or invocation, or something not modelled: the class it belongs to, or the catch-all.
   if(cs.some(c=>alwaysPrepared(c).includes(s.n)))continue;
-  put(other1(),s.n)}
+  if(r.src)group(r.src.slice(0,80),1);else put(other1(),s.n)}
  if(ch.prep['feat:Other feat or trait'])check.push(`${ch.prep['feat:Other feat or trait'].join(', ')}: from a subclass, feat or item not modelled yet, so filed under “Other feat or trait” with one free cast. Check that it really has one.`);
- for(const g of ch.gear)check.push(`${g.n} brought ${g.spells.length} spell${g.spells.length>1?'s':''}, each cast once a day from the item: ${g.spells.join(', ')}. If yours has fewer, open the ones it lacks on the Spells screen and tap Remove. The next import remembers.`);
+ const loose=ch.gear.filter(g=>g.slots);if(loose.length)check.push(`${loose.map(g=>`${g.n} (${g.spells.join(', ')})`).join('; ')}: set to one free cast a day, or your own slots. Tap the source under a spell's name to change that.`);
+ for(const g of ch.gear.filter(g=>!g.slots))check.push(`${g.n} brought ${g.spells.length} spell${g.spells.length>1?'s':''}, each cast once a day from the item: ${g.spells.join(', ')}. If yours has fewer, open the ones it lacks on the Spells screen and tap Remove. The next import remembers.`);
  if(unready.length)check.push(`Skipped because the sheet does not mark them as prepared: ${unready.join(', ')}.`);
  if(!rows.length)check.push('The sheet lists no spells.');
  return{lib,char:ch,mine:[...new Set(mine)],name:ch.name,check:[...new Set(check)],found:`${cl}, ${race||'unknown species'}, ${count} spells${ch.feats.length?`, ${ch.feats.map(f=>f.id).join(', ')}`:''}. ${tk} Everything starts full.`}}
