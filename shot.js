@@ -65,7 +65,7 @@ function nameAt(L,first){const out=[];
    if(/\([^A-Za-z)]*(?:\.|…)[^A-Za-z]*$/.test(p.map(q=>q.t).join(' ')))return;
    let w=[...p];const clean=()=>{const x=w.map(q=>q.t),cut=/(?:\.\s?\.|…)\s*\W*$/.test(x.join(' '));while(x.length>1&&!/[A-Za-z]{2}|^[A-Za-z]'/.test(x.at(-1))&&!(cut&&/^[A-Za-z]/.test(x.at(-1))))x.pop();while(x.length>1&&!/[A-Za-z]{2}/.test(x[0]))x.shift();return x.filter(t=>/[A-Za-z0-9&]/.test(t)).join(' ').replace(/[^A-Za-z)]+$/,'').replace(/\s*\(?legacy\)?$/i,'')+(cut?'…':'')};
    let t=clean();const h=med(p.map(q=>q.y1-q.y0));
-   if(!/[A-Za-z]{3}/.test(t)||t.length>60||/^\W*\d|\b(ft|save|attack|action|minute|hour)\b\.?|\(\W*\)?$|\.\.\.|[,:]\s*$|^\W*(?:d ?& ?d\W*)?beyond\W*…?$/i.test(t)||SCH.test(t)||labelOf(t))return;
+   if(!/[A-Za-z]{3}/.test(t)||t.length>60||/[VSM]\W{0,2}, ?[VSM]\b/.test(t)||/^\W*\d|\b(ft|save|attack|action|minute|hour)\b\.?|\(\W*\)?$|\.\.\.|[,:]\s*$|^\W*(?:d ?& ?d\W*)?beyond\W*…?$/i.test(t)||SCH.test(t)||labelOf(t))return;
    const b=A[i+1],on=b&&pi<2&&b.c-l.c<h*2.6&&!labelOf(b.t)&&SCH.test(b.t)?1:0;out.push({t,h,y:l.c,x:p[0].x0,on});
    const n=A[i+1];if(n&&pi===0&&n.c-l.c<h*2.4&&Math.abs(n.p[0][0].x0-p[0].x0)<h&&Math.abs(med(n.p[0].map(q=>q.y1-q.y0))-h)<h*.3){w=[...p,...n.p[0]];t=clean();if(t.length<60&&!SCH.test(t))out.push({t,h:h*1.01,y:n.c,x:p[0].x0})}})});
  for(let i=out.length;i--;)if(/^(touch|self|sight|special|unlimited)$/i.test(out[i].t)||lets(out[i].t).length<4&&out.some(o=>lets(o.t).length>3&&!/^(touch|self|sight|special|unlimited)$/i.test(o.t)))out.splice(i,1);
@@ -200,6 +200,13 @@ async function spellPage(w,file){const r=await shotWords(w,file),sb=blockOf(r),P
  // The boxes with the classes are read once more, enlarged: the reader often skips some. What both readings find counts.
  if(av){const h=av.y1-av.y0,W=Math.max(...r.words.map(o=>o.x1)),q=await r.part(0,av.y0-h*1.5,W+h,Math.min(r.H,av.y1+h*7),h),l=P.L.at(-1)||{c:av.y0,h,top:1};P.L.push({w:[],p:[],x0:0,h,top:1,c:l.c+h*3,t:'Available for: '+q.words.map(o=>o.t).join(' ')})}
  if(!P.head||!grid)return P;
+ // The heading above the grid is read once more, enlarged: a short row with small gray text below the name is easily misread as one line.
+ {const c=r.words.find(o=>labelOf(o.t)==='Level')||r.words.find(o=>/^casting$/i.test(o.t)),h=c&&c.y1-c.y0;if(c&&c.y0>h*2.5){const y=Math.max(0,c.y0-h*14),W=Math.max(...r.words.map(o=>o.x1))+h,at=async k=>{const q=await r.part(0,y,W,c.y0-h*.6,h*k),top=q.words.map(o=>({...o,x0:o.x0/q.z,x1:o.x1/q.z,y0:o.y0/q.z+y,y1:o.y1/q.z+y})),Q=readPage([...top,...r.words.filter(o=>(o.y0+o.y1)/2>=c.y0-h*.6)],r.H);return{top,N:Q.head&&lets(Q.name[0]||'').length>3?Q.name:[]}},A=await at(1),top=A.top,R=[A.N,P.name];
+  // Two readings that differ are settled by more, at other sizes: the name that is read most often wins.
+  if(lets(A.N[0]||'')!==lets(P.name[0]||''))for(const k of[.7,1.3])R.push((await at(k)).N);
+  const V=R.filter(N=>N.length),votes=N=>V.filter(M=>lets(M[0])===lets(N[0])).length+(/^[A-Z]/.test(N[0])?1:0);if(V.length){const w=V.reduce((a,b)=>votes(b)>votes(a)?b:a);P.name=[...new Set([...w,...V.flat()])]}
+  // "Conjuration • V, S, M" under the name has the components a second time.
+  const m=new RegExp('\\b(?:'+SCHOOLS+')\\W+([VSM](?:[\\s,.]*[VSM])*)(?![A-Za-z])','i').exec(linesOf(top,r.H).map(l=>l.t).join('\n')),n=t=>(String(t||'').split('(')[0].match(/[VSM]/g)||[]).length;if(m&&n(m[1])>n(P.F.Components))P.F.Components=m[1].match(/[VSM]/g).join(', ')+(/\(.*\)/.exec(P.F.Components||'')?' '+/\(.*\)/.exec(P.F.Components)[0]:'')}}
  for(const k of[1.3,.8,1.6]){if(!lack().length)break;const q=await r.again(k),Q=readPage(q.words,q.H);if(!Q.head)continue;for(const k of NEED)P.F[k]??=Q.F[k];if(lets(P.name[0]||'').length<4&&lets(Q.name[0]||'').length>3)P.name=[...Q.name,...P.name]}
  // The level stands left of the casting time, by itself. Else the row of the list above has it.
  if(!P.F.Level&&!P.F.rank){const c=r.words.find(o=>/^casting$/i.test(o.t)),h=c&&c.y1-c.y0,ord=W=>W.map(o=>field('Level',o.t)).find(t=>/^\d(st|nd|rd|th)$|^Cantrip$/.test(t));
@@ -214,5 +221,5 @@ async function shotWords(w,file){
  const area=im.naturalWidth*im.naturalHeight,fit=Math.min(1,Math.sqrt(12e6/area));let used=fit,r=await go(fit);
  // Small text reads better enlarged.
  const h=med(r.words.map(o=>o.y1-o.y0));if(h&&h<17){const z=Math.min(3,28/h,Math.sqrt(12e6/area));if(z>1.2)r=await go(used=z)}
- r.again=k=>go(Math.min(used*k,Math.sqrt(12e6/area)));r.part=(x0,y0,x1,y1,h)=>go(Math.min(4,used*34/h),{x:x0/used,y:Math.max(0,y0)/used,w:(x1-x0)/used,h:(y1-Math.max(0,y0))/used});return r}
+ r.again=k=>go(Math.min(used*k,Math.sqrt(12e6/area)));r.part=async(x0,y0,x1,y1,h)=>{const z=Math.min(4,used*34/h);return Object.assign(await go(z,{x:x0/used,y:Math.max(0,y0)/used,w:(x1-x0)/used,h:(y1-Math.max(0,y0))/used}),{z:z/used})};return r}
 return{alike,itemText,subText,palText,usesIn,lines:(w,H)=>linesOf(w,H).filter(l=>!phoneBar(l)),readPage,spellPage,shotSpells,shotWords,reader,tell,stop,dice}})();
