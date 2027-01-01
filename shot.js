@@ -26,7 +26,7 @@ function field(k,v,gap){v=v.replace(/\s+/g,' ').trim();let m;
  if(k==='Casting Time')return(m=/^(.*\b(?:action|reaction|minutes?|hours?)\b)[\s([]*(?:[A-Za-z0-9]{1,2}|[@®©&])\W*$/i.exec(v))&&!/ritual/i.test(v)?m[1]+' (Ritual)':v;
  if(k==='Level')return(m=/^\W*\D? ?(st|sl|nd|rd)\b/i.exec(v))?{s:'1st',n:'2nd',r:'3rd'}[m[1][0].toLowerCase()]:(m=/\b(\d)\s?(?:st|nd|rd|th)/i.exec(v))?m[0].replace(' ',''):/cantrip/i.test(v)?'Cantrip':v;
  if(k==='Range/Area'){m=/^\W*(self|touch|sight|unlimited|special|[\d,]+ ?(?:ft|feet|miles?)\.?)/i.exec(v);if(!m)return v;const a=/\(([\d,]+)[ -]?(ft|feet|foot|miles?)/i.exec(v);return m[1]+(a?` (${a[1]} ${/^mile/i.test(a[2])?a[2]:'ft.'} area)`:'')}
- if(k==='Components')return(m=/^\W*(?:[^\WVSM]{1,2}\W+)?([VSM](?:\s*[,.]?\s*[VSM]\b)*)(.*)$/.exec(v))?m[1].match(/[VSM]/g).join(', ')+(/\(.*\)/.exec(m[2])?' '+/\(.*\)/.exec(m[2])[0]:''):/^(?:\W{1,3}|[\\|/\W]*[VvYy][\W%]{0,3}|\\\S{0,3})$/.test(v)?'V':/[VSM]/.test(v)?v:'';
+ if(k==='Components')return(m=/^\W*(?:[^\WVSM]{1,2}\W+)?([VSM](?:[\s,.]*[VSM])*)(?![A-Za-z])(.*)$/.exec(v))?m[1].match(/[VSM]/g).join(', ')+(/\(.*\)/.exec(m[2])?' '+/\(.*\)/.exec(m[2])[0]:''):/^(?:\W{1,3}|[\\|/\W]*[VvYy]{1,2}[\W%]{0,3}|\\\S{0,3})$/.test(v)?'V':/[VSM]/.test(v)?v:'';
  if(k==='Attack/Save')return(m=/\b(STR|DEX|CON|INT|WIS|CHA)\b.*/i.exec(v))?m[0]:v;
  if(k==='School')return SCHOOLS.split('|').find(x=>v.split(' ').some(w=>alike(w,x)))||v;
  return v}
@@ -65,13 +65,14 @@ function nameAt(L,first){const out=[];
    if(!/[A-Za-z]{3}/.test(t)||t.length>60||/^\W*\d|\b(ft|save|attack|action|minute|hour)\b\.?|\(\W*\)?$|\.\.\.|[,:]\s*$|^\W*(?:d ?& ?d\W*)?beyond\W*…?$/i.test(t)||SCH.test(t)||labelOf(t))return;
    const b=A[i+1],on=b&&pi<2&&b.c-l.c<h*2.6&&!labelOf(b.t)&&SCH.test(b.t)?1:0;out.push({t,h,y:l.c,x:p[0].x0,on});
    const n=A[i+1];if(n&&pi===0&&n.c-l.c<h*2.4&&Math.abs(n.p[0][0].x0-p[0].x0)<h&&Math.abs(med(n.p[0].map(q=>q.y1-q.y0))-h)<h*.3){w=[...p,...n.p[0]];t=clean();if(t.length<60&&!SCH.test(t))out.push({t,h:h*1.01,y:n.c,x:p[0].x0})}})});
+ for(let i=out.length;i--;)if(/^(touch|self|sight|special|unlimited)$/i.test(out[i].t)||lets(out[i].t).length<4&&out.some(o=>lets(o.t).length>3&&!/^(touch|self|sight|special|unlimited)$/i.test(o.t)))out.splice(i,1);
  const top=Math.max(0,...out.map(o=>o.h));for(const o of out)if(/…$/.test(o.t))o.on=o.h>top*.82&&lets(o.t).length>4?1:0;return out.sort((a,b)=>(b.on||0)-(a.on||0)||(b.h>top*.82)-(a.h>top*.82)||b.h-a.h>top*.18&&1||b.y-a.y>top&&1||a.x-b.x).map(o=>o.t)}
 // Where the second picture carries on from the first: the longest run of lines that both show.
 function overlap(A,B){let best=null;for(let i=0;i<A.length;i++)for(let j=0;j<B.length;j++){let n=0,s=0;while(A[i+n]&&B[j+n]&&alike(A[i+n].t,B[j+n].t)){s+=lets(A[i+n].t).length;n++}if(s>=14&&(!best||s>best.s))best={i:i+n,j:j+n,s,n}}return best}
 function bodyOf(L){
  const P=[];let end=L.findIndex(l=>END.test(l.t));if(end<0)end=L.length;const B=L.slice(0,end),step=(l,i)=>l.first?0:l.from?l.c-l.from.c:l.c-B[i-1].c,gaps=B.slice(1).map((l,i)=>step(l,i+1)).filter(g=>g>0),up=[...gaps].sort((a,b)=>a-b),mid=up[Math.floor(up.length*.3)]||0,pitch=up.length&&up.length<8&&up[0]*1.35<mid&&up[0]>med(B.map(l=>l.h))*1.2?up[0]:mid;
- B.forEach((l,i)=>{const t=l.t.replace(/\s+/g,' ').trim();if(!/[A-Za-z0-9]{2}/.test(t))return;const p=B[i-1],b=/^\W{0,2}(Using a Higher|At Higher Level|Cantrip Upgrade)/i.test(t);
-  if(!P.length||b||i&&step(l,i)>pitch*1.25)P.push(t);else P[P.length-1]+=(/[a-z]-$/.test(P.at(-1))?'':' ')+t});
+ B.forEach((l,i)=>{const dot=/^\s*(?:[«»•◦·]|[¢©e*-](?=\s+[A-Z][a-z]+ [a-z]))\s+(?=[A-Z])/,t=l.t.replace(dot,'• ').replace(/\s+/g,' ').trim();if(!/[A-Za-z0-9]{2}/.test(t))return;const p=B[i-1],b=/^\W{0,2}(Using a Higher|At Higher Level|Cantrip Upgrade)/i.test(t);
+  if(!P.length||b||/^• /.test(t)||i&&step(l,i)>pitch*1.25)P.push(t);else P[P.length-1]+=(/[a-z]-$/.test(P.at(-1))?'':' ')+t});
  return[...P.flatMap(p=>{const m=/^(.*\S)\s+(\*\s?-\s?\(.{3,200}\)\W*)$/.exec(p);return m?[m[1],m[2]]:[p]}).map(p=>{const m=/^\W{0,4}\((.{3,200})\)\W*$/.exec(p);return m?`* - (${m[1]})`:dice(p)}),...(end<L.length?['Tags: '+L.slice(end).map(l=>l.t.replace(/\s+/g,' ')).join(' ')]:[])]}
 // All the pictures: a heading starts a spell, and a picture with no heading carries one on. Known names repair a misread one.
 function shotSpells(pages,known=[],level=()=>undefined){
@@ -174,14 +175,29 @@ function reader(){
   if(!window.Tesseract)await new Promise((ok,no)=>{const s=document.createElement('script');s.src=at+'tesseract.min.js';s.onload=ok;s.onerror=no;document.head.append(s)});
   const w=await Tesseract.createWorker('eng',1,{workerPath:at+'worker.min.js',corePath:at+'tesseract-core-simd-lstm.wasm.js',langPath:at,workerBlobURL:false,cacheMethod:'none',logger:m=>heard?.(m),errorHandler:()=>{}});
   await w.setParameters({tessedit_pageseg_mode:'3'});return w})().catch(e=>{engine=null;throw e})}
+// The ritual symbol is solid and small, and the reader often skips it. So the picture itself is looked at, right after the casting time under its label.
+function bookMark(W,x,c){for(const a of W){if(!/^(?:action|reaction|minutes?|hours?)$/i.test(a.t))continue;const h=a.y1-a.y0,near=(u,v)=>Math.abs((u.y0+u.y1)/2-(v.y0+v.y1)/2)<h*.6,one=W.find(o=>/^[\dIl|]{1,2}$/.test(o.t)&&near(o,a)&&o.x0<a.x0&&a.x0-o.x1<h*6);
+  if(!one||!W.some(o=>/^casting$/i.test(o.t)&&Math.abs(o.x0-one.x0)<h*1.2&&a.y0-o.y1>0&&a.y0-o.y1<h*4))continue;
+  const X=Math.round(a.x1+h*.25),Y=Math.round(a.y0-h*.2),w=Math.round(h*2),t=Math.round(h*1.5);if(X+w>c.width||Y<0||Y+t>c.height||W.some(o=>near(o,a)&&o.x1>X&&o.x0<X+w))continue;
+  const d=x.getImageData(X,Y,w,t).data,L=[];for(let i=0;i<d.length;i+=4)L.push(d[i]*.3+d[i+1]*.59+d[i+2]*.11);const bg=med(L),ink=L.filter(v=>Math.abs(v-bg)>90).length;
+  if(ink>h*h*.22){W.push({t:'®',x0:X,x1:X+Math.round(h),y0:a.y0,y1:a.y1});return}}}
+// One picture of a spell. What is missing at first is looked for again at other sizes, because the reader can skip a whole label.
+const NEED=['Level','Casting Time','Range/Area','Components','Duration'];
+async function spellPage(w,file){const r=await shotWords(w,file),P=readPage(r.words,r.H),grid=Object.keys(P.F).filter(k=>GRID.some(([g])=>g===k)).length>2,lack=()=>[...NEED.filter(k=>!P.F[k]&&!(k==='Level'&&P.F.rank)),...(lets(P.name[0]||'').length<4?['name']:[])];
+ if(!P.head||!grid)return P;
+ for(const k of[1.3,.8,1.6]){if(!lack().length)break;const q=await r.again(k),Q=readPage(q.words,q.H);if(!Q.head)continue;for(const k of NEED)P.F[k]??=Q.F[k];if(lets(P.name[0]||'').length<4&&lets(Q.name[0]||'').length>3)P.name=[...Q.name,...P.name]}
+ // The level stands left of the casting time, by itself. Else the row of the list above has it.
+ if(!P.F.Level&&!P.F.rank){const c=r.words.find(o=>/^casting$/i.test(o.t)),h=c&&c.y1-c.y0,ord=W=>W.map(o=>field('Level',o.t)).find(t=>/^\d(st|nd|rd|th)$|^Cantrip$/.test(t));
+  if(c&&c.x0>h*3)P.F.Level=ord((await r.part(0,c.y0-h,c.x0-h*.5,c.y0+h*4,h)).words)||ord(r.words.filter(o=>o.y1<c.y0&&/^(\d(st|nd|rd|th)|cantrip)$/i.test(o.t)))}
+ for(const k of NEED)if(P.F[k]===undefined)delete P.F[k];return P}
 async function shotWords(w,file){
  const url=URL.createObjectURL(file),im=new Image();
  try{im.src=url;await im.decode()}catch{throw Object.assign(Error(),{friendly:'One of these files could not be opened as a picture.'})}finally{URL.revokeObjectURL(url)}
- const go=async z=>{const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*z);c.height=Math.round(im.naturalHeight*z);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
-  const d=(await w.recognize(c,{},{text:false,blocks:true})).data,H=c.height;c.width=c.height=0;
-  return{H,words:(d.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines.flatMap(l=>l.words))).map(o=>({t:o.text,x0:o.bbox.x0,y0:o.bbox.y0,x1:o.bbox.x1,y1:o.bbox.y1}))}};
- const area=im.naturalWidth*im.naturalHeight,fit=Math.min(1,Math.sqrt(12e6/area));let r=await go(fit);
+ const go=async(z,B={x:0,y:0,w:im.naturalWidth,h:im.naturalHeight})=>{const c=document.createElement('canvas');c.width=Math.round(B.w*z);c.height=Math.round(B.h*z);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,B.x,B.y,B.w,B.h,0,0,c.width,c.height);
+  const d=(await w.recognize(c,{},{text:false,blocks:true})).data,H=c.height,words=(d.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines.flatMap(l=>l.words))).map(o=>({t:o.text,x0:o.bbox.x0,y0:o.bbox.y0,x1:o.bbox.x1,y1:o.bbox.y1}));
+  bookMark(words,x,c);c.width=c.height=0;return{H,words}};
+ const area=im.naturalWidth*im.naturalHeight,fit=Math.min(1,Math.sqrt(12e6/area));let used=fit,r=await go(fit);
  // Small text reads better enlarged.
- const h=med(r.words.map(o=>o.y1-o.y0));if(h&&h<17){const z=Math.min(3,28/h,Math.sqrt(12e6/area));if(z>1.2)r=await go(z)}
- return r}
-return{alike,itemText,subText,palText,usesIn,lines:(w,H)=>linesOf(w,H).filter(l=>!phoneBar(l)),readPage,shotSpells,shotWords,reader,tell,stop,dice}})();
+ const h=med(r.words.map(o=>o.y1-o.y0));if(h&&h<17){const z=Math.min(3,28/h,Math.sqrt(12e6/area));if(z>1.2)r=await go(used=z)}
+ r.again=k=>go(Math.min(used*k,Math.sqrt(12e6/area)));r.part=(x0,y0,x1,y1,h)=>go(Math.min(4,used*34/h),{x:x0/used,y:Math.max(0,y0)/used,w:(x1-x0)/used,h:(y1-Math.max(0,y0))/used});return r}
+return{alike,itemText,subText,palText,usesIn,lines:(w,H)=>linesOf(w,H).filter(l=>!phoneBar(l)),readPage,spellPage,shotSpells,shotWords,reader,tell,stop,dice}})();

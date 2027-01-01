@@ -1082,7 +1082,7 @@ async function readShots(v,files){
  try{
   const w=await SHOT.reader();if(!on())return;
   for(let i=0;i<files.length;i++){const t=files.length>1?`Reading picture ${i+1} of ${files.length}`:'Reading the picture';say1(t+'…');SHOT.tell(m=>{if(m.status==='recognizing text')say1(`${t}, ${Math.round(m.progress*100)}%`)});
-   const r=await SHOT.shotWords(w,files[i]);if(!on())return;pages.push(SHOT.readPage(r.words,r.H))}
+   const P=await SHOT.spellPage(w,files[i]);if(!on())return;pages.push(P)}
   const want=v.pfor,known=[...st.lib,...SP].map(s=>s.n),{lost,spells}=SHOT.shotSpells(pages,known,n=>(findSpell(n,st.lib)||findSpell(n,SP))?.l),good=[],c=chooseState(v).c;v.pfor='';
   for(const s of spells){const q=s.q,name=s.name||'A spell';
    if(q.err){no.push(`${name} could not be read. Try a picture that shows its name, level and casting time.`);continue}

@@ -35,7 +35,7 @@ function readSpell(raw){
  const parts=body.join('\n').split(HIGHER),text=parts[0].trim(),up=parts.slice(1).join(' ').trim();
  const clean=v=>(v||'').replace(/\s*\*+/g,'').trim(),flat=text.replace(/\n+/g,' '),hi=up.replace(/\n+/g,' ');
  const l=F.level;if(l===undefined)note.push('The level was not found.');
- let k=clean(F.components);if(mat&&/M$/.test(k))k+=` (${mat})`;
+ let k=clean(F.components);if(mat){if(k&&!/M\b/.test(k))k+=', M';if(/M$/.test(k))k+=` (${mat})`}
  let d=clean(F.duration);const con=/concentration/i.test(d);if(con&&!/up to/i.test(d))d='Concentration, up to '+d.replace(/concentration,?\s*/i,'').toLowerCase();
  if(d&&!con&&!/instant/i.test(d)&&F.school&&'attack/save'in F)note.push('Check Concentration: a copy from a web page can lose its symbol.');
  const ct=clean(F['casting time']),rit=F.rit||/ritual/i.test(ct)?1:0;
