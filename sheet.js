@@ -18,6 +18,7 @@ const ARMOR=[[/half[ -]?plate/,'medium',15],[/breast ?plate/,'medium',14],[/dwar
 function armorOf(n){const s=n.toLowerCase(),b=+(/\+\s?([123])\b/.exec(s)||[])[1]||0;
  if(/^(potion|spell scroll|scroll|oil)\b/.test(s))return null;
  if(/\b(ring|cloak) of protection\b/.test(s))return{t:'plus',v:1};
+ if(/\brobe of the arch ?magi\b/.test(s))return{t:'base',v:15};
  for(const[r,t,v]of ARMOR)if(r.test(s))return{t,v:v+b};
  return/(^|[^\w-])shield($|[^\w-])/.test(s)&&!/ring|brooch|rune/.test(s)?{t:'shield',v:2+b}:null}
 // 1 or 0 when the free rules or the item's own text say so, otherwise unknown.
@@ -29,7 +30,9 @@ const gearId=o=>o.o||o.n,itemBy=(c,id)=>c.sh.eq.find(o=>gearId(o)===id);
 // An item gives its benefits only while it is equipped, and attuned if it has to be.
 // Spells that change the caster's own numbers while they last.
 const armored=c=>c.sh.eq.some(o=>o.w&&isArmor(o));
-const SPELLFX={'Shield of Faith':()=>[['add',2,'ac']],Shield:()=>[['add',5,'ac']],Haste:()=>[['add',2,'ac'],['adv',0,'save:Dexterity']],Barkskin:()=>[['min',17,'ac']],'Mage Armor':c=>armored(c)?[]:[['add',3,'ac']]};
+// Clothing that is not armor but sets the AC, such as a Robe of the Archmagi: it takes the place of the 10, and only without armor.
+const robeOf=c=>armored(c)?undefined:c.sh.eq.filter(o=>o.w&&o.ac?.t==='base'&&!itemWhy(o)&&o.ac.v>10).sort((a,b)=>b.ac.v-a.ac.v)[0];
+const SPELLFX={'Shield of Faith':()=>[['add',2,'ac']],Shield:()=>[['add',5,'ac']],Haste:()=>[['add',2,'ac'],['adv',0,'save:Dexterity']],Barkskin:()=>[['min',17,'ac']],'Mage Armor':c=>{const v=armored(c)?0:13-(robeOf(c)?.ac.v||10);return v>0?[['add',v,'ac']]:[]}};
 const fxOf=c=>[...c.con,...c.tk.on].filter(x=>Object.hasOwn(SPELLFX,x.n)),fxMods=c=>fxOf(c).filter(x=>!x.off).flatMap(x=>SPELLFX[x.n](c).map(([op,v,k])=>({n:x.n,op,v,to:[k],on:1})));
 const allMods=c=>[...c.mods,...fxMods(c)];
 const itemWhy=o=>!o?'not in your gear':!o.w?'not equipped':o.ra===1&&!o.at?'not attuned':'';
@@ -38,7 +41,8 @@ const live=(c,m)=>!why(c,m);
 // AC from what is worn, line by line. Without armor it is 10 + Dexterity.
 function gearAc(c,ab=abilNow(c)){const W=c.sh.eq.filter(o=>o.w&&o.ac),top=L=>L.sort((a,b)=>b.ac.v-a.ac.v)[0],dex=ab.Dexterity||0,A=top(W.filter(isArmor)),H=top(W.filter(o=>o.ac.t==='shield')),L=[];
  if(A){L.push([A.n,A.ac.v]);const m=A.ac.t==='light'?dex:A.ac.t==='medium'?Math.min(2,dex):0;if(m)L.push(['Dexterity'+(A.ac.t==='medium'&&dex>2?', at most 2 in medium armor':''),m])}
- else{L.push(['No armor',10]);if(dex)L.push(['Dexterity',dex])}
+ else{const R=robeOf(c);L.push(R?[R.n,R.ac.v]:['No armor',10]);if(dex)L.push(['Dexterity',dex])}
+ for(const o of W)if(o.ac.t==='base'&&o!==(A?0:robeOf(c)))L.push([`${o.n}, ${itemWhy(o)||(A?'not with armor':'another item is better')}`,0]);
  if(H){const off=itemWhy(H);L.push([H.n+(off?`, ${off}`:''),off?Math.min(2,H.ac.v):H.ac.v])}
  for(const o of W)if(o.ac.t==='plus'){const off=itemWhy(o);L.push([o.n+(off?`, ${off}`:''),off?0:o.ac.v])}
  return{v:L.reduce((t,x)=>t+x[1],0),L}}
@@ -100,12 +104,16 @@ function readCharges(t){const out=[];for(const x of String(t||'').split(/[\n;]/)
  if(!m||b<a||b>99||b-a>8)return{err:x};out.push([m[1].trim(),a,b,...(m[4]?[+m[4]]:[])])}return{L:out}}
 // One suit of armor and one shield at a time.
 function wear(c,o){o.w=1;for(const x of c.sh.eq)if(x!==o&&x.w&&(isArmor(o)&&isArmor(x)||o.ac?.t==='shield'&&x.ac?.t==='shield'))x.w=0}
+// Clothing with an AC was not known to older versions. The sheet's own AC counted it, so for an imported robe only the explanation changes.
+function robes(c){const s=c.sh;if(s.rb)return;s.rb=1;let imp;try{imp=JSON.parse(c.imp).sh}catch{}
+ for(const o of s.eq){if(o.ac||o.w===undefined)continue;const a=armorOf(o.n);if(a?.t!=='base')continue;const was=gearAc(c,c.abil).v;o.ac=a;if(!imp?.eq.some(x=>gearId(x)===gearId(o))||s.acg===undefined||robeOf(c)!==o)continue;
+  const now=gearAc(c,c.abil).v;s.acg=imp.val?.ac===s.val.ac?now:s.acg+now-was}}
 // First look at items that have no equipped mark yet: attuned ones, weapons on the attack list, and the best armor and shield the sheet's AC allows.
 function setGear(c){const s=c.sh,E=s.eq,N=E.filter(o=>o.w===undefined),low=t=>t.toLowerCase().replace(/[^a-z]/g,''),like=(a,b)=>{a=low(a);b=low(b);return a===b||a.length>5&&b.length>5&&(a.startsWith(b)||b.startsWith(a))};
  for(const m of[...c.mods,...c.defs])if(m.it===undefined){const o=E.find(o=>o.n===m.n);m.it=o?gearId(o):''}
  for(const o of N){if(o.ra===undefined)o.ra=o.at?1:needsAttune(o);if(o.ra===undefined)delete o.ra;if(!o.ac)o.ac=armorOf(o.n);if(!o.ac)delete o.ac;
   o.w=o.at||!isArmor(o)&&o.ac?.t!=='shield'&&([...c.mods,...c.defs].some(m=>m.it===gearId(o))||s.atk.some(a=>like(a.n,o.n))||c.gear.some(g=>like(g.k,o.n)))?1:0}
- for(const f of[isArmor,o=>o.ac?.t==='shield']){const L=N.filter(f).sort((a,b)=>(b.at||0)-(a.at||0)||b.ac.v-a.ac.v);for(const o of L)o.w=0;if(E.some(o=>o.w&&f(o)))continue;
+ for(const f of[isArmor,o=>o.ac?.t==='shield']){const robe=f===isArmor&&robeOf(c),L=N.filter(f).filter(o=>!robe||o.at).sort((a,b)=>(b.at||0)-(a.at||0)||b.ac.v-a.ac.v);for(const o of L)o.w=0;if(E.some(o=>o.w&&f(o)))continue;
   for(const o of L){o.w=1;if(o.at||s.val.ac===undefined||gearAc(c).v<=s.val.ac)break;o.w=0}}
  if(s.val.ac!==undefined&&s.acg===undefined)s.acg=gearAc(c,c.abil).v;
  if(s.at&&!s.svg){let e=s.eq;try{if(c.imp)e=JSON.parse(c.imp).sh.eq}catch{}s.svg=inSheet(e)}}
