@@ -1,6 +1,6 @@
 // Companions: pets and summons. The stat block is plain text, so one from the SRD, a picture or typing is all read the same way.
 let BEASTS=[];
-const PSEC=/^(traits|actions|bonus actions|reactions|legendary actions)\s*:?$/i,PROW=/^(Skills|Saving Throws|(?:Damage |Condition )?(?:Vulnerabilities|Resistances|Immunities)|Gear|Senses|Languages|CR|Challenge)\b:?\s+(.+)$/,
+const PSEC=/^(traits|actions|bonus actions|reactions|legendary actions|mythic actions)\s*:?$/i,PROW=/^(Skills|Saving Throws|(?:Damage |Condition )?(?:Vulnerabilities|Resistances|Immunities)|Gear|Senses|Languages|CR|Challenge)\b:?\s+(.+)$/,
  PSMALL=/^(a|an|and|at|by|for|from|in|into|of|on|or|the|to|with|without|as|per|if)$/;
 // "Lightning Breath (Recharge 5–6). Dexterity Saving Throw…": the name is a few words in capitals, up to the first full stop.
 function palEntry(l){const m=/^([A-Z0-9][^.:!?;]{1,70}?)(\s*\([^)]*\))?[.](?=\s|$)\s*/.exec(l);if(!m)return null;const W=m[1].trim().split(/\s+/);
@@ -44,20 +44,31 @@ const onlyIn=t=>t.split(';').pop().split(/,|\band\b|\bor\b/).map(x=>x.trim()).fi
 function sbForms(t,say=''){const F=[],add=x=>{if(!F.some(y=>y.toLowerCase()===x.toLowerCase()))F.push(x)};
  const m=/\bchoose(?: [a-z' ]+:?)? ((?:[A-Z]\w*(?: [A-Z]\w*)*(?:, or |, | or )){1,6}[A-Z]\w*(?: [A-Z]\w*)*)/.exec(String(say).replace(/<[^>]*>/g,' '));if(m)m[1].split(/, or |, | or /).forEach(add);
  const G=[...String(t).matchAll(/\(([^()]*?)\s+only\b[^()]*\)/gi)].flatMap(m=>onlyIn(m[1]));if(!G.every(x=>F.some(y=>y.toLowerCase()===x.toLowerCase())))F.length=0;G.forEach(add);return F.length>1?F:[]}
+// Words that stand for the player's own numbers: lv is the level in the class it belongs to (or in all), pb the Proficiency Bonus, ab the ability modifiers.
+const SBN={two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10},SBLV="your (?:[A-Z][a-z]+ )?level\\b(?! (?:spell|slot))";
+function sbOwn(t,{lv,pb,ab}){const A='Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma',val=w=>/^prof/i.test(w)?pb:ab?.[w[0].toUpperCase()+w.slice(1).toLowerCase()],P='(Proficiency Bonus|(?:'+A+') modifier)';
+ if(lv)t=t.replace(new RegExp('\\b(two|three|four|five|six|seven|eight|nine|ten|\\d+) times '+SBLV,'gi'),(m,n)=>(SBN[n.toLowerCase()]||+n)*lv).replace(new RegExp('\\bhalf '+SBLV+'(?: \\(round(?:ed)? down\\))?','gi'),lv>>1).replace(new RegExp('^((?:HP|AC)\\b.*?)'+SBLV,'gim'),(m,a)=>a+lv);
+ // "1d8 + 2 plus your Wisdom modifier" becomes one sum.
+ return t.replace(new RegExp('([+-]?(?:\\d+d\\d+|\\d+)(?:\\s*\\+\\s*(?:\\d+d\\d+|\\d+))*)\\s*(?:\\+|plus)\\s*your '+P,'gi'),(m,a,w)=>{const v=val(w.replace(/ modifier$/i,''));if(v===undefined)return m;const s=/^[+-]/.test(a),L=a.split('+').map(x=>x.trim()).filter(Boolean),D=L.filter(x=>/d/.test(x)),n=L.filter(x=>!/d/.test(x)).reduce((x,y)=>x+ +y,0)+v;return s?(n<0?'-'+-n:'+'+n):D.length?D.join(' + ')+(n>0?' + '+n:n<0?' - '+-n:''):String(n)})
+  .replace(new RegExp('(^|[^+\\w] ?)your Proficiency Bonus \\+ (\\d+)(?= to hit)','gi'),(m,a,n)=>pb?a+'+'+(pb+ +n):m).replace(new RegExp('^((?:HP|AC)\\b.*?)your '+P,'gim'),(m,a,w)=>a+(val(w.replace(/ modifier$/i,''))??'your '+w))}
+// What a block needs to be worked out: the spell's level, or the player's own numbers.
+const sbSpell=t=>/spell'?s level|level of the spell|spell (?:slot )?level/i.test(t),sbMine=t=>new RegExp(SBLV,'i').test(t)||/your (?:Proficiency Bonus|\w+ modifier|spell attack modifier|spell save DC)/i.test(t);
 // One form at one level, with the caster's own numbers in it.
-function sbAt(t,F,{q,atk,dc,l=1,va}){const o=sbRead(String(t).replace(/the level of the spell/gi,"the spell's level")),ONLY=/\s*\(([^()]*?)\s+only\)/i,has=w=>onlyIn(w).some(x=>x.toLowerCase()===String(va).toLowerCase());
+function sbAt(t,F,{q,atk,dc,l=1,va,...me}){const o=sbRead(sbOwn(String(t).replace(/[’‘]/g,"'").replace(/\s*\([^()]*Hit Dice[^()]*\)/gi,''),me).replace(/the level of the spell/gi,"the spell's level")),ONLY=/\s*\(([^()]*?)\s+only\)/i,has=w=>onlyIn(w).some(x=>x.toLowerCase()===String(va).toLowerCase());
  const one=x=>{const m=ONLY.exec(x);if(!m||!onlyIn(m[1]).length)return x;if(!has(m[1]))return null;const r=m[1].includes(';')?m[1].split(';').slice(0,-1).join(';').trim():'';return x.replace(ONLY,r?` (${r})`:'')};
- const num=x=>{x=x.replace(/(\d+)\s*\(([^()]*?)\s+only\)/gi,(m,n,w)=>has(w)||!onlyIn(w).length?n:'').replace(/\((?![^)]*spell)[^)]*\)/g,'').replace(/(\d+) (?:for each|per) (?:spell )?(?:slot )?level(?: above (\d+))?/gi,(m,n,a)=>n*Math.max(0,q-(a||0))).replace(/(?:the )?spell'?s level/gi,q);return(x.match(/\d+/g)||[]).reduce((a,b)=>a+ +b,0)};
+ const num=x=>{x=x.replace(/(\d+)\s*\(([^()]*?)\s+only\)/gi,(m,n,w)=>has(w)||!onlyIn(w).length?n:'').replace(/\((?![^)]*spell)[^)]*\)/g,'').replace(/(\d+) (?:for each|per) (?:spell )?(?:slot )?level(?: above (\d+))?/gi,(m,n,a)=>n*Math.max(0,q-(a||0))).replace(/(?:the )?spell'?s level/gi,q);return(x.match(/-?\d+/g)||[]).reduce((a,b)=>a+ +b,0)};
  const sum=x=>x.replace(/((?:\d+d\d+|\d+)(?:\s*\+\s*\d+)*)\s*(?:\+|plus)\s*the spell'?s level/gi,(m,a)=>{const P=a.split('+').map(y=>y.trim()),D=P.filter(y=>/d/.test(y)),n=P.filter(y=>!/d/.test(y)).reduce((a,b)=>a+ +b,0)+q;return[...D,n].join(' + ')})
-  .replace(/Bonus equals your spell attack modifier/gi,PS(atk)).replace(/\+?\s*your spell attack modifier/gi,' '+PS(atk)).replace(/(?:DC equals |DC |equal to )?your spell save DC/gi,'DC '+dc)
+  .replace(/Bonus equals your spell attack modifier/gi,PS(atk)).replace(/\+?\s*your spell attack modifier/gi,' '+PS(atk)).replace(/saving throw against your spell save DC/gi,'saving throw against DC '+dc).replace(/(?:DC equals |DC |equal to )?your spell save DC/gi,'DC '+dc)
   .replace(/a number of ((?:[\w'-]+ ){0,4}\w+?)s equal to half (?:this|the) spell'?s level(?: \(round(?:ed)? down\))?/gi,(m,w)=>{const n=Math.max(1,q>>1);return`${n} ${w}${n>1?'s':''}`}).replace(/half (?:this|the) spell'?s level(?: \(round(?:ed)? down\))?/gi,q>>1).replace(/(?:this|the) spell'?s level/gi,q);
- const X=[];for(let x of o.x.split('\n')){if(PROW.test(x)){const m=PROW.exec(x),P=m[2].split(SBCUT).map(one).filter(Boolean);if(P.length)X.push(m[1]+' '+(ONLY.test(x)?P.join(', '):m[2]));continue}
+ // "Cold (Water only) or Fire (Ember only) damage": the word for this form.
+ const word=x=>x.replace(/[A-Z]\w+ \([^()]+ only\)(?:(?:, or |, | or )[A-Z]\w+ \([^()]+ only\))+/gi,m=>{const L=[...m.matchAll(/([A-Z]\w+) \(([^()]+) only\)/gi)];return(L.find(y=>has(y[2]))||[0,m])[1]});
+ const X=[];for(let x of o.x.split('\n')){if(PROW.test(x)){const m=PROW.exec(x),P=m[2].split(/;\s*(?![^()]*\))/).flatMap(y=>(y.match(/\bonly\)/gi)||[]).length===1&&/ and [^,]*\bonly\)$/i.test(y)?[y]:y.split(SBCUT)).map(one).filter(Boolean);if(P.length)X.push(m[1]+' '+(ONLY.test(x)?P.join(', '):m[2]));continue}
   const e=palEntry(x);if(e){const k=ONLY.exec(e.n);if(k&&onlyIn(k[1]).length){if(!has(k[1]))continue;const r=(/\(([^()]*?)[;,]?\s*[^();,]*only\)/i.exec(e.n)||[])[1]||'';x=e.n.replace(ONLY,r.trim()?` (${r.trim()})`:'')+'. '+e.x}else if(F.some(f=>f===e.n)&&e.n!==va)continue}
-  X.push(sum(x))}
+  X.push(sum(va?word(x):x))}
  const S=X.filter((x,i)=>!PSEC.test(x)||X[i+1]&&!PSEC.test(X[i+1]));
- return{n:o.n,m:o.m,ac:num(o.ac)||10,hp:num(o.hp)||1,sp:o.sp.split(SBCUT).map(one).filter(Boolean).join(', '),ini:o.ini,x:S.join('\n'),...(va?{k:va}:{})}}
+ return{n:o.n,m:o.m,ac:num(o.ac)||10,hp:num(o.hp)||1,hd:(/^\d+ \((\d+d\d+[^()]*)\)$/.exec(o.hp)||[])[1]||'',sp:o.sp.split(SBCUT).map(one).filter(Boolean).join(', '),ini:o.ini,x:S.join('\n'),...(va?{k:va}:{})}}
 // A backup is a file, so everything in it is checked.
 function cleanPals(L){const T=(v,n)=>typeof v==='string'?v.slice(0,n):'',N=(v,a,b,z)=>Number.isFinite(+v)&&v!==null&&v!==''?Math.max(a,Math.min(b,Math.trunc(+v))):z,C=COND.map(x=>x[0]);
- return(Array.isArray(L)?L:[]).slice(0,60).filter(p=>p&&typeof p.n==='string'&&p.n).map((p,i)=>{const hp=N(p.hp,1,9999,1);return{id:i+1,n:T(p.n,60),k:T(p.k,60),m:T(p.m,120),ac:N(p.ac,0,99,10),hp,hd:T(p.hd,40),sp:T(p.sp,200),ini:T(p.ini,40),x:T(p.x,30000),...(typeof p.s==='string'&&p.s?{s:T(p.s,200),...(p.w?{w:1}:{})}:{}),
+ return(Array.isArray(L)?L:[]).slice(0,60).filter(p=>p&&typeof p.n==='string'&&p.n).map((p,i)=>{const hp=N(p.hp,1,9999,1);return{id:i+1,n:T(p.n,60),k:T(p.k,60),m:T(p.m,120),ac:N(p.ac,0,99,10),hp,hd:T(p.hd,40),sp:T(p.sp,200),ini:T(p.ini,40),x:T(p.x,30000),...(typeof p.s==='string'&&p.s?{s:T(p.s,200),...(p.w?{w:1}:{})}:{}),...(p.by&&typeof p.by.n==='string'&&p.by.n?{by:{n:T(p.by.n,60),...(typeof p.by.va==='string'?{va:T(p.by.va,60)}:{})}}:{}),
   M:(Array.isArray(p.M)&&p.M.length?p.M:[{}]).slice(0,30).map(o=>({h:N(o?.h,0,hp,hp),c:(Array.isArray(o?.c)?o.c:[]).filter(x=>C.includes(x)),u:Object.fromEntries(Object.entries(o?.u&&typeof o.u==='object'?o.u:{}).slice(0,40).map(([k,n])=>[T(k,100),N(n,0,20,0)]))}))}})}
-if(typeof module!=='undefined')module.exports={palRead,palUses,palEntry,sbRead,sbForms,sbAt};
+if(typeof module!=='undefined')module.exports={palRead,palUses,palEntry,sbRead,sbForms,sbAt,sbOwn,sbSpell,sbMine};
