@@ -244,6 +244,12 @@ async function spellPage(w,file){const r=await shotWords(w,file),sb=await fillSc
  if(!P.F.Level&&!P.F.rank){const c=r.words.find(o=>/^casting$/i.test(o.t)),h=c&&c.y1-c.y0,ord=W=>W.map(o=>field('Level',o.t)).find(t=>/^\d(st|nd|rd|th)$|^Cantrip$/.test(t));
   if(c&&c.x0>h*3)P.F.Level=ord((await r.part(0,c.y0-h,c.x0-h*.5,c.y0+h*4,h)).words)||ord(r.words.filter(o=>o.y1<c.y0&&/^(\d(st|nd|rd|th)|cantrip)$/i.test(o.t)))}
  for(const k of NEED)if(P.F[k]===undefined)delete P.F[k];return P}
+// The reader sometimes cuts a word in two and gives the letters at the cut twice: "Minut" and "inute".
+function whole1(W){for(let i=0;i<W.length;i++){const a=W[i],h=a.y1-a.y0;if(!/[A-Za-z]$/.test(a.t))continue;
+  const k=W.findIndex(b=>b!==a&&/^[a-z]/.test(b.t)&&Math.abs(a.y0+a.y1-b.y0-b.y1)<h&&b.x0>a.x0&&b.x1>a.x1&&(b.x0<a.x1?same(a.t,b.t):/^[B-HJ-Z]$/.test(a.t)&&b.x0-a.x1<h*.2));if(k<0)continue;
+  const b=W[k];a.t+=b.t.slice(b.x0<a.x1?same(a.t,b.t):0);a.x1=b.x1;a.y0=Math.min(a.y0,b.y0);a.y1=Math.max(a.y1,b.y1);W.splice(k,1);i=Math.max(-1,i-2)}}
+// How many letters at the end of one are also the start of the other.
+const same=(a,b)=>{let n=Math.min(a.length,b.length);while(n&&a.slice(-n)!==b.slice(0,n))n--;return n};
 async function shotWords(w,file){
  const url=URL.createObjectURL(file),im=new Image();
  try{im.src=url;await im.decode()}catch{throw Object.assign(Error(),{friendly:'One of these files could not be opened as a picture.'})}finally{URL.revokeObjectURL(url)}
@@ -251,7 +257,7 @@ async function shotWords(w,file){
   // A small table on colored stripes is taken for a drawing. In black and white, and read as one block, it is text.
   if(plain){const I=x.getImageData(0,0,c.width,c.height),d=I.data,Y=i=>d[i]*.3+d[i+1]*.59+d[i+2]*.11,S=[];for(let i=0;i<d.length;i+=400)S.push(Y(i));const bg=med(S);for(let i=0;i<d.length;i+=4)d[i]=d[i+1]=d[i+2]=Math.abs(Y(i)-bg)>95?0:255;x.putImageData(I,0,0);await w.setParameters({tessedit_pageseg_mode:'6'})}
   let d;try{d=(await w.recognize(c,{},{text:false,blocks:true})).data}finally{if(plain)await w.setParameters({tessedit_pageseg_mode:'3'})}const H=c.height,words=(d.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines.flatMap(l=>l.words))).map(o=>({t:o.text,x0:o.bbox.x0,y0:o.bbox.y0,x1:o.bbox.x1,y1:o.bbox.y1}));
-  bookMark(words,x,c);c.width=c.height=0;return{H,words}};
+  whole1(words);bookMark(words,x,c);c.width=c.height=0;return{H,words}};
  const area=im.naturalWidth*im.naturalHeight,fit=Math.min(1,Math.sqrt(12e6/area));let used=fit,r=await go(fit);
  // Small text reads better enlarged.
  const h=med(r.words.map(o=>o.y1-o.y0));if(h&&h<17){const z=Math.min(3,28/h,Math.sqrt(12e6/area));if(z>1.2)r=await go(used=z)}
