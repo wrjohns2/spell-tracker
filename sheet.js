@@ -32,7 +32,9 @@ const gearId=o=>o.o||o.n,itemBy=(c,id)=>c.sh.eq.find(o=>gearId(o)===id);
 const armored=c=>c.sh.eq.some(o=>o.w&&isArmor(o));
 // Clothing that is not armor but sets the AC, such as a Robe of the Archmagi: it takes the place of the 10, and only without armor.
 const robeOf=c=>armored(c)?undefined:c.sh.eq.filter(o=>o.w&&o.ac?.t==='base'&&!itemWhy(o)&&o.ac.v>10).sort((a,b)=>b.ac.v-a.ac.v)[0];
-const SPELLFX={'Shield of Faith':()=>[['add',2,'ac']],Shield:()=>[['add',5,'ac']],Haste:()=>[['add',2,'ac'],['adv',0,'save:Dexterity']],Barkskin:()=>[['min',17,'ac']],'Mage Armor':c=>{const v=armored(c)?0:13-(robeOf(c)?.ac.v||10);return v>0?[['add',v,'ac']]:[]}};
+// A class feature that gives an AC without armor (c.b.ud, set when levels are picked in the app): its name and what it adds to 10 + Dexterity.
+const bareAc=(c,ab)=>{const H=c.sh.eq.some(o=>o.w&&o.ac?.t==='shield');return(c.b?.ud||[]).filter(u=>!(u[2]&&H)).map(u=>[u[0],ab[u[1]]||0,u[1]]).filter(u=>u[1]>0).sort((a,b)=>b[1]-a[1])[0]};
+const SPELLFX={'Shield of Faith':()=>[['add',2,'ac']],Shield:()=>[['add',5,'ac']],Haste:()=>[['add',2,'ac'],['adv',0,'save:Dexterity']],Barkskin:()=>[['min',17,'ac']],'Mage Armor':c=>{const v=armored(c)?0:13-Math.max(robeOf(c)?.ac.v||10,10+(bareAc(c,abilNow(c))?.[1]||0));return v>0?[['add',v,'ac']]:[]}};
 const fxOf=c=>[...c.con,...c.tk.on].filter(x=>Object.hasOwn(SPELLFX,x.n)),fxMods=c=>fxOf(c).filter(x=>!x.off).flatMap(x=>SPELLFX[x.n](c).map(([op,v,k])=>({n:x.n,op,v,to:[k],on:1})));
 const allMods=c=>[...c.mods,...fxMods(c)];
 const itemWhy=o=>!o?'not in your gear':!o.w?'not equipped':o.ra===1&&!o.at?'not attuned':'';
@@ -41,7 +43,7 @@ const live=(c,m)=>!why(c,m);
 // AC from what is worn, line by line. Without armor it is 10 + Dexterity.
 function gearAc(c,ab=abilNow(c)){const W=c.sh.eq.filter(o=>o.w&&o.ac),top=L=>L.sort((a,b)=>b.ac.v-a.ac.v)[0],dex=ab.Dexterity||0,A=top(W.filter(isArmor)),H=top(W.filter(o=>o.ac.t==='shield')),L=[];
  if(A){L.push([A.n,A.ac.v]);const m=A.ac.t==='light'?dex:A.ac.t==='medium'?Math.min(2,dex):0;if(m)L.push(['Dexterity'+(A.ac.t==='medium'&&dex>2?', at most 2 in medium armor':''),m])}
- else{const R=robeOf(c);L.push(R?[R.n,R.ac.v]:['No armor',10]);if(dex)L.push(['Dexterity',dex])}
+ else{const R=robeOf(c),U=bareAc(c,ab);if(U&&10+U[1]>(R?.ac.v||10))L.push(['No armor',10],[`${U[0]} (${U[2]})`,U[1]]);else L.push(R?[R.n,R.ac.v]:['No armor',10]);if(dex)L.push(['Dexterity',dex])}
  for(const o of W)if(o.ac.t==='base'&&o!==(A?0:robeOf(c)))L.push([`${o.n}, ${itemWhy(o)||(A?'not with armor':'another item is better')}`,0]);
  if(H){const off=itemWhy(H);L.push([H.n+(off?`, ${off}`:''),off?Math.min(2,H.ac.v):H.ac.v])}
  for(const o of W)if(o.ac.t==='plus'){const off=itemWhy(o);L.push([o.n+(off?`, ${off}`:''),off?0:o.ac.v])}
