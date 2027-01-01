@@ -1,5 +1,6 @@
 // What changed in each version, newest first: [number, time, title, changes]. Written by gen_notes.py.
-const NOTES=[[105,1798828537,"Menus by source book",["When you make a character or level up, the menus for species, background, class, subclass, feat and fighting style list added entries under the book they are from.","Entries without a book are under Homebrew, also in the Book filter of the Database."]],
+const NOTES=[[106,1798828848,"Import as a clean slate",["The Database page has \"Import as a clean slate\": it clears out everything you added before, and then imports the file. What your characters use stays, and Undo brings everything back.","With data files, \"Clean slate\" is also a tick on the page where you choose the books."]],
+[105,1798828562,"Menus by source book",["When you make a character or level up, the menus for species, background, class, subclass, feat and fighting style list added entries under the book they are from.","Entries without a book are under Homebrew, also in the Book filter of the Database."]],
 [104,1798828227,"Clear button in the Database",["The search boxes in the Database have an × that clears them, like the other search boxes."]],
 [103,1798827843,"Database filters stay",["The class, level, book and search in the Database stay as they were after you edit, cancel or delete a spell."]],
 [102,1798827389,"Find spells without a class",["The Database spell list has \"No class yet\" in its class menu when there are such spells.","The spells it shows can be given to a class all at once."]],
