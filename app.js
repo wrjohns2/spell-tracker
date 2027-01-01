@@ -343,6 +343,9 @@ const back=b=>b==='all'||b==='short'?'short rest':b===1?'one per short rest':b==
 const bkspBtn=(a,n)=>`<button class="bksp" data-a="${a}" aria-label="Delete the last digit" ${n?'':'disabled'}><svg viewBox="0 0 28 20" width="28" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9l-8-8zM13 7l6 6M19 7l-6 6"/></svg></button>`;
 // Green above half, yellow above a quarter, red from there on. The colors mean something, so they do not follow the ones picked on Home.
 const hpBar=(n,m)=>{const q=m?n/m*100:0;return`<div class="bar1" data-hp="${q>50?'g':q>25?'y':'r'}" aria-hidden="true"><i style="width:${q}%"></i></div>`};
+// At 0 hit points: three boxes for each kind of death save, and what the rules say about them.
+function vDeath(t){const ok=t.ok||0,bad=t.bad||0,row=(k,l,a,n,s)=>`<div class="dsr"><b>${l}</b><div>${[0,1,2].map(i=>`<button class="ds ${k}" data-a="ds" data-k="${k}" data-i="${i}" aria-pressed="${i<n}" aria-label="${a} ${i+1}, ${i<n?'marked':'empty'}">${i<n?s:''}</button>`).join('')}</div></div>`;
+ return`<section class="dsb" aria-label="Death saving throws"><b class="dst">Death saving throws</b>${row('ok','Successes','Death save passed',ok,'✓')}${row('bad','Failures','Death save failed',bad,'✕')}<p>${bad>2?'<b class="bad">Three failures. The character is dead.</b>':ok>2?'<b class="att">Stable.</b> No more saves, unless you take damage.':'<small>Roll a d20 at the start of your turn. 10 or more is a success. A 1 counts as two failures.</small>'}</p>${bad>2||ok>2?'':'<div class="act"><button data-a="ds20">Rolled a 20: back to 1 HP</button></div>'}</section>`}
 // Words beside the hit points: Bloodied at half or less, and a maximum that is not the usual one.
 const hpTags=(n,m,d)=>{const L=[n<=m/2?['hb','Bloodied']:0,d<0?['hl','Max HP reduced']:d>0?['hm','Max HP increased']:0].filter(Boolean);return L.length?`<span class="hpt">${L.map(([k,t])=>`<i class="tg ${k}">${t}</i>`).join('')}</span>`:''};
 function vHealth(v){
@@ -351,7 +354,7 @@ function vHealth(v){
  if(p)h+=`<div class="pad"><output aria-live="polite">${names[p.k]} <b>${p.n||'0'}</b></output><div class="keys">${[1,2,3,4,5,6,7,8,9,0].map(x=>`<button data-a="key" data-v="${x}">${x}</button>`).join('')}</div>${p.k==='max'?'<p><small>Raise also adds to your current HP, as Aid does. Lower takes it off the maximum only.</small></p>':''}<div class="tri3 pk${p.k==='max'?' q4':''}"><button data-a="padx">Cancel</button>${bkspBtn('padb',p.n)}${(p.k==='max'?[['-1','Lower'],['1','Raise']]:[['',names[p.k]]]).map(([d,l])=>p.k==='temp'&&!+p.n&&t.tmp?`<button class="go" data-a="padok" data-d="">Remove ${t.tmp}</button>`:`<button class="go" data-a="padok" data-d="${d}" ${+p.n?'':'disabled'}>${l} ${p.n||''}</button>`).join('')}</div></div>`;
  else h+=`<div class="tri3 q4"><button data-a="pad" data-v="hurt">Damage</button><button data-a="pad" data-v="heal">Heal</button><button data-a="pad" data-v="temp">Temp HP</button><button data-a="pad" data-v="max">Max HP</button></div>`;
  h+=t.mh.map(mhRow).join('');
- if(!n)h+=`<div class="slots"><span><b>Death saves passed</b></span><div>${boxes(3,3-t.ok,'data-a="ds" data-k="ok"','Death save passed').replace(/✕/g,'').replace(/ready/g,'marked').replace(/spent/g,'empty')}</div></div><div class="slots"><span><b>Failed</b></span><div>${boxes(3,3-t.bad,'data-a="ds" data-k="bad"','Death save failed').replace(/✕/g,'').replace(/ready/g,'marked').replace(/spent/g,'empty')}</div></div>`;
+ if(!n)h+=vDeath(t);
  return h+'</div>'}
 function vSlots(){
  const c=ch(),sl=spellSlots(c),p=pact(c);let h='';const g=[];
@@ -2018,6 +2021,7 @@ const act={...pass,...palAct,...wsAct,
  off(v,d){const a=ch().tk.on,w=statOf(ch(),'ac');mark(`${nmOf(a[d.i].n)} ended.`);a.splice(d.i,1);acSay(w)},
  fx(v,d){const x=fxOf(ch()).find(x=>x.n===d.n);undo=null;if(x)x.off=x.off?0:1},
  insp(){const t=ch().tk;undo=null;t.insp=t.insp?0:1},
+ ds20(){const t=ch().tk;mark('Back to 1 HP.');t.cur=1;t.ok=t.bad=0},
  ds(v,d){const t=ch().tk,i=+d.i;undo=null;t[d.k]=i<t[d.k]?i:i+1},
  maxhp(v,d){const c=ch(),full=curHp(c)===maxHp(c);undo=null;{const n=Math.max(1,ownHp(c)+ +d.d);if(c.b)c.b.hx=(c.b.hx||0)+n-c.tk.max;c.tk.max=n}if(full)c.tk.cur=null},
  mhend(v,d){const c=ch(),o=c.tk.mh[d.i];mark(`${nmOf(o.n)} ended.`);moveMax(c,t=>t.mh.splice(d.i,1));undo.t+=` Your max HP is ${maxHp(c)}.`},
@@ -2029,7 +2033,7 @@ const act={...pass,...palAct,...wsAct,
   if(k==='heal'){mark(`Healed ${n}.`);t.cur=Math.min(maxHp(c),t.cur+n);t.ok=t.bad=0}
   else if(k==='temp'&&!n){if(!t.tmp)return;mark(`${t.tmp} temporary HP removed.`);t.tmp=0;undo.t+=tempGone(c)}
   else if(k==='temp'){mark(t.tmp>n?`Kept the higher ${t.tmp} temporary HP.`:`${n} temporary HP.`);t.tmp=Math.max(t.tmp,n)}
-  else{mark('');const had=t.tmp,dc=hurt(t,n);undo.t=`Took ${n}.`;if(had&&!t.tmp)undo.t+=tempGone(c);
+  else{mark('');const had=t.tmp,zero=!t.cur,dc=hurt(t,n);undo.t=`Took ${n}.`;if(zero&&n>had&&(t.bad||0)<3){if(t.ok>2)t.ok=t.bad=0;t.bad=(t.bad||0)+1;undo.t+=' That is one failed death save. Mark another if it was a critical hit.'}if(had&&!t.tmp)undo.t+=tempGone(c);
    if(c.con.length){const L=c.con.map(x=>nmOf(x.n)).join(', ');if(t.cur)undo.t+=` CON save DC ${dc}${{1:' with advantage','-1':' with disadvantage'}[rollOf(ch(),'conc')]||''} to keep ${L}.`;else{undo.t+=` Concentration ended: ${L}.`;c.con=[]}}if(!t.cur)undo.t+=wsEnd(c)}},
  mdel(v,d){const L=ch().mods;mark(`${L[d.i].n} deleted.`);L.splice(d.i,1)},
  ddel(v,d){const L=ch().defs;mark(`${L[d.i].to.join(', ')} deleted.`);L.splice(d.i,1)},
