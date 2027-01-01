@@ -167,15 +167,14 @@ const vDc=()=>{const o=dcs(),same=o.every(g=>g.dc===o[0].dc&&g.atk===o[0].atk),d
  return same?`<div class="tiles two">${L.map(([k,l,f])=>`<button class="tile" data-a="stat" data-v="${k}"><small>${l}</small><b>${f(o[0])}</b></button>`).join('')}</div>`:
   o.map(g=>`<div class="slots dcr"><span><b>${g.ab}</b><small>${esc(g.n.join(', '))}</small></span>${L.map(([k,l,f])=>`<button class="tile" data-a="stat" data-v="${k}" aria-label="${l}, ${g.ab}"><small>${k==='sdc'?'Save DC':'Attack'}</small><b>${f(g)}</b></button>`).join('')}</div>`).join('')};
 function vSpells(v){
- const r=ready(),nd=!!v.kfd&&bareF();let h='',last=-1;
+ const r=ready(),{L,rites,on}=spHits(v);let h='',last=-1;
  for(const c of casters()){const w=[];const[a,b]=count(c,'prep'),[x,y]=count(c,'cant');
   if(a>b)w.push(`${a} of ${b} spells ${knows(c)?'known':'prepared'}`);if(x>y)w.push(`${x} of ${y} cantrips`);
   if(w.length)h+=`<p class="con">${esc(cname(c))}: ${w.join(', ')}. Remove some on ${pickTab()}.</p>`}
- for(const{c,s}of r.filter(x=>inTime(x.s,v.tf,v.kf,v.kfr,nd))){if(s.l!==last){h+=`<h3>${s.l?'Level '+s.l:'Cantrips'}</h3>`;last=s.l}
+ for(const{c,s}of L){if(s.l!==last){h+=`<h3 data-lh="${s.l}">${s.l?'Level '+s.l:'Cantrips'}</h3>`;last=s.l}
   h+=row(v,c,s,'',defaultOption(c,castOptions(ch(),c,s)),spKey(c,s))}
- const rites=bookRites().filter(x=>inTime(x.s,'',v.kf,v.kfr,nd)&&(!v.tf||v.tf==='l'));
  if(rites.length)h+='<h3>Rituals from your spellbook</h3><p><small>Not prepared. Read from the book, each takes 10 minutes longer and no slot.</small></p>'+rites.map(({c,s})=>row(v,c,s,'',null,spKey(c,s))).join('');
- return((wide||flat===2)&&oneDc()?'':vDc())+extras().filter(c=>srcOff(c)&&chosen(c).length).map(c=>`<p><small>${esc(c.name)} is ${srcOff(c)}, so its spells are not listed.</small></p>`).join('')+hidBtn('spell')+(h||(r.length?`<p>None of your ready spells ${hasWhat(v.tf,v.kf,v.kfr,nd)}.</p>`:isHidAny('spell')?'<p>Every spell is hidden.</p>':`<p>No spells yet. Open ${pickTab()} to pick some.</p>`))+(APP&&h?'<p style="padding-top:8px"><small>'+byHow('Swipe a spell left to hide it. Spells from items also show Delete, and a long swipe deletes them.','Use ⋯ to hide a spell. Spells from items can also be deleted there.')+'</small></p>':'')}
+ return((wide||flat===2)&&oneDc()?'':vDc())+extras().filter(c=>srcOff(c)&&chosen(c).length).map(c=>`<p><small>${esc(c.name)} is ${srcOff(c)}, so its spells are not listed.</small></p>`).join('')+hidBtn('spell')+(h||(r.length?`<p>None of your ready spells ${on}.</p>`:isHidAny('spell')?'<p>Every spell is hidden.</p>':`<p>No spells yet. Open ${pickTab()} to pick some.</p>`))+(APP&&h?'<p style="padding-top:8px"><small>'+byHow('Swipe a spell left to hide it. Spells from items also show Delete, and a long swipe deletes them.','Use ⋯ to hide a spell. Spells from items can also be deleted there.')+'</small></p>':'')}
 const usedUp=b=>b===''?'Used up':`Used until ${b==='level'?'you level up':b==='dawn'?'the next dawn':'the next '+b+' rest'}`;
 function vDetail(v){
  const c=v.sel&&source(v.sel.c),s=c&&spell(v.sel.n);
@@ -206,30 +205,67 @@ const timeOf=s=>{const t=String(s.t||'').trim().toLowerCase(),o=/^(1 |one )?bonu
 // The filter for spells without text is offered, and counts, only while there are some.
 const bareF=()=>[...ready(),...bookRites()].some(x=>noText(x.s)),bareP=v=>{const{c,lv,bk}=chooseState(v);return!!c&&lv.some(l=>choices(c,l,bk).some(noText))};
 const ndBar=(k,on)=>`<div class="seg kb"><button data-a="tf" data-k="${k}" data-v="d" aria-pressed="${on}">Needs description</button></div>`;
-const inTime=(s,f,k,rit,nd)=>(!nd||noText(s))&&(!f||timeOf(s).includes(f))&&(!k||!!s.con===(k==='y'))&&(!rit||!!s.rit);
+// A spell that does more from a higher slot says so, in its own part or in its text. Cantrips grow with the character instead.
+const canUp=s=>s.l>0&&(/[a-z0-9]/i.test((s.up||'').replace(/<[^>]*>/g,''))||/Using a Higher-Level Spell Slot|At Higher Levels/i.test(s.x||''));
+const inTime=(s,f,k,rit,nd,up)=>(!up||canUp(s))&&(!nd||noText(s))&&(!f||[...f].some(x=>timeOf(s).includes(x)))&&(!k||!!s.con===(k==='y'))&&(!rit||!!s.rit);
 // Concentration: tap one to use it, tap it again to see both kinds.
-const conBar=(k,f,rit)=>`<div class="seg kb" role="group" aria-label="${rit===undefined?'Concentration':'Concentration and rituals'}">${[['y','Concentration'],['n','No concentration']].map(([x,t])=>`<button data-a="tf" data-k="${k}" data-v="${x}" aria-pressed="${f===x}">${x==='y'?'<i class="tg c" aria-hidden="true">C</i> ':''}${t}</button>`).join('')}${rit===undefined?'':`<button data-a="tf" data-k="${k}r" data-v="r" aria-pressed="${rit==='r'}"><i class="tg r" aria-hidden="true">R</i> Ritual</button>`}</div>`;
-const hasWhat=(f,k,rit,nd)=>[f?`has a ${TNAME[f]}`:'',k?(k==='y'?'needs concentration':'works without concentration'):'',rit?'is a ritual':'',nd?'needs a description':''].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');
-const timeBar=(k,f)=>`<div class="seg tb" role="group" aria-label="Casting time">${[['','Any'],...TIMES].map(([x,t])=>`<button data-a="tf" data-k="${k}" data-v="${x}" aria-pressed="${(f||'')===x}">${t}</button>`).join('')}</div>`;
+const conBar=(k,f,rit,up)=>`<div class="seg kb" role="group" aria-label="${rit===undefined?'Concentration':'Concentration, rituals and higher slots'}">${[['y','Concentration'],['n','No concentration']].map(([x,t])=>`<button data-a="tf" data-k="${k}" data-v="${x}" aria-pressed="${f===x}">${x==='y'?'<i class="tg c" aria-hidden="true">C</i> ':''}${t}</button>`).join('')}${rit===undefined?'':`<button data-a="tf" data-k="${k}r" data-v="r" aria-pressed="${rit==='r'}"><i class="tg r" aria-hidden="true">R</i> Ritual</button>`}${up===undefined?'':`<button data-a="tf" data-k="${k}u" data-v="u" aria-pressed="${!!up}">Upcastable</button>`}</div>`;
+const hasWhat=(f,k,rit,nd,q,src,up)=>[q?.trim()?`matches “${esc(q.trim())}”`:'',src?.length?`comes from ${src.map(c=>esc(nameOf(c))).join(' or ')}`:'',f?`has ${[...f].map(x=>(x==='a'?'an ':'a ')+TNAME[x]).join(' or ')}`:'',k?(k==='y'?'needs concentration':'works without concentration'):'',rit?'is a ritual':'',up?'improves with a higher slot':'',nd?'needs a description':''].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');
+const timeBar=(k,f)=>`<div class="seg tb" role="group" aria-label="Casting time">${[['','Any'],...TIMES].map(([x,t])=>`<button data-a="tf" data-k="${k}" data-v="${x}" aria-pressed="${x?(f||'').includes(x):!f}">${t}</button>`).join('')}</div>`;
+// A search by name. Every word has to be in it.
+const wordsOf=q=>(q||'').toLowerCase().replace(/[’‘]/g,"'").split(/[\s,]+/).filter(Boolean),named=(s,W)=>{const n=W.length?s.n.toLowerCase().replace(/[’‘]/g,"'"):'';return W.every(w=>n.includes(w))};
+const spSrc=()=>{const m=new Map();for(const{c}of[...ready(),...bookRites()])m.set(c.id,c);return[...m.values()]},srcOn=v=>{const A=spSrc(),B=A.filter(c=>(v.fc||[]).includes(c.id));return A.length>1?B:[]};
+// What Spells lists with the filters that are on, and those filters in words.
+function spHits(v){const nd=!!v.kfd&&bareF(),W=wordsOf(v.qs),C=srcOn(v),ok=(x,f)=>inTime(x.s,f,v.kf,v.kfr,nd,v.kfu)&&named(x.s,W)&&(!C.length||C.some(c=>c.id===x.c.id));
+ return{L:ready().filter(x=>ok(x,v.tf)),rites:!v.tf||v.tf.includes('l')?bookRites().filter(x=>ok(x,'')):[],on:hasWhat(v.tf,v.kf,v.kfr,nd,v.qs,C,v.kfu)}}
 const choosers=()=>sources().filter(c=>!c.ex||c.groups.length);
 function chooseState(v){const cs=choosers(),c=cs.find(k=>k.id===v.cc)||cs[0];if(!c)return{};
  const bk=c.id==='wizard'&&!!v.bk1,lv=c.ex?c.groups.flatMap(g=>g.lv):[...(castAs(c).cant(c.lv)&&!bk?[0]:[]),...Array.from({length:maxSpell(c)},(_,i)=>i+1),...arcana(c)];
  // Any number of levels can be shown. Until one is picked, that is the lowest spell level.
  const low=Math.min(...(lv.some(x=>x)?lv.filter(x=>x):lv)),had=(v.cls||[]).filter(l=>lv.includes(l)),ls=v.cls&&(had.length||!v.cls.length)?lv.filter(l=>had.includes(l)):[low];
  return{c,lv,ls,bk,cl:ls[0]??low}}
-// On a phone the filters fold away: swipe up on them, or tap the strip. The strip that is left says what is on.
-const foldTop=(html,say,num='')=>st.fold&&say?`<div class="fold"><button class="foldb" data-a="fold" aria-expanded="false" aria-label="Show filters. ${esc(say)}"><span>${esc(say)}</span>${num?`<b>${num}</b>`:''}<i aria-hidden="true">⌄</i></button></div>`:`<div class="fold">${html}<button class="foldb up" data-a="fold" aria-expanded="true"><span>Hide filters</span><i aria-hidden="true">⌃</i></button></div>`;
-const upFirst=t=>t[0].toUpperCase()+t.slice(1),onSay=(f,k,rit,nd)=>[f?TNAME[f]:'',k?(k==='y'?'concentration':'no concentration'):'',rit?'ritual':'',nd?'needs description':''].filter(Boolean).join(', ');
-const spSay=v=>upFirst(onSay(v.tf,v.kf,v.kfr,v.kfd&&bareF())||'all spells');
-function chSay(v){const{c,lv,ls,bk}=chooseState(v);if(!c||!ls.length)return['',''];const L=ls.filter(Boolean),t=ls.length===lv.length?'all levels':[ls.includes(0)?'cantrips':'',L.length?`level${L.length>1?'s':''} ${L.join(', ')}`:''].filter(Boolean).join(' and '),on=onSay(v.tp,v.kp,v.kpr,v.kpd&&bareP(v)),k=kind(c,{l:ls.at(-1)}),[a,b]=bk?[]:count(c,k);
- return[`${nameOf(c)}${bk?' spellbook':''}, ${t}${on?', '+on:''}`,bk?'':`${a} of ${b}`]}
-const setFold=on=>{st.fold=on?1:0;save();draw('m')};
+// On a phone, Spells and Prepare share one line with a search box and a Filters button. The filters are in a panel
+// that comes up from the bottom, and each one that is on shows as a tag that can be tapped away.
+const upFirst=t=>t[0].toUpperCase()+t.slice(1),slim=()=>APP&&!wide,sqBox=(k,v)=>`<label class="sq"><span class="vh">Search spells</span><input type="search" data-fq="${k}" value="${esc(v[k]||'')}" placeholder="Search spells" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">${CLR}</label>`;
+const TF=[['a','Action'],['b','Bonus action'],['r','Reaction'],['l','Longer']],lvTxt=l=>l?'Level '+l:'Cantrips';
+// Each choice: where it is kept, its value, its words, its mark, and if it is on.
+function fltOf(v,tab){const P=tab==='choose',[T,K]=P?['tp','kp']:['tf','kf'],G=[];
+ if(!P){const A=spSrc(),on=srcOn(v);if(A.length>1)G.push(['Class or source',A.map(c=>['fc',c.id,nameOf(c),'',on.includes(c)])])}
+ G.push(['Casting time',TF.map(([x,t])=>[T,x,t,'',(v[T]||'').includes(x)])],['Concentration',[[K,'y','Concentration','c',v[K]==='y'],[K,'n','No concentration','',v[K]==='n']]]);
+ const nd=P?bareP(v):bareF();G.push(['Other',[[K+'r','r','Ritual','r',v[K+'r']==='r'],[K+'u','u','Upcastable','',!!v[K+'u']],...(nd?[[K+'d','d','Needs description','',!!v[K+'d']]]:[])]]);return G}
+const fltOn=(v,tab)=>fltOf(v,tab).flatMap(g=>g[1]).filter(o=>o[4]);
+// The level buttons. On Prepare they pick what is listed; on Spells, and while searching, they go to that level.
+function lvRow(v,tab){if(tab==='choose'){const{c,lv,ls,bk}=chooseState(v),nd=!!v.kpd&&bareP(v),W=wordsOf(v.qp),any=v.tp||v.kp||v.kpr||v.kpu||nd||W.length;if(lv.length<2)return'';
+  return`<div class="lvr" data-lvr="1" role="group" aria-label="Spell level">${lv.map(l=>{const no=any&&(W.length||!ls.includes(l))&&!choices(c,l,bk).some(s=>inTime(s,v.tp,v.kp,v.kpr,nd,v.kpu)&&named(s,W));return W.length?`<button data-a="lj" data-v="${l}" ${no?'disabled class="fade"':''} aria-label="Go to ${l?'level '+l:'cantrips'}">${l||'C'}</button>`:`<button data-a="cl" data-v="${l}" aria-pressed="${ls.includes(l)}" ${no?'class="fade"':''} aria-label="${lvTxt(l)}">${l||'C'}</button>`}).join('')}</div>`}
+ const A=new Set(ready().map(x=>x.s.l)),H=new Set(spHits(v).L.map(x=>x.s.l)),m=Math.max(...A);if(A.size<2)return'';
+ return`<div class="lvr" data-lvr="1" role="group" aria-label="Go to a level">${Array.from({length:m+1},(_,l)=>l).filter(l=>l||A.has(0)).map(l=>`<button data-a="lj" data-v="${l}" ${H.has(l)?'':'disabled class="fade"'} aria-label="Go to ${l?'level '+l:'cantrips'}">${l||'C'}</button>`).join('')}</div>`}
+function slimTop(v,tab){const on=fltOn(v,tab);return`<div class="fl1">${sqBox(tab==='choose'?'qp':'qs',v)}<button data-a="fopen" aria-haspopup="dialog" aria-pressed="${!!on.length}">Filters${on.length?' '+on.length:''}</button></div>${lvRow(v,tab)}${on.length?`<div class="ftg">${on.map(([k,x,t])=>`<button data-a="tf" data-k="${k}" data-v="${esc(x)}" aria-label="Remove the filter ${esc(t)}">${esc(t)} <i aria-hidden="true">×</i></button>`).join('')}${on.length>1?'<button class="cl" data-a="fclr">Clear</button>':''}</div>`:''}`}
+// The panel. It stays open while filters are tapped, and its button counts what will be listed.
+function fltHits(v,tab){if(tab!=='choose'){const h=spHits(v);return h.L.length+h.rites.length}return chHits(v).length}
+function fltDraw(){const P=$('fpan'),v=V.m,tab=v.tab;if(!v.fo||!slim()||!/^(spells|choose)$/.test(tab)||v.open||!st.chars.length){v.fo=0;P.hidden=true;P.className='';P.innerHTML='';return}
+ const cs=tab==='choose'?choosers():[],c0=cs.length>1&&chooseState(v).c,n=fltHits(v,tab),none=tab==='choose'&&!wordsOf(v.qp).length&&!chooseState(v).ls.length,G=[...(c0?[['Class or source',cs.map(c=>['cc',c.id,nameOf(c),'',c.id===c0.id])]]:[]),...fltOf(v,tab)],ae=P.contains(document.activeElement)&&JSON.stringify(document.activeElement.dataset),B=P.querySelector('.fpb'),y=B?.scrollTop||0;
+ P.style.cssText=document.querySelector('main[data-dev=m]').style.cssText;P.className='scr';const was=!P.hidden;P.hidden=false;P.innerHTML=`<div class="fpx" data-fpx="1"></div><section class="fpb" role="dialog" aria-modal="true" aria-label="Filters"><h2>Filters</h2>${G.map(([h,L])=>`<h4>${h}</h4><div class="fop" role="group" aria-label="${h}">${L.map(([k,x,t,m,on])=>`<button data-a="tf" data-k="${k}" data-v="${esc(x)}" aria-pressed="${on}">${m?`<i class="tg ${m}" aria-hidden="true">${m.toUpperCase()}</i> `:''}${esc(t)}</button>`).join('')}</div>`).join('')}<div class="fft"><button data-a="fclr" ${fltOn(v,tab).length?'':'disabled'}>Clear all</button><button class="go" data-a="fshut">${none?'Done':`Show ${n} spell${n===1?'':'s'}`}</button></div></section>`;
+ P.querySelector('.fpb').scrollTop=y;P.classList.toggle('still',was);if(ae)[...P.querySelectorAll('button')].find(b=>JSON.stringify(b.dataset)===ae)?.focus({preventScroll:true})}
+const fltShut=()=>{if(!V.m.fo)return;V.m.fo=0;fltDraw();document.querySelector('[data-a=fopen]')?.focus({preventScroll:true})};
+// Go to a level in the list.
+function lvJump(b){const P=b.closest('.pane'),F=P.querySelector('.flow'),h=F.querySelector(`[data-lh="${b.dataset.v}"]`);if(h)F.scrollTop+=h.getBoundingClientRect().top-F.getBoundingClientRect().top}
+// Typing in the search box changes only the list and the level buttons, so the keyboard stays.
+function spType(t){const el=t.closest('[data-dev]'),v=V[el.dataset.dev],tab=t.dataset.fq==='qp'?'choose':'spells';v[t.dataset.fq]=t.value;const B=el.querySelector('[data-spl]'),F=B.closest('.flow');B.innerHTML=tab==='choose'?vChoose(v):vSpells(v);F.scrollTop=0;
+ const r=el.querySelector('[data-lvr]');if(r){const h=lvRow(v,tab);if(h)r.outerHTML=h}}
+const cntRow=(c,k,un)=>{const[a,b]=count(c,k),cant=c.ex?c.groups[k].lv.every(l=>!l):k==='cant';return[`<span><b>${a} of ${b}</b> ${c.ex?(cant?'cantrips':'spells')+' chosen':cant?'cantrips':k==='prep'?knows(c)?'spells known':'spells prepared':`level ${k} arcanum chosen`}</span>`,`<button data-a="clear" data-k="${k}" aria-label="Unselect all ${cant?'cantrips':'spells'}" ${a?'':'disabled'}>Unselect all${un?cant?' cantrips':/^\d+$/.test(k)&&!c.ex?` level ${k}`:' spells':''}</button>`]};
+const srcPick=(v,c,bk)=>choosers().length>1?`<label>${knows(c)?'Spells known by':bk?'Spellbook of':'Preparing for'}<select data-a="src" aria-label="Preparing for">${choosers().map(x=>`<option value="${esc(x.id)}" ${x.id===c.id?'selected':''}>${esc(nameOf(x))}</option>`).join('')}</select></label>`:'';
+const bookSeg=(c,bk)=>c.id==='wizard'?`<div class="seg kb">${[['','Prepare'],['1','Spellbook']].map(([x,l])=>`<button data-a="bkm" data-v="${x}" aria-pressed="${bk===!!x}">${l}</button>`).join('')}</div>`:'';
+const kindsOf=(v)=>{const{c,ls,lv}=chooseState(v);return[...new Set((wordsOf(v.qp).length?lv:ls).map(l=>kind(c,{l})))]};
+// Phone: what stands above the list on Prepare and scrolls with it, and the Unselect all buttons at its end.
+function slimHead(v){const{c,lv,ls,bk}=chooseState(v);if(!c)return'';const K=bk?[]:kindsOf(v),s=srcPick(v,c,bk),all=lv.length>1&&!wordsOf(v.qp).length?`<span class="lan" role="group" aria-label="Levels"><small>Levels</small><button data-a="cls" data-v="all" aria-pressed="${ls.length===lv.length}">All</button><button data-a="cls" data-v="" aria-pressed="${!ls.length}">None</button></span>`:'',L=K.map(k=>cntRow(c,k)[0]),put=s&&!bk?1:0;
+ return bookSeg(c,bk)+(put?s:'')+(bk?s+bookCount(c).replace(/<\/div>$/,all+'</div>'):(L.length?L:['<span></span>']).map((x,i)=>`<div class="cnt1">${x}${i?'':all}</div>`).join(''))}
+const slimEnd=v=>{const{c,bk}=chooseState(v);return!c||bk?'':`<div class="act unl">${kindsOf(v).map(k=>cntRow(c,k,1)[1]).join('')}</div>`};
+const spTop=v=>{const A=spSrc(),on=srcOn(v);return sqBox('qs',v)+(A.length>1?`<div class="seg kb srcs" role="group" aria-label="Class or source">${[['','All'],...A.map(c=>[c.id,nameOf(c)])].map(([x,t])=>`<button data-a="tf" data-k="fc" data-v="${esc(x)}" aria-pressed="${x?on.some(c=>c.id===x):!on.length}">${esc(t)}</button>`).join('')}</div>`:'')+timeBar('tf',v.tf)+conBar('kf',v.kf,v.kfr||'',v.kfu||'')+(bareF()?ndBar('kfd',!!v.kfd):'')};
 function vChooseTop(v){const{c,lv,ls,bk}=chooseState(v),nb=bareP(v),nd=nb&&!!v.kpd;if(!c)return'<p>Add a spellcasting class on the Character tab.</p>';
- const kinds=[...new Set(ls.map(l=>kind(c,{l})))];
- return(choosers().length>1?`<label>${knows(c)?'Spells known by':bk?'Spellbook of':'Preparing for'}<select data-a="src" aria-label="Preparing for">${choosers().map(x=>`<option value="${esc(x.id)}" ${x.id===c.id?'selected':''}>${esc(nameOf(x))}</option>`).join('')}</select></label>`:'')+
- (c.id==='wizard'?`<div class="seg kb">${[['','Prepare'],['1','Spellbook']].map(([x,l])=>`<button data-a="bkm" data-v="${x}" aria-pressed="${bk===!!x}">${l}</button>`).join('')}</div>`:'')+
- `<div class="seg lvs">${lv.map(l=>`<button data-a="cl" data-v="${l}" aria-pressed="${ls.includes(l)}" ${(v.tp||v.kp||v.kpr||nd)&&!ls.includes(l)&&!choices(c,l,bk).some(s=>inTime(s,v.tp,v.kp,v.kpr,nd))?'class="fade"':''} aria-label="${l?'Level '+l:'Cantrips'}">${l||'C'}</button>`).join('')}<span><button data-a="cls" data-v="all" aria-pressed="${ls.length===lv.length}">All</button><button data-a="cls" data-v="" aria-pressed="${!ls.length}">None</button></span></div>${timeBar('tp',v.tp)}${conBar('kp',v.kp,v.kpr||'')}${nb?ndBar('kpd',nd):''}
- ${bk?bookCount(c):''}${bk?'':kinds.map(k=>{const[a,b]=count(c,k),cant=c.ex?c.groups[k].lv.every(l=>!l):k==='cant';return`<div class="cnt1"><span><b>${a} of ${b}</b> ${c.ex?(cant?'cantrips':'spells')+' chosen':cant?'cantrips':k==='prep'?knows(c)?'spells known':'spells prepared':`level ${k} arcanum chosen`}</span><button data-a="clear" data-k="${k}" aria-label="Unselect all ${cant?'cantrips':'spells'}" ${a?'':'disabled'}>Unselect all</button></div>`}).join('')}`}
+ const kinds=kindsOf(v),W=wordsOf(v.qp);
+ return(APP?sqBox('qp',v):'')+srcPick(v,c,bk)+bookSeg(c,bk)+
+ `<div class="seg lvs" data-lvs="1">${lv.map(l=>`<button data-a="cl" data-v="${l}" aria-pressed="${ls.includes(l)}" ${(v.tp||v.kp||v.kpr||v.kpu||nd)&&!ls.includes(l)&&!choices(c,l,bk).some(s=>inTime(s,v.tp,v.kp,v.kpr,nd,v.kpu))?'class="fade"':''} aria-label="${lvTxt(l)}">${l||'C'}</button>`).join('')}<span><button data-a="cls" data-v="all" aria-pressed="${ls.length===lv.length}">All</button><button data-a="cls" data-v="" aria-pressed="${!ls.length}">None</button></span></div>${timeBar('tp',v.tp)}${conBar('kp',v.kp,v.kpr||'',v.kpu||'')}${nb?ndBar('kpd',nd):''}
+ ${bk?bookCount(c):''}${bk?'':kinds.map(k=>`<div class="cnt1">${cntRow(c,k).join('')}</div>`).join('')}`}
 // Everything a source can prepare at one level.
 const bookCount=c=>{const n=(c.book||[]).length,m=4+2*c.lv;return`<div class="cnt1"><span><b>${n}</b> ${n===1?'spell':'spells'} in the book<small style="display:block">${n<m?`Level ${c.lv} gives you ${m}, so you can add ${m-n} more.`:`Level ${c.lv} gives you ${m}. Copied spells come on top.`}</small></span></div>`};
 function choices(c,l,bk){const al=alwaysPrepared(c),L=l?listsFor(c):[listId(c)];return[...st.lib,...SP].filter(s=>s.l===l&&((c.ex?!!groupFor(c,s):s.c.some(x=>L.includes(x))||ownList(c,s))||al.includes(s.n))&&(bk||!l||c.id!=='wizard'||al.includes(s.n)||inBook(c,s)))}
@@ -237,11 +273,14 @@ function choices(c,l,bk){const al=alwaysPrepared(c),L=l?listsFor(c):[listId(c)];
 function prepSum(c){const lv=chooseState({cc:c.id}).lv,al=alwaysPrepared(c),A=al.map(spell).filter(Boolean),P=chosen(c).filter(s=>!al.includes(s.n)),K=[...new Set(lv.map(l=>kind(c,{l})))],w=knows(c)?'known':c.ex?'chosen':'prepared';
  const open=n=>n>0?`<b class="att">${n} open</b>`:n<0?`<b class="bad">${-n} too many</b>`:'<span>none open</span>',more=l=>[A.filter(s=>s.l===l).length,c.id==='wizard'&&l?(c.book||[]).filter(n=>spell(n)?.l===l).length:0],extra=l=>{const[a,b]=more(l);return[a?`${a} always ready`:'',b?`${b} in the book`:''].filter(Boolean).join(', ')};
  return`<section class="psum" aria-label="How many are ${w}"><h2>${esc(nameOf(c))}</h2>${K.map(k=>{const[a,b]=count(c,k),L=lv.filter(l=>kind(c,{l})===k),one=L.length===1,x=one?extra(L[0]):'';return`<div class="ph"><span>${one?L[0]?`Level ${L[0]}${c.id==='warlock'&&!c.ex&&L[0]>5?' arcanum':''}`:'Cantrips':'Spells'}<small>${a} of ${b} ${w}${x?', '+x:''}</small></span>${open(b-a)}</div>${one?'':L.map(l=>{const n=P.filter(s=>s.l===l).length,x=extra(l);return`<div class="pr${n?'':' no'}"><span>${l?'Level '+l:'Cantrips'}${x?`<small>${x}</small>`:''}</span><b>${n}</b></div>`}).join('')}`}).join('')}</section>`}
-function vChoose(v){const{c,ls,lv,bk}=chooseState(v),nd=!!v.kpd&&bareP(v);if(!c)return'';if(!ls.length)return'<p>Pick one or more levels above to see spells.</p>'+prepSum(c);
+// What Prepare lists: the picked levels, or every level while searching.
+function chHits(v){const{c,ls,lv,bk}=chooseState(v),nd=!!v.kpd&&bareP(v),W=wordsOf(v.qp);return c?(W.length?lv:ls).flatMap(l=>choices(c,l,bk).filter(s=>inTime(s,v.tp,v.kp,v.kpr,nd,v.kpu)&&named(s,W)).sort((x,y)=>x.n.localeCompare(y.n))):[]}
+function vChoose(v){const S=slim();return(S?slimHead(v):'')+chList(v)+(S?slimEnd(v):'')}
+function chList(v){const{c,lv,bk}=chooseState(v),nd=!!v.kpd&&bareP(v),q=wordsOf(v.qp).length,ls=q?lv:chooseState(v).ls,any=v.tp||v.kp||v.kpr||v.kpu||nd||q,what=hasWhat(v.tp,v.kp,v.kpr,nd,v.qp,null,v.kpu);if(!c)return'';if(!ls.length)return'<p>Pick one or more levels above to see spells.</p>'+prepSum(c);
  const al=alwaysPrepared(c),pick=ch().prep[c.id]||[];
- const all=ls.flatMap(l=>choices(c,l,bk).filter(s=>inTime(s,v.tp,v.kp,v.kpr,nd)).sort((x,y)=>x.n.localeCompare(y.n))),full=new Map(ls.map(l=>{const[a,b]=count(c,kind(c,{l}));return[l,a>=b]}));let last=-1;
- return all.map(s=>{const h=ls.length>1&&s.l!==last?`<h3>${s.l?'Level '+s.l:'Cantrips'}</h3>`:'';last=s.l;const A=al.includes(s.n),B=inBook(c,s),on=A||(bk?B:pick.includes(s.n));
-  return h+row(v,c,s,`<button class="bx" role="checkbox" aria-checked="${on}" aria-label="${bk?'In the book:':knows(c)?'Know':'Prepare'} ${esc(s.n)}" data-a="${bk?'book':'pick'}" data-n="${esc(s.n)}" data-c="${esc(c.id)}" ${A||(!bk&&!on&&full.get(s.l))?'disabled':''}><i>${on?'✓':''}</i></button>`,A?{lv:0}:null).replace('</small></span>',`${A?', always ready':bk&&pick.includes(s.n)?', prepared':''}${on&&isHid(spKey(c,s))?', hidden':''}</small></span>`)}).join('')+(!v.tp&&!v.kp&&!v.kpr&&!nd&&!all.length&&c.id==='wizard'&&!bk?`<p>Your spellbook has no spells at ${ls.length>1?'these levels':'this level'}. Tap Spellbook above to add some.</p>${prepSum(c)}`:'')+(knows(c)&&all.length?'<p><small>Your known spells are always ready to cast, with nothing to prepare. By the rules you can swap one each time you gain a level in this class.</small></p>':'')+((v.tp||v.kp||v.kpr||nd)&&!all.length?`<p>${lv.some(l=>choices(c,l,bk).some(s=>inTime(s,v.tp,v.kp,v.kpr,nd)))?`No spell at ${ls.length>1?'these levels':'this level'} ${hasWhat(v.tp,v.kp,v.kpr,nd)}. The levels that do are not faded.`:`No spell for ${esc(nameOf(c))} ${hasWhat(v.tp,v.kp,v.kpr,nd)}.`}</p>${prepSum(c)}`:'')+
+ const all=chHits(v),full=new Map(ls.map(l=>{const[a,b]=count(c,kind(c,{l}));return[l,a>=b]}));let last=-1;
+ return all.map(s=>{const h=ls.length>1&&s.l!==last?`<h3 data-lh="${s.l}">${lvTxt(s.l)}</h3>`:'';last=s.l;const A=al.includes(s.n),B=inBook(c,s),on=A||(bk?B:pick.includes(s.n));
+  return h+row(v,c,s,`<button class="bx" role="checkbox" aria-checked="${on}" aria-label="${bk?'In the book:':knows(c)?'Know':'Prepare'} ${esc(s.n)}" data-a="${bk?'book':'pick'}" data-n="${esc(s.n)}" data-c="${esc(c.id)}" ${A||(!bk&&!on&&full.get(s.l))?'disabled':''}><i>${on?'✓':''}</i></button>`,A?{lv:0}:null).replace('</small></span>',`${A?', always ready':bk&&pick.includes(s.n)?', prepared':''}${on&&isHid(spKey(c,s))?', hidden':''}</small></span>`)}).join('')+(!any&&!all.length&&c.id==='wizard'&&!bk?`<p>Your spellbook has no spells at ${ls.length>1?'these levels':'this level'}. Tap Spellbook above to add some.</p>${prepSum(c)}`:'')+(knows(c)&&all.length?'<p><small>Your known spells are always ready to cast, with nothing to prepare. By the rules you can swap one each time you gain a level in this class.</small></p>':'')+(any&&!all.length?`<p>${!q&&lv.some(l=>choices(c,l,bk).some(s=>inTime(s,v.tp,v.kp,v.kpr,nd,v.kpu)))?`No spell at ${ls.length>1?'these levels':'this level'} ${what}. The levels that do are not faded.`:`No spell for ${esc(nameOf(c))} ${what}.`}</p>${prepSum(c)}`:'')+
  (APP?'<p><small>A spell is missing? Tap your character’s name at the top to open Home, then look in the Database.</small></p>':`<div class="act"><button data-a="paste">Paste a spell</button><button data-a="add">Type in a spell</button></div>`)}
 const ORD=['1st','2nd','3rd','4th','5th','6th','7th','8th','9th'];
 const ownHp=c=>c.tk.max||guessHp(c,c.sh.at||c.abil.Constitution?c.abil.Constitution:2),mhSum=c=>c.tk.mh.reduce((t,o)=>t+(o.off?0:o.v),0),maxHp=c=>Math.max(1,mhSum(c)+stat5(c,'hp',ownHp(c)+(abMod(c,'Constitution')-(c.abil.Constitution||0))*totalLevel(c)).v),curHp=c=>Math.min(maxHp(c),c.tk.cur??maxHp(c));
@@ -847,6 +886,8 @@ let lock=null;
 async function awake(){try{if(st.awake&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen');else{await lock?.release();lock=null}}catch{if(st.awake){st.awake=0;say('The screen cannot be kept on','<p>This device does not allow it. You can raise Auto-Lock in Settings, under Display &amp; Brightness.</p>');all()}}}
 
 /* drawing */
+// The list starts at its top again when what it shows is picked anew, and keeps its place otherwise.
+const spKeyOf=(v,ch)=>{const q=ch?chooseState(v):0;return ch?'ch:'+q.c?.id+(q.ls||[]).join('')+(v.tp||'')+(v.kp||'')+(v.kpr||'')+(v.kpu||'')+(v.kpd||'')+(v.bk1||''):'sp'+(v.tf||'')+(v.kf||'')+(v.kfr||'')+(v.kfu||'')+(v.kfd||'')+(v.fc||[]).join()};
 const pane=(k,html,top='',foot='')=>flat&&top?pane(k,`<div class="fix">${top}</div>${html}`,'',foot):`<div class="pane" data-p="${esc(k)}">${top?`<div class="fix">${top}</div>`:''}<div class="flow">${html}</div><div class="pg"></div>${foot?`<div class="foot">${foot}</div>`:''}</div>`;
 function drawApp(id){fixBooks();paint();
  const v=V[id],el=document.querySelector(`[data-dev=${id}]`);
@@ -879,7 +920,7 @@ function drawApp(id){fixBooks();paint();
  else if(v.tab==='track')m=big?pane('tr1',vHealth(v)+vSlots()+vRest())+pane('tr2',vPals(v)+vUses(v)+vThings(v)+palAdd(c)):pane('track',(flat===2?'':vHealth(v)+vSlots())+vPals(v)+vUses(v)+vRest()+vThings(v)+palAdd(c));
  else if(v.tab==='char')m=pane('char',vChar())+(big?pane('chs',vHealth(v)+vSlots()):'');
  else{const d=()=>pane('d:'+(v.sel?.n||''),vDetail(v));
-  const list=()=>v.tab==='choose'?pane('ch:'+chooseState(v).c?.id+(chooseState(v).ls||[]).join('')+(v.tp||'')+(v.kp||'')+(v.kpr||'')+(v.kpd||'')+(v.bk1||''),vChoose(v),APP&&casters().length+extras().length?foldTop(vChooseTop(v),...chSay(v)):vChooseTop(v)):pane('sp'+(v.tf||'')+(v.kf||'')+(v.kfr||'')+(v.kfd||''),vSpells(v),ready().length?(APP?foldTop:x=>x)(timeBar('tf',v.tf)+conBar('kf',v.kf,v.kfr||'')+(bareF()?ndBar('kfd',!!v.kfd):''),spSay(v)):'');
+  const c0=v.tab==='choose',wrap=h=>`<div data-spl="1">${h}</div>`,list=()=>c0?pane(spKeyOf(v,c0),wrap(vChoose(v)),APP&&choosers().length?slimTop(v,'choose'):vChooseTop(v)):pane(spKeyOf(v,c0),wrap(vSpells(v)),ready().length?APP?slimTop(v,'spells'):timeBar('tf',v.tf)+conBar('kf',v.kf,v.kfr||'',v.kfu||'')+(bareF()?ndBar('kfd',!!v.kfd):''):'');
   m=big?list()+d():v.open?d():list()}
  if(wide){drawWide(v,el,c,m);if(fk)[...el.querySelectorAll('button,input,select,textarea')].find(b=>JSON.stringify(b.dataset)===fk)?.focus({preventScroll:true});return}
  const at={edit:v.ret==='pal'?'track':v.ret==='spv'?v.spf:v.ret,spv:v.spf,pal:'track',padd:v.pfrom||'track',stat:v.from,hidden:v.from,add:'choose',plist:'choose',paste:'choose',feat:'char',srd:'sheet',meta:v.from,scroll:'track',res:'track',scp:v.scf?.from==='sheet'?'sheet':'track'}[v.tab]||v.tab;
@@ -1222,7 +1263,7 @@ const rename=(k,a,b)=>{if(a===b)return;for(const c of st.chars){const p=c.b;if(!
 // These pages take the whole screen, on every layout. Each gives its title, its page, and what stays at the top and the bottom.
 const PG={menu:pgHome,bku:pgBku,set:pgSet,new:pgNew,lvl:pgLvl,db:pgDb,dbadd:pgDbadd,frm:pgFrm,blist:pgBlist},keepY={};
 const UNSAVED='<div class="msg con" role="alert">Changes are not being saved. Storage on this device is full or blocked.</div>';
-function draw(id){REG=[];const v=V[id],el=document.querySelector(`[data-dev=${id}]`);if(!APP)return drawApp(id);
+function draw(id){if(APP)queueMicrotask(fltDraw);REG=[];const v=V[id],el=document.querySelector(`[data-dev=${id}]`);if(!APP)return drawApp(id);
  if(!st.chars.length&&!PG[v.tab])v.tab='menu';if(v.tab==='new'&&!v.nc||v.tab==='lvl'&&!v.lb||v.tab==='frm'&&!v.fm||v.tab==='blist'&&!v.bl)v.tab='menu';
  const ae=document.activeElement,mine=el.contains(ae)&&(ae.dataset.bi??ae.dataset.bt)!==undefined&&(ae.dataset.bi!==undefined?`[data-bi="${ae.dataset.bi}"]`:`[data-bt="${ae.dataset.bt}"]`),sel=mine&&ae.tagName!=='SELECT'&&ae.type!=='button'?[ae.selectionStart,ae.selectionEnd]:0,back=()=>{const e=el.querySelector(mine);if(!e)return;e.focus({preventScroll:true});if(sel&&typeof sel[0]==='number')try{e.setSelectionRange(...sel)}catch{}};
  const key=v.tab+(v.ns??'')+(v.dk||'')+(v.de||''),pk=v.drawn;for(const e of el.querySelectorAll('[data-sy]'))keepY[e.dataset.sy]=e.scrollTop;v.drawn=key;
@@ -1281,7 +1322,7 @@ function drawWide(v,el,c,sub){const b=baseOf(v),land=wide==='land',S=v.sub||'sta
  if(key==='track'){L=pane('w:use',vPals(v)+vUses({...v,tab:'track',rk:v.tab==='res'?null:v.rk})+vRest()+palAdd(c));R=()=>pane('w:things',vThings(v))}
  else if(key==='spells'||key==='choose'){
   const seen=v.sel&&source(v.sel.c)&&spell(v.sel.n);if(!seen){const A=ready(),r=A.find(x=>x.s.u)||A[0];v.sel=r?{n:r.s.n,c:r.c.id}:null}
-  const f=key==='choose'?vChooseTop(v):ready().length?timeBar('tf',v.tf)+conBar('kf',v.kf,v.kfr||'')+(bareF()?ndBar('kfd',!!v.kfd):''):'',q=chooseState(v),k=key==='choose'?'w:ch'+q.c?.id+(q.ls||[]).join('')+(v.tp||'')+(v.kp||'')+(v.kpr||'')+(v.kpd||'')+(v.bk1||''):'w:sp'+(v.tf||'')+(v.kf||'')+(v.kfr||'')+(v.kfd||''),h=key==='choose'?vChoose(v):vSpells(v);
+  const ch=key==='choose',f=ch?vChooseTop(v):ready().length?spTop(v):'',k='w:'+spKeyOf(v,ch),h=`<div data-spl="1">${ch?vChoose(v):vSpells(v)}</div>`;
   L=land||key==='choose'?pane(k,`<div class="fix">${f}</div>`+h):pane(k,h,f);R=()=>pane('d:'+(v.sel?.n||''),vDetail(v))}
  else if(key==='atk'){L=pane('sh:atk',sh('atk'));R=()=>pane('sh:bonus',sh('bonus'))}
  else if(key==='stats'){L=pane('sh:stats',sh('stats'));R=()=>pane('sh:skills',sh('skills'));cls='wr'}
@@ -1535,7 +1576,10 @@ function putFeat(c,f){const F=c.sh.feat,was=featOf(c,f.n),y=countOf(c,was,f.n);
 // What a subclass gives at a higher level waits on the class until then.
 function grow(c){for(const k of c.classes){const L=(k.later||[]).filter(e=>e.lv<=k.lv);if(!L.length)continue;k.later=k.later.filter(e=>e.lv>k.lv);if(!k.later.length)delete k.later;for(const e of L)if(e.s){if(!(k.alw??=[]).includes(e.s))k.alw.push(e.s)}else putFeat(c,e)}}
 // The end of a name that was cut off, when the description has the same words: "Insect Plag…" and "the insect plague".
-function restOf(n,x){const m=/^(.*?)([A-Za-z']{5,}) (?:[a-z] )?([A-Za-z']*)\W*$/.exec(n);if(!m||!m[3])return'';const A=new Set([...String(x||'').matchAll(new RegExp('\\b'+m[2]+' ('+m[3]+"[a-z']*)",'gi'))].map(a=>a[1].toLowerCase()));return A.size===1?m[1]+m[2]+' '+up1([...A][0]):''}
+function restOf(n,x){const s=String(x||'').replace(/<[^>]*>/g,' ').replace(/’/g,"'"),m=/^(.*?)([A-Za-z']{5,}) (?:[a-z] )?([A-Za-z']*)\W*$/.exec(n);
+ if(m?.[3]){const A=new Set([...s.matchAll(new RegExp('\\b'+m[2]+' ('+m[3]+"[a-z']*)",'gi'))].map(a=>a[1].toLowerCase()));if(A.size===1)return m[1]+m[2]+' '+up1([...A][0])}
+ // Else the cut word alone, when enough of it is left and the text has just one word, or its plural, that starts that way.
+ const w=/^(.* )?([A-Za-z]{4,})\W*$/.exec(n),B=w?[...new Set([...s.matchAll(new RegExp('\\b'+w[2]+'[a-z]*','gi'))].map(a=>a[0].toLowerCase()))]:[];return B.length&&new Set(B.map(b=>b.replace(/s$/,''))).size===1?(w[1]||'')+up1(B[0]):''}
 async function readShots(v,files){
  const R=$('report'),me=++shots,on=()=>me===shots,say1=t=>{if(on()){$('rep-t').textContent=t}},no=[],pages=[];
  R.innerHTML='<p id="rep-t" style="font-weight:700">Getting the text reader. The first time, this is a 7 MB download.</p><p>Your pictures are read on this device. They are not sent anywhere.</p><button id="rep-x">Cancel</button>';R.hidden=false;
@@ -1596,7 +1640,8 @@ const pass={upgo(){takeNew?.()},rnotes(v){v.rn=!v.rn;v.rna=0;v.rv=v.rn?[NOTES[0]
  lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.scf=null;if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.bk='';v.pad=v.pp=v.pc=null;v.ft=null;v.rk=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='pal')v.tab='track';else if(v.tab==='padd')v.tab=v.pfrom||'track';else if(v.tab==='scroll'||v.tab==='res')v.tab='track';else if(v.tab==='plist')toDb(v,'',1);else if(v.tab==='spv'){v.tab=v.spf;v.open=false}else if(v.tab==='meta')v.tab=v.from;else if(v.tab==='scp'){v.tab=v.scf.from;v.scf=null}else if(v.scf&&/^(add|paste)$/.test(v.tab))v.tab='scp';else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste'){if(v.am){const n=v.draft?.old||v.pfor;toDb(v,n,!n)}else v.tab='choose'}else if(v.tab==='feat')v.tab='char';else if(v.tab==='srd')v.tab='sheet';else{v.open=false;if(v.bk)v.tab=v.bk}v.bk=''},
  bkm(v,d){v.bk1=d.v;v.pg={...v.pg}},
  meta(v){v.from=v.tab;v.pg.meta=0;v.tab='meta'},mmt(v,d){const L=mmOn(v,v.sel.n),i=L.indexOf(d.n),c=sorc(),more=n=>/^(Empowered|Seeking)/.test(n);if(i>=0)L.splice(i,1);else{const one=L.filter(n=>!more(n));if(!more(d.n)&&one.length>=(c.lv>=7?2:1))L.splice(L.indexOf(one[0]),1);L.push(d.n)}v.mm={n:v.sel.n,L}},
- cc(v,d){v.cc=d.v},cl(v,d){const{ls}=chooseState(v),l=+d.v;v.cls=ls.includes(l)?ls.filter(x=>x!==l):[...ls,l]},cls(v,d){v.cls=d.v?[...chooseState(v).lv]:[]},tf(v,d){v[d.k]=v[d.k]===d.v?'':d.v},
+ cc(v,d){v.cc=d.v},cl(v,d){const{ls}=chooseState(v),l=+d.v;v.cls=ls.includes(l)?ls.filter(x=>x!==l):[...ls,l]},cls(v,d){v.cls=d.v?[...chooseState(v).lv]:[]},tf(v,d){const k=d.k,x=d.v;if(k==='cc'){v.cc=x;v.cls=null}else if(k==='fc'){const o=srcOn(v).map(c=>c.id);v.fc=!x?[]:o.includes(x)?o.filter(y=>y!==x):[...o,x]}else if(k==='tf'||k==='tp'){const o=v[k]||'';v[k]=x?TF.map(y=>y[0]).filter(y=>o.includes(y)!==(y===x)).join(''):''}else v[k]=v[k]===x?'':x},
+ fclr(v){for(const[k]of fltOn(v,v.tab))v[k]=k==='fc'?[]:''},fopen(v){v.fo=1},
  add(v){viaMenu(v);v.queue=[];const{c,cl}=v.scf?{cl:v.scq.l??1}:chooseState(v);v.draft=rowsIn({n:v.scf?v.scq.s:'',l:cl??1,c:c&&!c.ex&&listId(c)?[listId(c)]:[],t:'Action',r:'60 feet',d:'Instantaneous',k:'V, S',con:0,rit:0,a:'',x:'',up:''},[]);v.err='';v.read=null;v.pg.add=0;v.tab='add'},
  doc(v,d){const a=v.draft.oc??=[],i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
  dc(v,d){const a=v.draft.c,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
@@ -1758,7 +1803,7 @@ const act={...pass,...palAct,
   // A class of the player's own keeps its free-rules spells in its own list.
   if(own)for(const c of st.chars)for(const k of c.classes)if(isOwn(k)&&String(k.nm||'').trim().toLowerCase()===o.cls)k.ml=[...new Set([...(k.ml||[]),...o.free])];
   const c=casters().find(c=>own?String(c.nm||'').trim().toLowerCase()===o.cls:listId(c)===o.cls);v.pl={cls:o.cls};v.draft={raw:''};v.open=false;
-  if(c&&A.length){v.tab='choose';v.cc=c.id;v.bk1=c.id==='wizard'?'1':'';v.tp=v.kp=v.kpr='';v.cls=[...chooseState(v).lv];v.kpd=bareP(v)?'d':'';v.pg={}}else toDb(v);
+  if(c&&A.length){v.tab='choose';v.cc=c.id;v.bk1=c.id==='wizard'?'1':'';v.tp=v.kp=v.kpr=v.kpu=v.qp='';v.cls=[...chooseState(v).lv];v.kpd=bareP(v)?'d':'';v.pg={}}else toDb(v);
   say(A.length?`${S(A.length)} added`:`Marked ${nm}`,A.length?c?'<p>They are listed here under “Needs description”. Open one, then paste or add a picture of it. Levels this character cannot cast yet are not shown.</p>':`<p>To work through them, open Prepare with a character that is ${/^[AEIOU]/.test(nm)?"an":"a"} ${esc(nm)}, and use the filter “Needs description”.</p>`:'<p>You have every spell on this list.</p>')},
  saveSpell(v){const d=v.draft,was=d.old?spell(d.old):undefined,n=was&&srdOf(was.n)?was.n:d.n.trim(),l=+d.l,bad=t=>{v.err=t;v.pg.add=0};undo=null;
   if(!n)return bad('Give the spell a name.');if(/(…|\.\.\.)$/.test(n))return bad('The name is cut off. Type the rest of it, then save.');
@@ -1812,7 +1857,8 @@ document.addEventListener('click',e=>{
  if(d.coinp){const k=d.coinp;const P=/^(item|eq):/.exec(k);if(P){const o=scList(P[1]).find(o=>P[0]+idOf(o)===k);if(o)o.q=+d.v}else ch().sh.coin[k]=+d.v;for(const x of b.parentNode.querySelectorAll('button'))x.setAttribute('aria-pressed',x===b);return all()}
  if(b.id==='rep-b'){const f=both;yes=both=null;$('report').hidden=true;f?.();return}
  if(d.clr){const i=b.parentNode.querySelector('input');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));i.focus({preventScroll:true});e.preventDefault();return}
- if(d.a==='fold')return setFold(!st.fold);
+ if(d.a==='fshut')return fltShut();
+ if(d.a==='lj')return lvJump(b);
  if(d.a==='bfold'){const b=ownBags(ch()).find(b=>b.k===+d.i);if(b.f)delete b.f;else b.f=1;save();return draw(e.target.closest('[data-dev]').dataset.dev)}
  if(d.a==='col')return setCol(d.k,d.v);
  if(d.pic)return void picGo(d.pic);
@@ -1825,12 +1871,13 @@ document.addEventListener('click',e=>{
  if(d.size){st.size=d.size;if(/[ai]/.test(d.size))st.look='lcd';return all()}
  if(d.look){st.look=d.look;return all()}
  const el=b.closest('[data-dev]');if(!el||!d.a)return;const v=V[el.dataset.dev];
+ if(el.id==='fpan'&&!v.fo)return;
  if(wide&&TOPEN.has(d.a)&&!b.closest('.sub')&&!PG[v.tab])v.tab=baseOf(v);
  if(d.a==='pg')return page(v,b.closest('.pane'),+d.d);
  if(pass[d.a]){if(undo&&d.a!=='lvl')undo=null;pass[d.a](v,d);draw(v.id);return}
  act[d.a]?.(v,d);all()});
 document.addEventListener('change',e=>{if(e.target.dataset.col)return setCol(e.target.dataset.col,e.target.value);if(e.target.dataset.xp){V.m.xp=e.target.value;return}if(e.target.dataset.sv){const v=V[e.target.closest('[data-dev]').dataset.dev];v.srd[e.target.dataset.sv]=e.target.value;return draw(v.id)}if(e.target.dataset.bagof){act.bmove(V[e.target.closest('[data-dev]').dataset.dev],{i:e.target.dataset.bagof,k:e.target.value});return all()}if(e.target.dataset.a!=='src')return;const v=V[e.target.closest('[data-dev]').dataset.dev];v.cc=e.target.value;v.cls=null;draw(v.id)});
-document.addEventListener('input',e=>{const D=e.target.dataset;if(D.pf){const v=V[e.target.closest('[data-dev]').dataset.dev];v.pal[D.pf]=e.target.value;const F=e.target.closest('.pane').querySelector('[data-a=pput]');F.outerHTML=/<button class="go".*<\/button>/.exec(palFoot(v))[0];return}if(D.pq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.pal.f=e.target.value;v.pg.padd=0;const B=el.querySelector('[data-padl]');B.innerHTML=palList(v);B.closest('.flow').scrollTop=0;return}if(D.col)return setCol(D.col,e.target.value);if(D.rq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.rq=e.target.value;const B=el.querySelector('[data-refs]');B.innerHTML=refList(v,wide?refBtn(v):refRow);B.closest('.flow').scrollTop=0;return}if(D.sq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.srd.s=e.target.value;v.pg.srd=0;const B=el.querySelector('[data-srd]');B.innerHTML=srdList(v);B.closest('.flow').scrollTop=0;return}if(D.cq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.scq.s=e.target.value;v.pg.scp=0;const B=el.querySelector('[data-scl]');B.innerHTML=scRows(v);B.closest('.flow').scrollTop=0;return}if(D.sv)return;if(D.spn){const s=ch().species,n=e.target.value.trim();if(n)s.nm=n.slice(0,40);else delete s.nm;save();return}if(D.coin){ch().sh.coin[D.coin]=Math.max(0,parseInt(e.target.value.replace(/\D/g,''))||0);save();return}if(D.about){ch().sh.about[D.about]=e.target.value;save();return}if(e.target.dataset.name){const c=ch(),n=e.target.value,b=document.querySelector('.who b');c.name=n;if(b)b.textContent=n.trim()||label(c);save();return}if(e.target.dataset.note){ch().tk.notes=e.target.value;save();return}const f=e.target.dataset.f,el=e.target.closest('[data-dev]');if(f&&el)V[el.dataset.dev].draft[f]=e.target.value});
+document.addEventListener('input',e=>{const D=e.target.dataset;if(D.pf){const v=V[e.target.closest('[data-dev]').dataset.dev];v.pal[D.pf]=e.target.value;const F=e.target.closest('.pane').querySelector('[data-a=pput]');F.outerHTML=/<button class="go".*<\/button>/.exec(palFoot(v))[0];return}if(D.fq)return spType(e.target);if(D.pq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.pal.f=e.target.value;v.pg.padd=0;const B=el.querySelector('[data-padl]');B.innerHTML=palList(v);B.closest('.flow').scrollTop=0;return}if(D.col)return setCol(D.col,e.target.value);if(D.rq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.rq=e.target.value;const B=el.querySelector('[data-refs]');B.innerHTML=refList(v,wide?refBtn(v):refRow);B.closest('.flow').scrollTop=0;return}if(D.sq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.srd.s=e.target.value;v.pg.srd=0;const B=el.querySelector('[data-srd]');B.innerHTML=srdList(v);B.closest('.flow').scrollTop=0;return}if(D.cq){const el=e.target.closest('[data-dev]'),v=V[el.dataset.dev];v.scq.s=e.target.value;v.pg.scp=0;const B=el.querySelector('[data-scl]');B.innerHTML=scRows(v);B.closest('.flow').scrollTop=0;return}if(D.sv)return;if(D.spn){const s=ch().species,n=e.target.value.trim();if(n)s.nm=n.slice(0,40);else delete s.nm;save();return}if(D.coin){ch().sh.coin[D.coin]=Math.max(0,parseInt(e.target.value.replace(/\D/g,''))||0);save();return}if(D.about){ch().sh.about[D.about]=e.target.value;save();return}if(e.target.dataset.name){const c=ch(),n=e.target.value,b=document.querySelector('.who b');c.name=n;if(b)b.textContent=n.trim()||label(c);save();return}if(e.target.dataset.note){ch().tk.notes=e.target.value;save();return}const f=e.target.dataset.f,el=e.target.closest('[data-dev]');if(f&&el)V[el.dataset.dev].draft[f]=e.target.value});
 // A row has one or two actions on each side. A short swipe shows them and a long one does the outer one at once.
 // To the left that is Hide and Delete, or the only one that fits the row. A long press shows the same.
 if(APP){
@@ -1882,13 +1929,11 @@ if(APP){
  // Lifting the finger after a swipe is not a tap.
  document.addEventListener('click',e=>{if(mute&&e.detail){e.stopPropagation();e.preventDefault()}mute=0},true)}
 // Return puts the keyboard away, so the buttons at the bottom show.
-document.addEventListener('keydown',e=>{if(APP&&e.key==='Enter'&&e.target.matches('input[data-bt],input[data-q],input[data-f],input[data-sq],input[data-pq],input[data-pf],input[data-cq],input[data-rq]'))e.target.blur()});
-// Filters: a swipe up hides them, a swipe down brings them back. Sideways they scroll with the page, so there only the strip works.
-if(APP){let y0=null,x0=0,till=0;
- document.addEventListener('touchstart',e=>{const f=!flat&&e.touches.length===1&&e.target.closest('.fold');y0=f?e.touches[0].clientY:null;x0=e.touches[0].clientX},{passive:true});
- document.addEventListener('touchend',e=>{if(y0===null)return;const t=e.changedTouches[0],dy=t.clientY-y0,dx=t.clientX-x0;y0=null;if(Math.abs(dy)<28||Math.abs(dy)<Math.abs(dx)*1.3)return;till=Date.now()+400;e.preventDefault();if((dy<0)!==!!st.fold)setFold(dy<0)});
- document.addEventListener('touchcancel',()=>{y0=null});
- document.addEventListener('click',e=>{if(Date.now()<till&&e.detail){till=0;e.stopPropagation();e.preventDefault()}},true)}
+document.addEventListener('keydown',e=>{if(APP&&e.key==='Enter'&&e.target.matches('input[data-bt],input[data-q],input[data-f],input[data-sq],input[data-pq],input[data-pf],input[data-cq],input[data-rq],input[data-fq]'))e.target.blur()});
+// The filter panel closes with a tap beside it, a swipe down on its top, or Escape.
+if(APP){const P=$('fpan');let y0=null;P.addEventListener('click',e=>{if(e.target.dataset.fpx)fltShut()});
+ P.addEventListener('touchstart',e=>{y0=e.target.closest('.fpb')&&P.querySelector('.fpb').scrollTop<1?e.touches[0].clientY:null},{passive:true});P.addEventListener('touchend',e=>{if(y0!==null&&e.changedTouches[0].clientY-y0>70){e.preventDefault();fltShut()}y0=null});
+ document.addEventListener('keydown',e=>{if(!V.m.fo||$('report').hidden===false)return;if(e.key==='Escape'){e.stopImmediatePropagation();fltShut()}else if(e.key==='Tab'){const B=[...P.querySelectorAll('button:not(:disabled)')],i=B.indexOf(document.activeElement);if(i<0||i===(e.shiftKey?0:B.length-1)){e.preventDefault();B.at(e.shiftKey?-1:0).focus()}}})}
 let tx=null;
 document.addEventListener('touchstart',e=>{tx=e.target.closest('.flow')?e.touches[0].clientX:null},{passive:true});
 document.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx,P=e.target.closest('.pane');if(P&&!P.closest('.scrolls')&&Math.abs(dx)>50)page(V[P.closest('[data-dev]').dataset.dev],P,dx<0?1:-1)},{passive:true});

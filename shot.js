@@ -70,7 +70,8 @@ function nameAt(L,first,eff=''){const out=[];
    let t=clean();const h=med(p.map(q=>q.y1-q.y0));
    // The level stands left of the name in the row of a list, and "Cantrip" there is not a name.
    if(/(?:^|\s)\S*antrip\W*$/i.test(t)||alike(t.split(' ').at(-1),'cantrip',.3))return;
-   if(!/[A-Za-z]{3}/.test(t)||t.length>60||/[VSM]\W{0,2}, ?[VSM]\b/.test(t)||/^\W*\d|\b(ft|save|attack|action|minute|hour)\b\.?|\(\W*\)?$|\.\.\.|[,:]\s*$|^\W*(?:d ?& ?d\W*)?beyond\W*…?$/i.test(t)||SCH.test(t)||labelOf(t))return;
+   // A time is no name, but a name can hold the word "minute" or "hour".
+   if(!/[A-Za-z]{3}/.test(t)||t.length>60||/[VSM]\W{0,2}, ?[VSM]\b/.test(t)||/^\W*\d|\b(ft|save|attack|action)\b\.?|(?:^\W*(?:\S{1,3} )?|\b(?:\d+|one|to \S{1,3}) )(?:minute|hour)s?\b|\(\W*\)?$|\.\.\.|[,:]\s*$|^\W*(?:d ?& ?d\W*)?beyond\W*…?$/i.test(t)||SCH.test(t)||labelOf(t))return;
    const b=A[i+1],on=b&&pi<2&&b.c-l.c<h*2.6&&!labelOf(b.t)&&SCH.test(b.t)?1:0;out.push({t,h,y:l.c,x:p[0].x0,on});
    const n=A[i+1];if(n&&pi===0&&n.c-l.c<h*2.4&&Math.abs(n.p[0][0].x0-p[0].x0)<h&&Math.abs(med(n.p[0].map(q=>q.y1-q.y0))-h)<h*.3){w=[...p,...n.p[0]];t=clean();if(t.length<60&&!SCH.test(t))out.push({t,h:h*1.01,y:n.c,x:p[0].x0})}})});
  for(let i=out.length;i--;)if(NOTNAME.test(out[i].t)||lets(out[i].t).length<4&&out.some(o=>lets(o.t).length>3&&!NOTNAME.test(o.t)))out.splice(i,1);
