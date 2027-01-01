@@ -32,8 +32,32 @@ const PS=n=>n<0?'-'+-n:'+'+n,PALS=[
  {n:'Draconic Spirit',s:'Summon Dragon',l:5,con:1,t:'Dragon',b:({q,atk,dc})=>({m:'Large Dragon, Neutral',ac:14+q,hp:50+10*(q-5),sp:'30 ft., Fly 60 ft., Swim 30 ft.',ini:'+2 (12)',
   x:`STR 19 +4 +4\nDEX 14 +2 +2\nCON 17 +3 +3\nINT 10 +0 +0\nWIS 14 +2 +2\nCHA 14 +2 +2\nResistances Acid, Cold, Fire, Lightning, Poison\nImmunities Charmed, Frightened, Poisoned\nSenses Blindsight 30 ft., Darkvision 60 ft.; Passive Perception 12\nLanguages Draconic, understands the languages you know\nTraits\nShared Resistances. When you summon the spirit, choose one of its Resistances. You have Resistance to the chosen damage type until the spell ends.\nActions\nMultiattack. The spirit makes ${q>>1} Rend attacks, and it uses Breath Weapon.\nRend. Melee Attack Roll: ${PS(atk)}, reach 10 feet. Hit: 1d6 + ${4+q} Piercing damage.\nBreath Weapon. Dexterity Saving Throw: DC ${dc}, each creature in a 30-foot Cone. Failure: 2d6 damage of a type this spirit has Resistance to (your choice when you cast the spell). Success: Half damage.`})}];
 const pm=n=>n<0?'- '+-n:'+ '+n;
+// The free rules have this one as a horse that is faster.
+PALS.push({n:'Phantom Steed',s:'Phantom Steed',l:3,t:'Beast',b:()=>{const b=BEASTS.find(b=>b[0]==='Riding Horse');return{m:'Large Beast, Unaligned',ac:b?b[2]:11,ini:b?b[3]:'',hp:b?b[4]:13,sp:'100 ft.',x:b?b[7]:''}}});
+// A stat block that came with a spell of the player's own. It is kept as it was printed, with words such as "the spell's level", and worked out when it is needed.
+const SBSIZE=/^(?:tiny|small|medium|large|huge|gargantuan)\b/i,SBCUT=/[;,]\s*(?![^()]*\))/;
+function sbRead(t){const L=String(t||'').replace(/[’‘]/g,"'").split('\n').map(x=>x.trim()).filter(Boolean),o={n:L.shift()||'',m:'',ac:'',hp:'',sp:'',ini:'',x:''},X=[];let m;
+ for(const l of L)if(!o.m&&!X.length&&SBSIZE.test(l))o.m=l;else if(!o.ac&&(m=/^(?:AC|Armor Class)\b\W*(.+)$/i.exec(l)))o.ac=m[1];else if(!o.hp&&(m=/^(?:HP|Hit Points)\b\W*(.+)$/.exec(l)))o.hp=m[1];else if(!o.sp&&(m=/^Speed\b\W*(.+)$/i.exec(l)))o.sp=m[1];else if(!o.ini&&(m=/^Initiative\b\W*?([+−-]?\d.*)$/i.exec(l)))o.ini=m[1];else X.push(l);
+ o.x=X.join('\n');return o.n&&/\d/.test(o.hp)?o:null}
+// The forms to choose from: whatever the block marks as "(Fey Only)", and what the spell itself says to choose.
+const onlyIn=t=>t.split(';').pop().split(/,|\band\b|\bor\b/).map(x=>x.trim()).filter(x=>/^[A-Z][A-Za-z' -]{2,30}$/.test(x)&&!/^Recharge/.test(x));
+function sbForms(t,say=''){const F=[],add=x=>{if(!F.some(y=>y.toLowerCase()===x.toLowerCase()))F.push(x)};
+ const m=/\bchoose(?: [a-z' ]+:?)? ((?:[A-Z]\w*(?: [A-Z]\w*)*(?:, or |, | or )){1,6}[A-Z]\w*(?: [A-Z]\w*)*)/.exec(String(say).replace(/<[^>]*>/g,' '));if(m)m[1].split(/, or |, | or /).forEach(add);
+ const G=[...String(t).matchAll(/\(([^()]*?)\s+only\b[^()]*\)/gi)].flatMap(m=>onlyIn(m[1]));if(!G.every(x=>F.some(y=>y.toLowerCase()===x.toLowerCase())))F.length=0;G.forEach(add);return F.length>1?F:[]}
+// One form at one level, with the caster's own numbers in it.
+function sbAt(t,F,{q,atk,dc,l=1,va}){const o=sbRead(t),ONLY=/\s*\(([^()]*?)\s+only\)/i,has=w=>onlyIn(w).some(x=>x.toLowerCase()===String(va).toLowerCase());
+ const one=x=>{const m=ONLY.exec(x);if(!m||!onlyIn(m[1]).length)return x;if(!has(m[1]))return null;const r=m[1].includes(';')?m[1].split(';').slice(0,-1).join(';').trim():'';return x.replace(ONLY,r?` (${r})`:'')};
+ const num=x=>{x=x.replace(/(\d+)\s*\(([^()]*?)\s+only\)/gi,(m,n,w)=>has(w)||!onlyIn(w).length?n:'').replace(/\((?![^)]*spell)[^)]*\)/g,'').replace(/(\d+) (?:for each|per) (?:spell )?(?:slot )?level(?: above (\d+))?/gi,(m,n,a)=>n*Math.max(0,q-(a||0))).replace(/(?:the )?spell'?s level/gi,q);return(x.match(/\d+/g)||[]).reduce((a,b)=>a+ +b,0)};
+ const sum=x=>x.replace(/((?:\d+d\d+|\d+)(?:\s*\+\s*\d+)*)\s*\+\s*the spell'?s level/gi,(m,a)=>{const P=a.split('+').map(y=>y.trim()),D=P.filter(y=>/d/.test(y)),n=P.filter(y=>!/d/.test(y)).reduce((a,b)=>a+ +b,0)+q;return[...D,n].join(' + ')})
+  .replace(/Bonus equals your spell attack modifier/gi,PS(atk)).replace(/\+?\s*your spell attack modifier/gi,' '+PS(atk)).replace(/(?:DC equals |DC |equal to )?your spell save DC/gi,'DC '+dc)
+  .replace(/a number of (\w+?)s equal to half (?:this|the) spell'?s level(?: \(round(?:ed)? down\))?/gi,(m,w)=>{const n=Math.max(1,q>>1);return`${n} ${w}${n>1?'s':''}`}).replace(/half (?:this|the) spell'?s level(?: \(round(?:ed)? down\))?/gi,q>>1).replace(/(?:this|the) spell'?s level/gi,q);
+ const X=[];for(let x of o.x.split('\n')){if(PROW.test(x)){const m=PROW.exec(x),P=m[2].split(SBCUT).map(one).filter(Boolean);if(P.length)X.push(m[1]+' '+(ONLY.test(x)?P.join(', '):m[2]));continue}
+  const e=palEntry(x);if(e){const k=ONLY.exec(e.n);if(k&&onlyIn(k[1]).length){if(!has(k[1]))continue;const r=(/\(([^()]*?)[;,]?\s*[^();,]*only\)/i.exec(e.n)||[])[1]||'';x=e.n.replace(ONLY,r.trim()?` (${r.trim()})`:'')+'. '+e.x}else if(F.some(f=>f===e.n)&&e.n!==va)continue}
+  X.push(sum(x))}
+ const S=X.filter((x,i)=>!PSEC.test(x)||X[i+1]&&!PSEC.test(X[i+1]));
+ return{n:o.n,m:o.m,ac:num(o.ac)||10,hp:num(o.hp)||1,sp:o.sp.split(SBCUT).map(one).filter(Boolean).join(', '),ini:o.ini,x:S.join('\n'),...(va?{k:va}:{})}}
 // A backup is a file, so everything in it is checked.
 function cleanPals(L){const T=(v,n)=>typeof v==='string'?v.slice(0,n):'',N=(v,a,b,z)=>Number.isFinite(+v)&&v!==null&&v!==''?Math.max(a,Math.min(b,Math.trunc(+v))):z,C=COND.map(x=>x[0]);
  return(Array.isArray(L)?L:[]).slice(0,60).filter(p=>p&&typeof p.n==='string'&&p.n).map((p,i)=>{const hp=N(p.hp,1,9999,1);return{id:i+1,n:T(p.n,60),k:T(p.k,60),m:T(p.m,120),ac:N(p.ac,0,99,10),hp,hd:T(p.hd,40),sp:T(p.sp,200),ini:T(p.ini,40),x:T(p.x,30000),...(typeof p.s==='string'&&p.s?{s:T(p.s,200),...(p.w?{w:1}:{})}:{}),
   M:(Array.isArray(p.M)&&p.M.length?p.M:[{}]).slice(0,30).map(o=>({h:N(o?.h,0,hp,hp),c:(Array.isArray(o?.c)?o.c:[]).filter(x=>C.includes(x)),u:Object.fromEntries(Object.entries(o?.u&&typeof o.u==='object'?o.u:{}).slice(0,40).map(([k,n])=>[T(k,100),N(n,0,20,0)]))}))}})}
-if(typeof module!=='undefined')module.exports={palRead,palUses,palEntry};
+if(typeof module!=='undefined')module.exports={palRead,palUses,palEntry,sbRead,sbForms,sbAt};

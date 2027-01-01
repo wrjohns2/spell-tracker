@@ -11,6 +11,8 @@ const med=a=>a.length?[...a].sort((x,y)=>x-y)[a.length>>1]:0;
 // Words with their places on the picture become lines, and lines become phrases where the gap is wide.
 function linesOf(words,H){
  const W=words.filter(w=>w.t.trim()&&w.y1-w.y0>4),h=med(W.map(w=>w.y1-w.y0))||20,L=[];
+ // The reader sometimes makes one word reach into the line below. Its neighbor on the same line has the right height.
+ for(const w of W)if(w.y1-w.y0>h*1.3&&/[A-Za-z]{4}/.test(w.t)){const n=W.find(n=>n!==w&&/[A-Za-z]{3}/.test(n.t)&&Math.abs(n.y0-w.y0)<h*.2&&(w.y1-w.y0)>(n.y1-n.y0)*1.4&&Math.min(Math.abs(n.x0-w.x1),Math.abs(w.x0-n.x1))<h);if(n)w.y1=w.y0+n.y1-n.y0}
  for(const w of W.sort((a,b)=>a.y0+a.y1-b.y0-b.y1)){const c=(w.y0+w.y1)/2,l=L.findLast(l=>Math.abs(l.c-c)<h*.5);if(l){l.w.push(w);l.c=l.w.reduce((s,x)=>s+(x.y0+x.y1)/2,0)/l.w.length}else L.push({c,w:[w]})}
  return L.sort((a,b)=>a.c-b.c).map(l=>{l.w.sort((a,b)=>a.x0-b.x0);l.h=med(l.w.map(w=>w.y1-w.y0));l.x0=l.w[0].x0;l.top=l.c/H;l.p=[];
   for(const w of l.w){const q=l.p.at(-1),e=q?.at(-1);if(e&&w.x0-Math.max(...q.map(x=>x.x1))<h*1.6)q.push(w);else l.p.push([w])}
@@ -82,8 +84,8 @@ function shotSpells(pages,known=[],level=()=>undefined){
  // A name cut off with dots is completed when just one known spell starts that way, at that level if several do.
  const whole=(n,p)=>{const a=lets(n);if(a.length<4)return;let L=[...new Set(known.filter(k=>lets(k).length>=a.length&&(lets(k).startsWith(a)||a.length>7&&alike(lets(k).slice(0,a.length),a,.12))))];const l=+(/\d/.exec(p.F.Level||p.F.rank||'')?.[0]||0);if(L.length>1)L=L.filter(k=>level(k)===l);return L.length===1?L[0]:undefined};
  const full=p=>(p.F.Level||p.F.rank)&&p.F['Casting Time']&&nameFor(p);
- const join=(g,p,o)=>{g.L=[...g.L.slice(0,o.i),...p.L.slice(o.j).map((l,i)=>i?l:{...l,first:0,from:p.L[o.j-1]})];g.F={...p.F,...g.F}};
- const start=(p,at)=>G.push({name:nameFor(p),F:p.F,L:p.L,at,note:[]});
+ const join=(g,p,o)=>{g.L=[...g.L.slice(0,o.i),...p.L.slice(o.j).map((l,i)=>i?l:{...l,first:0,from:p.L[o.j-1]})];g.F={...p.F,...g.F};if(p.sb)g.sb??=p.sb};
+ const start=(p,at)=>G.push({name:nameFor(p),F:p.F,L:p.L,at,note:[],...(p.sb?{sb:p.sb}:{})});
  const best=p=>{let b=null;for(const g of G){const o=overlap(g.L,p.L);if(o&&(!b||o.s>b.o.s))b={g,o}}return b};
  // Pictures that show a whole heading come first. The same spell twice is one spell.
  let left=[];
@@ -92,12 +94,13 @@ function shotSpells(pages,known=[],level=()=>undefined){
   const o=overlap(g.L,p.L);if(o)join(g,p,o);else if(p.L.length>g.L.length)g.L=p.L});
  // Then the rest, each joined where its text carries on. One may only fit after another has.
  for(let moved=true;moved&&left.length;){moved=false;for(const at of left){const b=best(pages[at]);if(b){join(b.g,pages[at],b.o);left=left.filter(x=>x!==at);moved=true;break}}}
- for(const at of left){const p=pages[at],g=G.filter(g=>g.at<at).sort((a,b)=>b.at-a.at)[0];
+ for(const at of left){const p=pages[at],g=G.filter(g=>g.at<at).sort((a,b)=>b.at-a.at)[0]||(p.sb&&G.length===1?G[0]:undefined);
   if(p.head&&nameFor(p)&&Object.keys(p.F).length>2)start(p,at);
+  else if(!p.head&&g&&p.sb){const tail=p.L.findIndex(l=>/^\W*\*?\s?[-~]\s?\(/.test(l.t)||END.test(l.t)),had=g.L.some(l=>END.test(l.t));g.sb=p.sb;if(!had&&tail>=0)g.L=[...g.L,...p.L.slice(tail).map((l,i)=>i?l:{...l,first:1})]}
   else if(!p.head&&g&&p.L.length&&!g.L.some(l=>END.test(l.t))){g.L=[...g.L,...p.L.map((l,i)=>i?l:{...l,first:1})];g.note.push('Two pictures did not share a line of text, so check for a gap in the description.')}
   else lost.push(at)}
  return{lost,spells:G.map(g=>{const F=g.F,has=g.L.some(l=>END.test(l.t)),t=[g.name,...(F.rank?[F.rank]:[]),...GRID.filter(([k])=>F[k]&&!(F.rank&&(k==='Level'||k==='School'))).map(([k])=>k+': '+F[k]),...bodyOf(g.L)].join('\n');
-  const q=readSpell(t);if(!q.err){q.note=q.note.filter(x=>!/^Check Conc/.test(x));q.note.unshift('Read from a picture. Check the numbers against the original.',...g.note);if(!q.draft.k)q.note.push('The components could not be read, so type them in.');if(!has&&!/[.!)*]\s*$/.test(q.draft.up||q.draft.x))q.note.push('The text stops in the middle of a sentence. Add a picture of the rest, or type it in.')}
+  const q=readSpell(t);if(!q.err){if(g.sb){q.draft.sb=g.sb;q.note.unshift(`The stat block of ${g.sb.split('\n')[0]} was read too. Check its numbers at the bottom of this page.`)}q.note=q.note.filter(x=>!/^Check Conc/.test(x));q.note.unshift('Read from a picture. Check the numbers against the original.',...g.note);if(!q.draft.k)q.note.push('The components could not be read, so type them in.');if(!has&&!/[.!)*]\s*$/.test(q.draft.up||q.draft.x))q.note.push('The text stops in the middle of a sentence. Add a picture of the rest, or type it in.')}
   return{name:g.name,q,t}})}}
 // The text of one item from its pictures, without the buttons and figures around it.
 const META=/^\W*(weight|cost|source|properties|damage(?: type)?|attack type|reach|range|proficient|armor class|ac|stealth|strength|quantity|mastery)\s*:/i,SMALL=/^\W*(in equipment|equipped|unequipped|attuned|unattuned|customize|in backpack|carried)\W*$/i,KIND=/^\W*(wondrous item|weapon|armor|potion|ring|rod|staff|wand|scroll|adventuring gear|tool)\b/i;
@@ -116,7 +119,7 @@ function itemText(pages){
 function columns(W){
  const w=W.filter(o=>/[A-Za-z0-9]/.test(o.t));if(w.length<60)return[W];
  const lo=Math.min(...w.map(o=>o.x0)),hi=Math.max(...w.map(o=>o.x1)),n=120,at=x=>Math.floor((x-lo)/(hi-lo+1)*n),C=Array(n).fill(0);for(const o of w)for(let i=at(o.x0);i<=at(o.x1);i++)C[i]++;
- let best=null;for(let i=Math.floor(n*.3);i<n*.7;i++){let j=i;while(j<n*.75&&C[j]<=w.length*.004)j++;if(j>i&&(!best||j-i>best.w))best={w:j-i,x:lo+(i+j)/2/n*(hi-lo)};if(j>i)i=j}
+ let best=null;for(let i=Math.floor(n*.3);i<n*.7;i++){let j=i;while(j<n*.75&&C[j]<=w.length*.004)j++;if(j>i){const u=(hi-lo)/n,e=lo+j*u,k=w.filter(o=>o.x0>e-u&&o.x0<e+u*1.6).length;if(!best||k>best.k||k===best.k&&j-i>best.w)best={k,w:j-i,x:lo+(i+j)/2*u}};if(j>i)i=j}
  if(!best)return[W];const side=o=>(o.x0+o.x1)/2<best.x,L=W.filter(side),R=W.filter(o=>!side(o));return Math.min(L.length,R.length)<w.length*.15?[W]:[L,R]}
 const SMALLW=/^(of|the|a|an|and|or|in|on|to|for|with|from|by|at)$/i;
 const titled=t=>/[a-z]{3}/.test(t.replace(/\b[a-z]+\b/g,m=>SMALLW.test(m)?'':m))?t:t.toLowerCase().split(' ').map((w,i)=>i&&SMALLW.test(w)?w:w.replace(/[a-z]/,c=>c.toUpperCase())).join(' ');
@@ -144,7 +147,7 @@ function subText(pages){
 // A stat block, from a screen or a page with two columns. The lines of one entry are joined, and each new entry starts a line.
 function palText(pages){
  const L=pages.flatMap(({words,H})=>columns(words).flatMap(W=>linesOf(W,H).filter(l=>/[A-Za-z0-9]/.test(l.t)&&!phoneBar(l)))).map(l=>({h:l.h,t:dice(l.t.replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/^[\s|*•·~_-]+(?=[A-Za-z])/,'').replace(/\s+/g,' ').trim()).replace(/^([A-Z][A-Za-z' ]{2,40}),(?= (?:[A-Z][a-z]+ Saving Throw|Melee|Ranged)\b)/,'$1.')})).filter(l=>l.t);
- const R={n:'',m:'',ac:'',hp:'',sp:'',ini:'',x:''},all=L.map(l=>l.t).join('\n'),SIZE=/^(?:tiny|small|medium|large|huge|gargantuan)\b.*\b(?:aberration|beast|celestial|construct|dragon|elemental|fey|fiend|giant|humanoid|monstrosity|ooze|plant|undead)/i;let m;
+ const R={n:'',m:'',ac:'',hp:'',sp:'',ini:'',x:'',acx:'',hpx:''},all=L.map(l=>l.t).join('\n'),SIZE=/^(?:tiny|small|medium|large|huge|gargantuan)\b.*\b(?:aberration|beast|celestial|construct|dragon|elemental|fey|fiend|giant|humanoid|monstrosity|ooze|plant|undead)/i;let m;
  if(m=/\b(?:AC|Armor Class)\W{0,3}(\d{1,2})\b/i.exec(all))R.ac=m[1];if(m=/\b(?:HP|Hit Points)\W{0,3}(\d{1,4})\b/.exec(all))R.hp=m[1];if(m=/\bInitiative\W{0,2}([+-]?\d+(?: ?\(\d+\))?)/i.exec(all))R.ini=m[1].replace(/^(?=\d)/,'+');
  const s=L.findIndex(l=>SIZE.test(l.t));if(s>=0)R.m=L[s].t;
  const nm=L.slice(0,s>=0?s:4).filter(l=>/[A-Za-z]{3}/.test(l.t)&&l.t.length<60&&!/^(AC|HP|Speed|Armor|Hit)\b/.test(l.t)).sort((a,b)=>b.h-a.h)[0];if(nm)R.n=titled(nm.t.replace(/^\W+|[^A-Za-z)]+$/g,''));
@@ -156,6 +159,8 @@ function palText(pages){
  const SEC=/^(traits|actions|bonus actions|reactions|legendary actions)\W*$/i,ROW=/^(Skills|Vulnerabilities|Resistances|Immunities|Gear|Senses|Languages|CR|Challenge|Saving Throws|Damage \w+|Condition \w+)\b/,DROP=/^(?:(?:AC|Armor Class|HP|Hit Points|Initiative)\b|(?:MOD\W*|SAVE\W*)+$|(?:(?:STR|DEX|CON|INT|WIS|CHA)\W*\d))/i;
  let on='';const O=[];for(const{t}of L.slice(s>=0?s+1:0)){
   if(/^Speed\b/i.test(t)){R.sp=t.replace(/^Speed\W*/i,'');on='sp';continue}
+  {const a=/^(AC|Armor Class|HP|Hit Points)\b\W*(.*?)(?:\s+Initiative\b.*)?$/i.exec(t);if(a&&/\d/.test(a[2])){on=/^a/i.test(a[1])?'acx':'hpx';if(!R[on]){R[on]=a[2];continue}}}
+  if((on==='acx'||on==='hpx')&&!DROP.test(t)&&!SEC.test(t)&&!ROW.test(t)&&(/\([^)]*$|[+]\W*$/.test(R[on])||/^[a-z+(]/.test(t))){R[on]+=' '+t;continue}
   if(DROP.test(t)||/^STR\W+DEX/i.test(t)||/^(?:\W*\d+\W*\([+−–-]?\d+\)){3,}/.test(t)){on='';continue}
   if(SEC.test(t)){O.push(titled(t.replace(/\W+$/,'')));on='';continue}
   if(ROW.test(t)){O.push(t);on='x';continue}
@@ -185,7 +190,13 @@ function bookMark(W,x,c){for(const a of W){if(!/^(?:action|reaction|minutes?|hou
   if(ink>h*h*.22){W.push({t:'®',x0:X,x1:X+Math.round(h),y0:a.y0,y1:a.y1});return}}}
 // One picture of a spell. What is missing at first is looked for again at other sizes, because the reader can skip a whole label.
 const NEED=['Level','Casting Time','Range/Area','Components','Duration'];
-async function spellPage(w,file){const r=await shotWords(w,file),P=readPage(r.words,r.H),av=r.words.findLast(o=>/^available$/i.test(o.t)),grid=Object.keys(P.F).filter(k=>GRID.some(([g])=>g===k)).length>2,lack=()=>[...NEED.filter(k=>!P.F[k]&&!(k==='Level'&&P.F.rank)),...(lets(P.name[0]||'').length<4?['name']:[])];
+// The stat block of what a spell summons stands in a frame below the description. It is taken out and read by itself.
+function blockOf(r){const L=linesOf(r.words,r.H),z=/^\W*(?:tiny|small|medium|large|huge|gargantuan)\b.*\b(?:aberration|beast|celestial|construct|dragon|elemental|fey|fiend|giant|humanoid|monstrosity|ooze|plant|undead)/i;
+ const s=L.findIndex((l,i)=>i&&z.test(l.t)&&L.slice(i+1,i+7).some(x=>/^\W*(AC|Armor Class)\b/.test(x.t)));if(s<0)return;
+ let e=L.findIndex((l,i)=>i>s&&(END.test(l.t)||/^\W*\*?\s?[-~]\s?\(/.test(l.t)||/^\W*(?:Using a Higher|At Higher Level)/i.test(l.t)));if(e<0)e=L.length;
+ const B=new Set(L.slice(s-1,e).flatMap(l=>l.w)),q=palText([{words:[...B],H:r.H}]);if(!q.hp||!q.n)return;
+ r.words=r.words.filter(w=>!B.has(w));return[q.n,q.m,'AC '+(q.acx||q.ac),'HP '+(q.hpx||q.hp),...(q.sp?['Speed '+q.sp]:[]),...(q.ini?['Initiative '+q.ini]:[]),q.x].filter(Boolean).join('\n')}
+async function spellPage(w,file){const r=await shotWords(w,file),sb=blockOf(r),P=Object.assign(readPage(r.words,r.H),sb?{sb}:{}),av=r.words.findLast(o=>/^available$/i.test(o.t)),grid=Object.keys(P.F).filter(k=>GRID.some(([g])=>g===k)).length>2,lack=()=>[...NEED.filter(k=>!P.F[k]&&!(k==='Level'&&P.F.rank)),...(lets(P.name[0]||'').length<4?['name']:[])];
  // The boxes with the classes are read once more, enlarged: the reader often skips some. What both readings find counts.
  if(av){const h=av.y1-av.y0,W=Math.max(...r.words.map(o=>o.x1)),q=await r.part(0,av.y0-h*1.5,W+h,Math.min(r.H,av.y1+h*7),h),l=P.L.at(-1)||{c:av.y0,h,top:1};P.L.push({w:[],p:[],x0:0,h,top:1,c:l.c+h*3,t:'Available for: '+q.words.map(o=>o.t).join(' ')})}
  if(!P.head||!grid)return P;
