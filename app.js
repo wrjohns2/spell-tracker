@@ -639,7 +639,7 @@ const addFoot=v=>{const n=v.queue?.length;return`<div class="act half"><button d
 function vAdd(v){const d=v.draft,f=(k,ph)=>`<label>${FIELDS[k]}<input id="${v.id}-${k}" data-f="${k}" value="${esc(d[k])}" placeholder="${ph||''}"></label>`,cant=+d.l===0;
  const opt=(k,o)=>o.map(([x,y])=>`<option value="${x}" ${String(d[k])===String(x)?'selected':''}>${y}</option>`).join(''),yn=[[0,'No'],[1,'Yes']];
  const er=i=>`<div class="tri"><label>Effect<input id="${v.id}-fl${i}" data-f="fl${i}" value="${esc(d['fl'+i])}" placeholder="${i?'':'Fire'}"></label><label>${cant?'Dice':'Amount'}<input id="${v.id}-fb${i}" data-f="fb${i}" value="${esc(d['fb'+i])}" placeholder="${i?'':cant?'1d10':'3d6'}"></label><label>${cant?'At 5, 11, 17':'Per slot level'}<input id="${v.id}-fi${i}" data-f="fi${i}" value="${esc(d['fi'+i])}" placeholder="${i?'':cant?'2d10, 3d10, 4d10':'1d6'}"></label></div>`;
- return `<h2>${v.queue?.length?`Check this, then save (${v.queue.length} more to go)`:v.read?'Check this, then save':d.old?'Edit this spell':'Type in a spell'}</h2>${v.err?`<p class="con" role="alert">${esc(v.err)}</p>`:''}${v.read?.length?`<div class="box">${v.read.map(x=>`<div>${esc(x)}</div>`).join('')}</div>`:''}${f('n')}
+ return `<h2>${v.queue?.length?`Check this, then save (${v.queue.length} more to go)`:v.read?'Check this, then save':d.old?'Edit this spell':'Type in a spell'}</h2>${v.err?`<p class="con" role="alert">${esc(v.err)}</p>`:''}${v.read?.length?`<div class="box">${v.read.map(x=>`<div>${esc(x)}</div>`).join('')}</div>`:''}${v.read&&last?.k==='spell'&&last.F.length<12?moreHint():''}${f('n')}
  <div class="half"><label>Level<select id="${v.id}-l" data-f="l">${opt('l',Array.from({length:10},(_,i)=>[i,i||'Cantrip']))}</select></label>${f('a','DEX save')}</div>
  <div class="own"><small>Who can use it</small><div class="seg">${OWNERS.map(k=>`<button data-a="dc" data-v="${k}" aria-pressed="${d.c.includes(k)}">${cap(k)}</button>`).join('')}</div></div>
  <div class="half">${f('t')}${f('r')}</div>${f('k')}${f('d')}
@@ -1018,7 +1018,7 @@ async function readItem(v,files){
   if(!r.x)return say('No text was found','<p>Nothing was changed. You can still type it in.</p>');
   const had=String(d.x||'').trim();d.x=r.x;if(!String(d.n||'').trim())d.n=r.n;draw(v.id);
   const L=[];if(r.gap)L.push('Two pictures did not share a line of text, so check for a gap.');if(had)L.push('This took the place of the text that was there. Tap Cancel to keep the old text.');
-  say('Check the text, then save',L.map(x=>`<p>${x}</p>`).join(''))}
+  say('Check the text, then save',L.map(x=>`<p>${x}</p>`).join('')+moreHint())}
  catch(x){if(on())say(x?.friendly||(navigator.onLine===false?'The text reader needs a connection the first time.':'The pictures could not be read.'),'<p>Nothing was changed.</p>')}
  finally{if(on())SHOT.stop()}}
 // Pictures of a stat block. Everything that was found goes into the form, to check before saving.
@@ -1031,7 +1031,7 @@ async function readPal(v,files){
   const q=SHOT.palText(pages),miss=[['n','name'],['ac','AC'],['hp','hit points'],['sp','speed']].filter(([k])=>!q[k]).map(x=>x[1]);
   if(!q.x&&!q.hp)return say('No stat block was found','<p>Nothing was changed. You can still type it in.</p>');
   const had=String(d.x||'').trim();for(const k of['n','m','ac','hp','sp','ini','x'])if(q[k]&&!(k==='n'&&String(d.n||'').trim()))d[k]=q[k];v.err='';draw(v.id);
-  say('Check the numbers, then save',(miss.length?`<p>Not found: ${miss.join(', ')}.</p>`:'')+(had?'<p>This took the place of the text that was there. Tap Cancel to keep the old text.</p>':''))}
+  say('Check the numbers, then save',(miss.length?`<p>Not found: ${miss.join(', ')}.</p>`:'')+(had?'<p>This took the place of the text that was there. Tap Cancel to keep the old text.</p>':'')+moreHint())}
  catch(x){if(on())say(x?.friendly||(navigator.onLine===false?'The text reader needs a connection the first time.':'The pictures could not be read.'),'<p>Nothing was changed.</p>')}
  finally{if(on())SHOT.stop()}}
 // Pictures of a subclass from a book: what was found goes on one page to check.
@@ -1330,7 +1330,7 @@ document.addEventListener('click',e=>{
  if(d.pic)return void picGo(d.pic);
  if(b.dataset.dif){if(pend)settle(b.dataset.dif,!!b.dataset.all);return}
  if(b.id==='rep-y'){const f=yes;yes=null;$('report').hidden=true;f?.();return}
- if(b.id==='rep-x'){yes=null;clipN++;if($('rep-t')){shots++;SHOT.stop()}$('report').hidden=true;return}
+ if(b.id==='rep-x'){yes=null;clipN++;if($('rep-t')){last=null;shots++;SHOT.stop()}$('report').hidden=true;return}
  if(b.id==='drop'){if(b.dataset.sure){st.chars.splice(st.cur,1);st.cur=0;undo=null;fresh1();$('report').hidden=true;delete b.dataset.sure;b.textContent='Remove imported character';all()}else{b.dataset.sure=1;b.textContent='Tap again to remove'}return}
  if(d.size){st.size=d.size;if(/[ai]/.test(d.size))st.look='lcd';return all()}
  if(d.look){st.look=d.look;return all()}
@@ -1409,19 +1409,26 @@ if(APP){const turn=()=>{if((relayout()||flatOf()!==flat)&&SP.length)draw('m')};a
  addEventListener('orientationchange',()=>{for(const t of[60,350,900])setTimeout(turn,t)})}
 // Two tabs of the app share one storage. A change in one is taken over by the other, so that neither writes back old numbers.
 if(APP)addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue||!SP.length)return;try{const n=JSON.parse(e.newValue);if(!Array.isArray(n.chars))return;for(const k in st)delete st[k];Object.assign(st,n);undo=null;for(const v of Object.values(V)){v.pad=v.pp=v.pc=null;if(v.tab==='edit'&&v.draft){v.tab='track';v.draft=null}}draw('m')}catch{}});
-// Pictures pasted or dropped on the page wait in a tray, so that a long spell can be given in parts. What is open decides what they are read as.
+// A picture that is pasted or dropped is read at once when the open page says what it is. Pasting more on the form that came out of it
+// adds to it, for a long spell. Only when it is not clear what it is, or when a form would lose what is in it, the pictures wait in a tray.
 let pics=[],clipN=0;
 const picKind=v=>{const d=v.tab==='edit'&&v.draft;if(d)return{item:'item',eq:'item',feat:'item',sub:'sub',pal:'pal'}[d.kind]||'no';return/^(pal|padd)$/.test(v.tab)?'pal':/^(menu|spells|choose|add|paste|scp|scroll)$/.test(v.tab)?'spell':''};
-function addPics(F){if(!SP.length||!$('pics')&&!$('report').hidden)return;if(!st.chars.length)return say('Add a character first','<p>Import your sheet or make a new character. After that, pictures can be pasted on any tab.</p>');
- if($('report').hidden){for(const o of pics)URL.revokeObjectURL(o.u);pics=[]}for(const f of F)if(pics.length<12)pics.push({f,u:URL.createObjectURL(f)});picTray()}
+let last=null;
+const moreHint=()=>mouse()?`<p>If the text goes on, copy the rest and press ${KEYV} now.</p>`:'';
+function addPics(F){const v=V.m,R=$('report'),busy=!R.hidden&&!!$('rep-t'),tray=!R.hidden&&!!$('pics'),go=last&&(busy?!last.done:!tray&&!!last.D&&v.draft===last.D&&/^(add|edit)$/.test(v.tab));
+ if(!SP.length||!R.hidden&&!tray&&!go)return;if(!st.chars.length)return say('Add a character first','<p>Import your sheet or make a new character. After that, pictures can be pasted on any tab.</p>');
+ if(go){const N=F.filter(f=>!last.F.some(o=>o.size===f.size));if(!N.length)return;if(busy){shots++;SHOT.stop()}v.pfor=last.pfor;return picRead(last.k,[...last.F,...N].slice(0,12))}
+ if(!tray){for(const o of pics)URL.revokeObjectURL(o.u);pics=[];const k=picKind(v),full=v.tab==='add'||v.tab==='edit'&&String(v.draft.x||'').trim();if(k&&k!=='no'&&!full)return picGo(k,F.slice(0,12))}
+ for(const f of F)if(pics.length<12)pics.push({f,u:URL.createObjectURL(f)});picTray()}
+function picRead(k,F){const v=V.m,me=last={k,F,pfor:v.pfor,D:null};return({spell:readShots,pal:readPal,sub:readSub}[k]||readItem)(v,F).then(()=>{if(last===me){me.done=1;me.D=/^(add|edit)$/.test(v.tab)?v.draft:null}})}
 function picTray(){const v=V.m,k=picKind(v),n=pics.length,it=n>1?'them':'it';if(!n){$('report').hidden=true;return}
  if(k==='no')return say('Pictures cannot be read on this page','<p>Save or cancel what you are editing, then paste again.</p>');
  const B=k?[[k,`Read ${it}`]]:[['spell','A spell'],['gear','An item'],['feat','A feature'],['pal','A companion']];
  $('report').innerHTML=`<div id="pics" role="dialog" aria-label="Pictures to read"><h2>${n===1?'1 picture':n+' pictures'} to read</h2><div class="pth">${pics.map((o,i)=>`<div><img src="${o.u}" alt="Picture ${i+1}"><button data-pic="-${i}" aria-label="Take out picture ${i+1}">×</button></div>`).join('')}</div><p>${k==='spell'||!k?'For a long spell, copy the rest of it and paste again before reading.':'If the text goes on, copy the rest and paste again before reading.'}</p>${k?'':'<p><b>What is it?</b></p>'}<div class="${k?'':'pk4'}">${B.map(([x,t])=>`<button class="yes" data-pic="${x}">${t}</button>`).join('')}</div><button id="rep-x">Cancel</button></div>`;$('report').hidden=false;$('report').querySelector('.yes').focus({preventScroll:true})}
-function picGo(k){const v=V.m,F=pics.map(o=>o.f);if(k[0]==='-'){const[o]=pics.splice(+k.slice(1),1);URL.revokeObjectURL(o.u);return picTray()}for(const o of pics)URL.revokeObjectURL(o.u);pics=[];$('report').hidden=true;undo=null;
- if(k==='spell'){viaMenu(v);v.shotFor='';v.pfor=v.scf?'':blankSel(v);return readShots(v,F)}
+function picGo(k,F=pics.map(o=>o.f)){const v=V.m;if(k[0]==='-'){const[o]=pics.splice(+k.slice(1),1);URL.revokeObjectURL(o.u);return picTray()}for(const o of pics)URL.revokeObjectURL(o.u);pics=[];$('report').hidden=true;undo=null;
+ if(k==='spell'){viaMenu(v);v.shotFor='';v.pfor=v.scf?'':blankSel(v);return picRead(k,F)}
  if(v.tab!=='edit'){v.tab=baseOf(v);if(k==='gear'){v.tab='sheet';v.sub='gear';pass.enew(v)}else if(k==='feat'){v.tab='sheet';v.sub='feat';pass.fnew(v)}else palPass.pnew(v);draw(v.id)}
- return(k==='pal'?readPal:k==='sub'?readSub:readItem)(v,F)}
+ return picRead(k,F)}
 if(APP){
  document.addEventListener('paste',e=>{const D=e.clipboardData,F=[...(D?.files||[])].filter(f=>f.type.startsWith('image/'));if(!F.length||e.target.closest?.('input,textarea')&&D.getData('text/plain').trim())return;e.preventDefault();if($('report').querySelector('[data-clip]')){clipN++;$('report').hidden=true}addPics(F)});
  document.addEventListener('dragover',e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
