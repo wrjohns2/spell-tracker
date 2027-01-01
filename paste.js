@@ -8,6 +8,7 @@ const upper=t=>t.replace(/(^|\s)([a-z])/g,(m,a,b)=>a+b.toUpperCase());
 const footed=t=>String(t||'').replace(/(\d+)-\s+foot\b/g,'$1-foot').replace(/(\d+-foot)(?=(?:long|high|wide|tall|deep|thick)\b)/g,'$1-');
 // Some books end a spell with a remark by a character, and the name under it. It is not part of the rules.
 function unquote(P){const a=P.at(-1),b=P.at(-2);return P.length>2&&/^[-~]?\s*[A-Z][\w'.-]+(?: [A-Z][\w'.-]+){0,3}$/.test(a)&&/^(?:\W|I\b)|\b(?:I'm|I've|I|my|me)\b/.test(b)&&!/\b(?:spell slot|saving throw|damage|Hit Points?)\b/i.test(b)?P.slice(0,-2):P}
+const GROWS=/^(?:this|the) (?:spell|cantrip)(?:'s)?\b.*\b(?:5th level|level 5|levels 5)\b/i;
 const TRIGGER=/^\s*\*?\s?-?\s?(which you take [^\n<]+?)\.?\s*$/;
 function readSpell(raw){
  const note=[],F={};
@@ -37,7 +38,9 @@ function readSpell(raw){
  let body=L.slice(last+1);const end=body.findIndex(x=>/^(view details( page)?|tags:?|available for:?|spell tags:?|spell lists?\.?|source:?|(player's handbook|basic rules|free rules)\b.*)$/i.test(x)||/^(tags|available for|spell tags):/i.test(x));
  const tail=body.slice(end<0?body.length:end).join(' ');if(end>=0)body=body.slice(0,end);
  let mat='';body=body.filter(x=>{const m=/^\*\s*-?\s*\((.+)\)$/.exec(x),w=TRIGGER.exec(x);if(m)mat=m[1];if(w&&/^\W*(?:1 )?reaction/i.test(F['casting time']||''))F.trig=w[1];return!m&&!F.trig||!m&&!w});body=unquote(body.filter(x=>x)).map(footed);
- const parts=body.join('\n').split(HIGHER),text=parts[0].trim(),up=parts.slice(1).join(' ').trim();
+ const parts=body.join('\n').split(HIGHER);let text=parts[0].trim(),up=parts.slice(1).join(' ').trim();
+ // Older books end a cantrip with its growth, without a heading.
+ if(!F.level&&!up){const P=text.split(/\n+/);if(P.length>1&&GROWS.test(P.at(-1))){up=P.pop();text=P.join('\n')}}
  const clean=v=>(v||'').replace(/\s*\*+/g,'').trim(),flat=text.replace(/\n+/g,' '),hi=up.replace(/\n+/g,' ');
  const l=F.level;if(l===undefined)note.push('The level was not found.');
  let k=clean(F.components);if(mat){if(k&&!/M\b/.test(k))k+=', M';if(/M$/.test(k))k+=` (${mat})`}
@@ -47,11 +50,12 @@ function readSpell(raw){
  const known=Object.keys(CLASSES).filter(c=>CLASSES[c].prep),where=(F.classes||'')+' '+tail,c=known.filter(x=>new RegExp('\\b'+x+'\\b','i').test(where));
  if(!c.length)note.push('No class was found, so pick who can use it.');
  const AB={strength:'STR',dexterity:'DEX',constitution:'CON',intelligence:'INT',wisdom:'WIS',charisma:'CHA'};
- const sv=/\b(STR|DEX|CON|INT|WIS|CHA)\b/i.exec(F['attack/save']||''),st=/\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw\b/i.exec(flat),at=/\b(ranged|melee) spell attack/i.exec(flat);
+ const sv=/\b(STR|DEX|CON|INT|WIS|CHA)\b/i.exec(F['attack/save']||''),st=/\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw\b/i.exec(flat),at=/\b(ranged|melee) spell attack/i.exec(flat)||/\b(ranged|melee)\b/i.exec(F['attack/save']||'');
  const a=[at?upper(at[1].toLowerCase())+' attack':'',sv?sv[1].toUpperCase()+' save':st&&!/^\W*none\b/i.test(F['attack/save']||'')?AB[st[1].toLowerCase()]+' save':''].filter(Boolean).join(' / ');
  const rows=l===0?cantripRows(flat,hi):l?upcastRows(flat,hi,l):[];
  if(up&&!rows.length)note.push('The higher-level text was kept, but no figures could be worked out from it.');
  if(l===0&&up&&rows.length&&!rows[0][2])note.push('Its figures at levels 5, 11 and 17 were not found. Add them if the dice change.');
+ if(rows.pair)note.push('Two rolls of this cantrip grow. The figures show the one it has from level 1, and the text has the other.');
  if(rows.guess)note.push('Check the upcast figures: this spell has more than one roll that grows.');
  if(!text)note.push('No description was found.');
  return{note,tail:where,draft:{n:name,l:l??1,c,t:clean(ct.replace(/\s*(or|\()?\s*ritual\)?/i,'').replace(/^1 (?=(bonus )?action|reaction)/i,''))+(F.trig&&!/,/.test(ct)?', '+F.trig:''),r:clean(F.range),d,k,con:con?1:0,rit,a,s:upper((F.school||'').toLowerCase()),rows:[...rows],x:text,up}}}
@@ -81,6 +85,8 @@ function upcastRows(t,h,l){t=caps(t);h=caps(h);
  else if(!h&&(m=/\b(\d+) (Temporary Hit Points)/.exec(t)))out=[[m[2],m[1],'']];
  const g=out.guess;out=out.slice(0,3);out.guess=g;return out}
 // Some cantrips have two dice that grow side by side: "levels 5 (2d8 or 2d12)".
-function cantripRows(t,h){const m=/5(?:th level)?,? \(([^(),]+)\),? 11(?:th level)?,? \(([^(),]+)\),? and 17(?:th level)?,? \(([^(),]+)\)/i.exec(h),R=rolls(t),r=R[0],two=m&&/^\w+ or (\d+)(d\d+)$/.exec(m[1].trim()),o=two&&R.find(x=>x!==r&&x.b==='1'+two[2]);
+function cantripRows(t,h){const m=/5(?:th level)?,? \(([^(),]+)\),? 11(?:th level)?,? \(([^(),]+)\),? and 17(?:th level)?,? \(([^(),]+)\)/i.exec(h),R=rolls(t),r=R[0],both=!m&&/5th level[^]*?increases to (\d+d\d+)[^]*?11th level \(\w+ and (\d+d\d+)\)[^]*?17th level \(\w+ and (\d+d\d+)\)/i.exec(h),two=m&&/^\w+ or (\d+)(d\d+)$/.exec(m[1].trim()),o=two&&R.find(x=>x!==r&&x.b==='1'+two[2]);
+ // Two rolls that grow, where only the second is there from the start.
+ if(r&&both)return Object.assign([[r.lab,r.b,both.slice(1).join(', ')]],{pair:1});
  return r?[[r.lab,o?r.b+' or '+o.b:r.b,m?m.slice(1).map(x=>x.trim()).join(', '):'']]:[]}
 if(typeof module!=='undefined')module.exports={readSpell,upcastRows,unquote,footed};

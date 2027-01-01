@@ -744,7 +744,11 @@ function cleanChar(x){if(x&&typeof x==='object')upgrade(x);
  if(typeof x.imp==='string'&&x.imp.length<1e6)c.imp=x.imp;return tidy(c)}
 // Puts right what the picture reader once got wrong in spells that are already saved: the ritual symbol, a lone V, a stray letter in a roll, the material at the end of the text, tags and the class list of a web page, and a save that was only a bonus to saves.
 // Once, for spells saved before the reader knew better: how many targets there are, and figures it used to leave out.
-function refig(s){if(!s.l||s.cu||srdOf(s.n))return;for(const r of s.u||[])if(r[0]==='Hit Points'&&s.x?.includes(r[1]+' Temporary Hit Points'))r[0]='Temporary Hit Points';
+function refig(s){if(srdOf(s.n)||isBlank(s))return;
+ // A cantrip whose growth was left in the description: it gets its figures for levels 5, 11 and 17.
+ if(!s.l){const P=String(s.x||'').match(/<p>[^]*?<\/p>/g)||[],g=!s.up&&P.length>1&&P.join('')===s.x&&GROWS.test(P.at(-1).replace(/<[^>]*>/g,''))?P.pop():s.up,F=s.cu?.[1],T=x=>String(x||'').replace(/<\/p>/g,' ').replace(/<[^>]*>/g,'').trim();if(!g||F&&F.some(x=>x!==F[0]))return;
+  if(!s.up){s.up=g;s.x=P.join('')}const r=cantripRows(T(s.x),T(g))[0],L=r?.[2]?.split(', ');if(L?.length===3)s.cu=[F&&s.cu[0]||r[0],[r[1],...L]];return}
+ if(s.cu)return;for(const r of s.u||[])if(r[0]==='Hit Points'&&s.x?.includes(r[1]+' Temporary Hit Points'))r[0]='Temporary Hit Points';
  if(!s.up&&(s.u||!/\d Temporary Hit Points/.test(s.x)))return;const T=x=>String(x||'').replace(/<\/p>/g,' ').replace(/<[^>]*>/g,'').trim(),U=s.u||[],one=U.length===1&&U[0][0]==='Targets'&&U[0][1]===1;if(U.length&&!one)return;const R=upcastRows(T(s.x),T(s.up),s.l).filter(r=>r[1]!=='');if(!R.length||one&&R[0][0]!=='Targets')return;
  const L=R.map(r=>{const b=amount(r[1]),u=amount(r[2]);return b&&u&&!u[1].length&&b[0]!==''?[r[0],b[0],u[0]||0,...b[1]]:null});if(L.every(Boolean))s.u=L}
 function mend(s){if(!s||typeof s.x!=='string')return s;let m;
@@ -1510,6 +1514,6 @@ if(APP){
 }
 fetch('beasts.json').then(r=>r.json()).then(j=>{BEASTS=j;if(SP.length)all()}).catch(()=>{});
 fetch('items.json').then(r=>r.json()).then(j=>{ITEMS=j;if(SP.length)all()}).catch(()=>{});
-fetch('spells.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(async j=>{SRDS=j;if(!st.fig){st.fig=1;(st.lib||[]).forEach(refig)}all();await document.fonts?.ready;all()})
+fetch('spells.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(async j=>{SRDS=j;if(!(st.fig>=2)){st.fig=2;(st.lib||[]).forEach(refig)}all();await document.fonts?.ready;all()})
  .catch(()=>document.querySelectorAll('.scr').forEach(e=>e.innerHTML='<p style="padding:20px">The spell list did not load. Reload the page to try again.</p>'));
 }

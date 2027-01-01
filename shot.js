@@ -28,7 +28,7 @@ function field(k,v,gap){v=v.replace(/\s+/g,' ').trim();let m;
  if(k==='Casting Time')return(m=/^(.*\b(?:action|reaction|minutes?|hours?)\b)[\s([]*(?:[A-Za-z0-9]{1,2}|[@®©&])\W*$/i.exec(v))&&!/ritual/i.test(v)?m[1]+' (Ritual)':v;
  if(k==='Level')return(m=/^\W*\D? ?(st|sl|nd|rd)\b/i.exec(v))?{s:'1st',n:'2nd',r:'3rd'}[m[1][0].toLowerCase()]:(m=/\b(\d)\s?(?:st|nd|rd|th)/i.exec(v))?m[0].replace(' ',''):/cantrip/i.test(v)?'Cantrip':v;
  if(k==='Range/Area'){m=/^\W*(self|touch|sight|unlimited|special|[\d,]+ ?(?:ft|feet|miles?)\.?)/i.exec(v);if(!m)return v;const a=/\(([\d,]+)[ -]?(ft|feet|foot|miles?)/i.exec(v);return m[1]+(a?` (${a[1]} ${/^mile/i.test(a[2])?a[2]:'ft.'} area)`:'')}
- if(k==='Components')return(m=/^\W*(?:[^\WVSM]{1,2}\W+)?([VSM](?:[\s,.]*[VSM])*)(?![A-Za-z])(.*)$/.exec(v))?m[1].match(/[VSM]/g).join(', ')+(/\(.*\)/.exec(m[2])?' '+/\(.*\)/.exec(m[2])[0]:''):/^(?:\W{1,3}|[\\|/\W]*[VvYy]{1,2}[\W%]{0,3}|\\\S{0,3})$/.test(v)?'V':/[VSM]/.test(v)?v:'';
+ if(k==='Components')return(m=/^\W*(?:[^\WVSM]{1,2}\W+)?([VSM](?:[\s,.]*[VSM])*)(?![A-Za-z])(.*)$/.exec(v))?[...new Set(m[1].match(/[VSM]/g))].join(', ')+(/\(.*\)/.exec(m[2])?' '+/\(.*\)/.exec(m[2])[0]:''):/^(?:\W{1,3}|[\\|/\W]*[VvYy]{1,2}[\W%]{0,3}|\\\S{0,3})$/.test(v)?'V':/[VSM]/.test(v)?v:'';
  if(k==='Attack/Save')return(m=/\b(STR|DEX|CON|INT|WIS|CHA)\b.*/i.exec(v))?m[0]:v;
  if(k==='School')return SCHOOLS.split('|').find(x=>v.split(' ').some(w=>alike(w,x)))||v;
  return v}
@@ -65,6 +65,8 @@ function nameAt(L,first){const out=[];
    if(/\([^A-Za-z)]*(?:\.|…)[^A-Za-z]*$/.test(p.map(q=>q.t).join(' ')))return;
    let w=[...p];const clean=()=>{const x=w.map(q=>q.t),cut=/(?:\.\s?\.|…)\s*\W*$/.test(x.join(' '));while(x.length>1&&!/[A-Za-z]{2}|^[A-Za-z]'/.test(x.at(-1))&&!(cut&&/^[A-Za-z]/.test(x.at(-1))))x.pop();while(x.length>1&&!/[A-Za-z]{2}/.test(x[0]))x.shift();return x.filter(t=>/[A-Za-z0-9&]/.test(t)).join(' ').replace(/[^A-Za-z)]+$/,'').replace(/\s*\(?legacy\)?$/i,'')+(cut?'…':'')};
    let t=clean();const h=med(p.map(q=>q.y1-q.y0));
+   // The level stands left of the name in the row of a list, and "Cantrip" there is not a name.
+   if(/(?:^|\s)\S*antrip\W*$/i.test(t)||alike(t.split(' ').at(-1),'cantrip',.3))return;
    if(!/[A-Za-z]{3}/.test(t)||t.length>60||/[VSM]\W{0,2}, ?[VSM]\b/.test(t)||/^\W*\d|\b(ft|save|attack|action|minute|hour)\b\.?|\(\W*\)?$|\.\.\.|[,:]\s*$|^\W*(?:d ?& ?d\W*)?beyond\W*…?$/i.test(t)||SCH.test(t)||labelOf(t))return;
    const b=A[i+1],on=b&&pi<2&&b.c-l.c<h*2.6&&!labelOf(b.t)&&SCH.test(b.t)?1:0;out.push({t,h,y:l.c,x:p[0].x0,on});
    const n=A[i+1];if(n&&pi===0&&n.c-l.c<h*2.4&&Math.abs(n.p[0][0].x0-p[0].x0)<h&&Math.abs(med(n.p[0].map(q=>q.y1-q.y0))-h)<h*.3){w=[...p,...n.p[0]];t=clean();if(t.length<60&&!SCH.test(t))out.push({t,h:h*1.01,y:n.c,x:p[0].x0})}})});
@@ -206,7 +208,7 @@ async function spellPage(w,file){const r=await shotWords(w,file),sb=blockOf(r),P
   if(lets(A.N[0]||'')!==lets(P.name[0]||''))for(const k of[.7,1.3])R.push((await at(k)).N);
   const V=R.filter(N=>N.length),votes=N=>V.filter(M=>lets(M[0])===lets(N[0])).length+(/^[A-Z]/.test(N[0])?1:0);if(V.length){const w=V.reduce((a,b)=>votes(b)>votes(a)?b:a);P.name=[...new Set([...w,...V.flat()])]}
   // "Conjuration • V, S, M" under the name has the components a second time.
-  const m=new RegExp('\\b(?:'+SCHOOLS+')\\W+([VSM](?:[\\s,.]*[VSM])*)(?![A-Za-z])','i').exec(linesOf(top,r.H).map(l=>l.t).join('\n')),n=t=>(String(t||'').split('(')[0].match(/[VSM]/g)||[]).length;if(m&&n(m[1])>n(P.F.Components))P.F.Components=m[1].match(/[VSM]/g).join(', ')+(/\(.*\)/.exec(P.F.Components||'')?' '+/\(.*\)/.exec(P.F.Components)[0]:'')}}
+  const m=new RegExp('\\b(?:'+SCHOOLS+')\\W+([VSM](?:[\\s,.]*[VSM])*)(?![A-Za-z])','i').exec(linesOf(top,r.H).map(l=>l.t).join('\n')),n=t=>(String(t||'').split('(')[0].match(/[VSM]/g)||[]).length;if(m&&n(m[1])>n(P.F.Components))P.F.Components=[...new Set(m[1].match(/[VSM]/g))].join(', ')+(/\(.*\)/.exec(P.F.Components||'')?' '+/\(.*\)/.exec(P.F.Components)[0]:'')}}
  for(const k of[1.3,.8,1.6]){if(!lack().length)break;const q=await r.again(k),Q=readPage(q.words,q.H);if(!Q.head)continue;for(const k of NEED)P.F[k]??=Q.F[k];if(lets(P.name[0]||'').length<4&&lets(Q.name[0]||'').length>3)P.name=[...Q.name,...P.name]}
  // The level stands left of the casting time, by itself. Else the row of the list above has it.
  if(!P.F.Level&&!P.F.rank){const c=r.words.find(o=>/^casting$/i.test(o.t)),h=c&&c.y1-c.y0,ord=W=>W.map(o=>field('Level',o.t)).find(t=>/^\d(st|nd|rd|th)$|^Cantrip$/.test(t));
