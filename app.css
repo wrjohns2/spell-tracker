@@ -244,4 +244,7 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 @media(max-width:390px){.abt>div{grid-template-columns:minmax(0,1fr) 108px 24px 30px 30px}.scr .steps button{font-size:14px}}
 
 .bkh{align-items:center;margin-top:10px}.bkh h3{margin:0;flex:1}.leg{border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:4px}
+
+/* choices that come with a feat */
+.fpk{margin:0 0 14px;padding:8px 0 0 12px;border-left:3px solid var(--sel)}.fpk>.cap{font-weight:700}.fpk .peek{margin:4px 0 0}
 [hidden]{display:none!important}

@@ -970,6 +970,17 @@ const planSkills=b=>new Set([...(bgo(b.bg)?.sk||[]),...b.sk,...(b.ssk?[b.ssk]:[]
 // Every pick of one kind on the whole list of levels, such as the invocations.
 const had=(b,k)=>b.lv.flatMap(l=>l.ch[k]||[]).filter(Boolean);
 const INVN=[1,3,3,3,5,5,6,6,7,7,7,8,8,8,9,9,9,10,10,10],MAST={barbarian:{1:2,4:1,10:1},fighter:{1:3,4:1,10:1,16:1},paladin:{1:2},ranger:{1:2},rogue:{1:2}};
+// Feats and options that let you choose spells, such as Magic Initiate. While a plan is open the choice waits in b.fp;
+// apply() then puts it where the Prepare tab keeps it, and from there on it is read from the character.
+const asksOf=id=>id&&Object.hasOwn(FEATS,id)&&id!=='Other feat or trait'&&FEATS[id].groups?FEATS[id]:null;
+const ownerOf=b=>st.chars.find(c=>c.b===b)||(V.m.nc?null:st.chars[st.cur]);
+const grpN=(g,b)=>g.n==='pb'?2+Math.floor((b.lv.length-1)/4):g.n;
+function fpOf(b,id){if(b.fp?.[id])return b.fp[id];const c=ownerOf(b),f=c?.feats?.find(f=>f.id===id),F=FEATS[id],left=f?[...(c.prep['feat:'+id]||[])].map(spell).filter(Boolean):[];
+ return{ab:f&&!f.q?f.ab:'',sp:F.groups.map(g=>left.filter(s=>F.groups.find(x=>x.lv.includes(s.l)&&x.ok(s))===g).map(s=>s.n))}}
+// A feat that was deleted from the sheet by hand asks for nothing.
+const fpGone=(b,id)=>{const c=ownerOf(b);return!!c&&!b.fp?.[id]&&(b.pf||[]).includes(id)&&!c.feats.some(f=>f.id===id)};
+const fpLeft=(b,id)=>{const F=asksOf(id);if(!F||fpGone(b,id))return[];const o=fpOf(b,id),q=F.groups.some((g,i)=>(o.sp[i]||[]).filter(Boolean).length<grpN(g,b));return[...(q?['spells']:[]),...(F.ab||o.ab?[]:['ability'])]};
+const lvAsks=l=>[l.ch.feat,l.ch.fs,l.ch.div==='Thaumaturge'?'Divine Order: Thaumaturge':'',l.ch.pri==='Magician'?'Primal Order: Magician':'',(l.ch.inv||[]).includes('Pact of the Tome')?'Pact of the Tome':''].filter((id,i,A)=>asksOf(id)&&A.indexOf(id)===i);
 // The choices a level asks for. ok says when one is settled.
 function picks(b,i){const l=b.lv[i],k=l.c,c=l.ch,o=[];if(!k||l.pdf)return o;const n=clvAt(b,i),I=cinfo(k),F=I.f.filter(f=>f[0]===n).map(f=>f[1]),add=(id,t,ok,now)=>o.push({id,t,ok:!!ok,now});
  if(n===subLv(k))add('sub','Subclass',c.sub,c.sub);
@@ -985,6 +996,7 @@ function picks(b,i){const l=b.lv[i],k=l.c,c=l.ch,o=[];if(!k||l.pdf)return o;cons
  if(MAST[k]?.[n])many('wm',`Weapon Mastery, ${plur(MAST[k][n],'weapon')}`,MAST[k][n]);
  if(F.some(f=>/^Expertise/.test(f)))add('ex','Expertise, two skills',c.ex?.[0]&&c.ex?.[1],(c.ex||[]).filter(Boolean).join(', '));
  if(F.some(f=>/^Metamagic/.test(f)))add('mm','Metamagic, two options',c.mm?.[0]&&c.mm?.[1],(c.mm||[]).filter(Boolean).join(', '));
+ for(const id of lvAsks(l))if(!fpGone(b,id))add('fp:'+id,(FEATS[id].ab?'Spells from ':'Spells and ability from ')+id.replace(/^.*: /,''),!fpLeft(b,id).length,fpOf(b,id).sp.flat().filter(Boolean).join(', '));
  return o}
 const openOf=b=>b.lv.flatMap((l,i)=>picks(b,i).filter(p=>!p.ok).map(p=>({...p,i})));
 const clsSay=b=>{const m=new Map();for(const l of b.lv)if(l.c)m.set(l.c,(m.get(l.c)||0)+1);return[...m].map(([k,n])=>cinfo(k).n+' '+n).join(' / ')};
@@ -1020,7 +1032,8 @@ function apply(c){const b=c.b,old=ownHp(c),sc=scores(b),L=new Map(),hid=k=>c.hid
  const all=[...(bgo(b.bg)?.feat?[[bgo(b.bg).feat]]:[]),...(b.sft?[[b.sft]]:[]),...b.lv.flatMap(l=>[l.ch.feat,l.ch.fs].filter(Boolean).map(f=>[f]))].filter(f=>f[0]!=='Ability Score Improvement'),G=b.lv.flatMap((l,i)=>l.pdf?[]:gains(b,i).map(g=>({...g,c:l.c})));
  // Feats and features that bring spells. One that was deleted by hand does not come back.
  {const keep=new Map(c.feats.map(f=>[f.id,f])),W=[...all.map(f=>[f[0],/Wizard/.test(f[0])?'Intelligence':'Wisdom']),...b.lv.flatMap(l=>[...(l.ch.div==='Thaumaturge'?[['Divine Order: Thaumaturge','Wisdom']]:[]),...(l.ch.pri==='Magician'?[['Primal Order: Magician','Wisdom']]:[]),...((l.ch.inv||[]).includes('Pact of the Tome')?[['Pact of the Tome','Charisma']]:[])])].filter(([id],i,A)=>Object.hasOwn(FEATS,id)&&A.findIndex(x=>x[0]===id)===i);
-  c.feats=[...c.feats.filter(f=>!f.bl),...W.filter(([id])=>keep.get(id)?.bl||!keep.has(id)&&!(b.pf||[]).includes(id)).map(([id,ab])=>({...keep.get(id),id,ab:keep.get(id)?.ab||ab,bl:1}))];b.pf=W.map(w=>w[0])}
+  c.feats=[...c.feats.filter(f=>!f.bl),...W.filter(([id])=>keep.get(id)?.bl||!keep.has(id)&&!(b.pf||[]).includes(id)).map(([id,ab])=>({...keep.get(id),id,ab:keep.get(id)?.ab||ab,...(keep.has(id)||FEATS[id].ab||!FEATS[id].groups?{}:{q:1}),bl:1}))];b.pf=W.map(w=>w[0]);
+  for(const[id,o]of Object.entries(b.fp||{})){const f=c.feats.find(f=>f.id===id);if(!f)continue;if(o.ab){f.ab=o.ab;delete f.q}c.prep['feat:'+id]=[...new Set(o.sp.flat().filter(Boolean))]}delete b.fp}
  {const M=[],has=n=>G.some(g=>g.n===n),lv=(k,p)=>b.lv.filter(l=>l.c===k&&(!p||l.pdf)).length,um=monkStep(lv('monk'))-monkStep(lv('monk',1));if(all.some(f=>f[0]==='Alert'))M.push(['Alert',profBonus(c),'init']);if(all.some(f=>f[0]==='Defense'))M.push(['Defense',1,'ac']);if(has('Fast Movement'))M.push(['Fast Movement',10,'speed']);if(has('Roving'))M.push(['Roving',10,'speed']);if(um>0)M.push(['Unarmored Movement',um,'speed']);
   const was=new Map(c.mods.filter(m=>m.bl).map(m=>[m.n,m]));c.mods=[...c.mods.filter(m=>!m.bl),...M.filter(([n])=>was.has(n)||!(b.pn||[]).includes(n)).map(([n,v,k])=>({n,op:'add',v,to:[k],on:was.get(n)?.on??1,it:'',bl:1}))];b.pn=M.map(m=>m[0])}
  // Armor class without armor: the class's or subclass's own way, used by gearAc in sheet.js.
@@ -1060,6 +1073,12 @@ const fold=(n,x,s='',o=0)=>`<details class="cd" ${o?'open':''}><summary><span>${
 // The text of what is picked stands open under its list. What comes along with a pick is folded, one tap away.
 const peek=h=>h?`<div class="peek">${h}</div>`:'',featF=(n,s,o=1)=>{const f=n&&fto(n);return n?fold(n,f?.x,s||(f?.req?'Needs '+f.req:''),o):''};
 const masters=L=>(L||[]).filter((n,i,A)=>n&&A.indexOf(n)===i).map(n=>{const w=WPN.find(w=>w.n===n),m=w&&MASTERY.find(x=>x[0]===w.m);return m?`<details class="cd"><summary><span>${esc(m[0])}<small>${esc(n)}, ${esc(w.d)}${w.p?', '+esc(w.p):''}</small></span></summary>${m[1]}</details>`:''}).join('');
+// The choices that come with such a feat: its spells and, when it is yours to say, the ability it casts with.
+function featPick(b,id,ch){const F=asksOf(id);if(!F||fpGone(b,id))return'';const o=fpOf(b,id),all=[...st.lib,...SP],set=f=>{const n=clone(o);f(n);(b.fp??={})[id]=n;ch()},got=o.sp.flat().filter(Boolean),
+  P=F.groups.flatMap((g,gi)=>{const L=all.filter((s,i)=>g.lv.includes(s.l)&&g.ok(s)&&all.findIndex(x=>x.n===s.n)===i).sort((a,b)=>by(a.n,b.n)),rit=L.length&&L.every(s=>s.rit),nm=g.lv[0]?`Level ${g.lv[0]} ${rit?'ritual':'spell'}`:'Cantrip';
+   return Array.from({length:grpN(g,b)},(_,j)=>{const now=o.sp[gi]?.[j]||'';return pick(nm,[['',L.map(s=>[s.n,s.n,s.n!==now&&got.includes(s.n)])]],now,x=>set(n=>{const A=Array.from({length:grpN(g,b)},(_,i)=>n.sp[gi]?.[i]||'');A[j]=x;n.sp[gi]=A}))})});
+ if(!F.ab)P.push(pick('Casts with',[['',INT_WIS_CHA]],o.ab,x=>set(n=>{n.ab=x})));
+ return`<div class="fpk" role="group" aria-label="Choices from ${esc(id)}"><div class="cap">Choose for ${esc(id.replace(/^.*: /,''))}</div><div class="half">${P.join('')}</div>${peek(got.map(spell).filter(Boolean).map(s=>`<details class="cd"><summary><span>${esc(s.n)}<small>${esc([s.l?'Level '+s.l:'Cantrip',s.t,s.r].filter(Boolean).join(', '))}</small></span></summary>${rich(s.x||'')||'<p>No description yet.</p>'}</details>`).join(''))}</div>`}
 // Everything a class or subclass brings, by level.
 const allF=(t,F)=>F.length?`<details class="cd all"><summary><span>${esc(t)}<small>${esc(plur(F.length,'feature'))}, by level</small></span></summary>${F.map(f=>fold(f[1],f[2],'Level '+f[0])).join('')}</details>`:'';
 // One of the options that a feature's text describes, such as "Protector. Trained for battle…".
@@ -1083,10 +1102,10 @@ const skills3=(b,L,f,n,t)=>{const have=planSkills(b);return`<div class="${n>1?'h
 function pOrigin(b,ch){const S=spc(b.sp),B=bgo(b.bg),lin=SPECIES[b.sp]?.lins,set=(k,f)=>x=>{b[k]=x;f?.();ch()};
  return`${pick('Species',mineG(spcList()),b.sp,set('sp',()=>{b.lin='';b.ssk='';b.sft=''}),{kind:'species'})}
  ${lin?`<div class="half">${pick(b.sp==='Tiefling'?'Legacy':'Lineage',[['',Object.keys(lin)]],b.lin,set('lin'))}${pick('Casts with',[['',INT_WIS_CHA]],b.sab,set('sab'),{none:0})}</div>`:''}
- ${/^(Elf|Human)$/.test(b.sp)?`<div class="${b.sp==='Human'?'half':''}">${pick('Skill from species',[['',(b.sp==='Elf'?['Insight','Perception','Survival']:Object.keys(SKILL)).map(s=>[s,s,planSkills(b).has(s)&&s!==b.ssk])]],b.ssk,set('ssk'))}${b.sp==='Human'?pick('Origin feat',mineG(ftList().filter(f=>f.k==='Origin')),b.sft,set('sft'),{kind:'feat',seed:{k:'Origin'}}):''}</div>${b.sft==='Skilled'?skills3(b,b.ssf,x=>{b.ssf=x;ch()},3,'Skill from Skilled'):''}${b.sp==='Human'?peek(featF(b.sft,'Your origin feat')):''}`:''}
+ ${/^(Elf|Human)$/.test(b.sp)?`<div class="${b.sp==='Human'?'half':''}">${pick('Skill from species',[['',(b.sp==='Elf'?['Insight','Perception','Survival']:Object.keys(SKILL)).map(s=>[s,s,planSkills(b).has(s)&&s!==b.ssk])]],b.ssk,set('ssk'))}${b.sp==='Human'?pick('Origin feat',mineG(ftList().filter(f=>f.k==='Origin')),b.sft,set('sft'),{kind:'feat',seed:{k:'Origin'}}):''}</div>${b.sft==='Skilled'?skills3(b,b.ssf,x=>{b.ssf=x;ch()},3,'Skill from Skilled'):''}${b.sp==='Human'?peek(featF(b.sft,'Your origin feat'))+featPick(b,b.sft,ch):''}`:''}
  ${S?`<div class="peek">${S.f.filter(f=>!/^(Forest|Rock) Gnome$/.test(f[0])||!b.lin||f[0]===b.lin).map(f=>fold(f[0],f[1])).join('')}</div>`:''}
  ${pick('Background',mineG(bgList()),b.bg,set('bg',()=>{b.bp={};const n=bgo(b.bg)?.sk||[];b.sk=b.sk.filter(s=>!n.includes(s))}),{kind:'bg'})}
- ${B?`<p class="say">Gives <b>${esc(B.feat||'no feat')}</b>, ${esc(B.sk.join(' and '))}${B.tool?', '+esc(B.tool.replace('Choose one kind of ','one ')):''}, and +3 to share between ${B.ab.map(AB3).join(', ')}.</p>${peek(featF(B.feat,'Feat from '+b.bg,0))}`:''}
+ ${B?`<p class="say">Gives <b>${esc(B.feat||'no feat')}</b>, ${esc(B.sk.join(' and '))}${B.tool?', '+esc(B.tool.replace('Choose one kind of ','one ')):''}, and +3 to share between ${B.ab.map(AB3).join(', ')}.</p>${peek(featF(B.feat,'Feat from '+b.bg,0))}${B.feat===b.sft&&b.sp==='Human'?'':featPick(b,B.feat,ch)}`:''}
  ${b.lv[0].pdf?'':inp('Languages',b.lang??'',x=>{b.lang=x;ch()},'maxlength="200" autocomplete="off"')+inp('Tools',b.tool??[B?.tool,TOOLS[b.lv[0].c]].filter(Boolean).join(', '),x=>{b.tool=x;ch()},'maxlength="200" autocomplete="off"')}`}
 function pSkills(b,ch){const I=cinfo(b.lv[0].c);if(!b.lv[0].c||!I.skn)return'';const bgs=new Set([...planSkills(b)].filter(s=>!b.sk.includes(s))),L=I.sk.length?I.sk:Object.keys(SKILL);
  return`<h3>Skills <small class="${b.sk.length===I.skn?'att':'bad'}">${b.sk.length} of ${I.skn} chosen</small></h3><div class="seg chips">${L.map(s=>{const g=bgs.has(s),o=b.sk.includes(s);return btn(s+(g?'<small>already yours</small>':''),()=>{b.sk=o?b.sk.filter(x=>x!==s):[...b.sk,s];ch()},'',`aria-pressed="${o}" ${g||!o&&b.sk.length>=I.skn?'disabled':''}`)}).join('')}</div>`}
@@ -1118,13 +1137,13 @@ function pLevel(b,i,ch,o={}){const l=b.lv[i],k=l.c,c=l.ch,I=cinfo(k),n=k?clvAt(b
  ${want('feat')?pick(boon?'Epic boon':'Feat',[...(boon?['Epic Boon','General']:['General','Origin']).map(g=>[g,fl.filter(f=>f.k===g&&!f.own).map(f=>[f.n,f.n])]),...(fl.some(f=>f.own)?[['Added by you',fl.filter(f=>f.own).map(f=>f.n)]]:[])],c.feat,x=>{c.feat=x;delete c.asi;delete c.inc;ch()},{kind:'feat',seed:{k:boon?'Epic Boon':'General'}}):''}
  ${want('feat')&&c.feat==='Ability Score Improvement'?`<div class="half">${[0,1].map(j=>pick('+1 to',[['',ABIL.map(a=>[a,`${a} ${base[a]}`,base[a]+(c.asi?.[1-j]===a?1:0)>=20])]],c.asi?.[j]||'',x=>{c.asi=[...(c.asi||['',''])];c.asi[j]=x;ch()})).join('')}</div><p class="say">Pick the same one twice for +2.</p>`:''}
  ${want('skf')?skills3(b,c.skf,x=>{c.skf=x;ch()},3,'Skill from Skilled'):''}
- ${f&&c.feat!=='Ability Score Improvement'?(incOf(f)?pick('+1 to',[['',incOf(f).map(a=>[a,`${a} ${base[a]}`])]],c.inc||'',x=>{c.inc=x;ch()}):'')+peek(featF(c.feat)):''}
- ${want('div')?pick('Divine Order',[['',['Protector','Thaumaturge']]],c.div,x=>{c.div=x;ch()})+peek(roleF(k,'Divine Order',c.div)):''}${want('pri')?pick('Primal Order',[['',['Magician','Warden']]],c.pri,x=>{c.pri=x;ch()})+peek(roleF(k,'Primal Order',c.pri)):''}
- ${want('fs')?pick('Fighting Style',mineG(ftList().filter(f=>f.k==='Fighting Style')),c.fs,x=>{c.fs=x;ch()},{kind:'feat',seed:{k:'Fighting Style'}})+peek(featF(c.fs,'Fighting Style')):''}
+ ${f&&c.feat!=='Ability Score Improvement'?(incOf(f)?pick('+1 to',[['',incOf(f).map(a=>[a,`${a} ${base[a]}`])]],c.inc||'',x=>{c.inc=x;ch()}):'')+peek(featF(c.feat))+featPick(b,c.feat,ch):''}
+ ${want('div')?pick('Divine Order',[['',['Protector','Thaumaturge']]],c.div,x=>{c.div=x;ch()})+peek(roleF(k,'Divine Order',c.div))+(c.div==='Thaumaturge'?featPick(b,'Divine Order: Thaumaturge',ch):''):''}${want('pri')?pick('Primal Order',[['',['Magician','Warden']]],c.pri,x=>{c.pri=x;ch()})+peek(roleF(k,'Primal Order',c.pri))+(c.pri==='Magician'?featPick(b,'Primal Order: Magician',ch):''):''}
+ ${want('fs')?pick('Fighting Style',mineG(ftList().filter(f=>f.k==='Fighting Style')),c.fs,x=>{c.fs=x;ch()},{kind:'feat',seed:{k:'Fighting Style'}})+peek(featF(c.fs,'Fighting Style'))+featPick(b,c.fs,ch):''}
  ${want('ex')?two('ex',sk,'Expertise in'):''}${want('mm')?two('mm',META.map(m=>m[0]),'Metamagic')+peek((c.mm||[]).map(n=>META.find(m=>m[0]===n)).filter(Boolean).map(m=>`<details class="cd"><summary><span>${esc(m[0])}<small>${ptsT(m[1])}</small></span></summary>${m[2]}</details>`).join('')):''}
  ${want('ex1')?pick('Expertise in',[['',sk.filter(s=>k!=='wizard'||/^(Arcana|History|Investigation|Medicine|Nature|Religion)$/.test(s)).map(x=>[x,x])]],c.ex?.[0]||'',x=>{c.ex=[x];ch()}):''}
  ${want('psk')?(q=>some('psk',j=>[['',(q>1?Object.keys(SKILL):cinfo('barbarian').sk).map(s=>[s,s,planSkills(b).has(s)&&s!==c.psk?.[j]])]],'Skill',q))(c.sub==='College of Lore'?3:1):''}
- ${want('inv')?some('inv',j=>[['',INV.filter(x=>x.lv<=n).map(x=>[x.n,x.n,!x.rep&&invs.includes(x.n)&&x.n!==c.inv?.[j]])]],'Invocation',INVN[n-1]-(INVN[n-2]||0))+peek((c.inv||[]).filter((x,j,A)=>x&&A.indexOf(x)===j).map(x=>INV.find(y=>y.n===x)).filter(Boolean).map(x=>fold(x.n,(x.req?'Needs: '+x.req+'.\n\n':'')+x.x)).join('')):''}
+ ${want('inv')?some('inv',j=>[['',INV.filter(x=>x.lv<=n).map(x=>[x.n,x.n,!x.rep&&invs.includes(x.n)&&x.n!==c.inv?.[j]])]],'Invocation',INVN[n-1]-(INVN[n-2]||0))+peek((c.inv||[]).filter((x,j,A)=>x&&A.indexOf(x)===j).map(x=>INV.find(y=>y.n===x)).filter(Boolean).map(x=>fold(x.n,(x.req?'Needs: '+x.req+'.\n\n':'')+x.x)).join(''))+((c.inv||[]).includes('Pact of the Tome')?featPick(b,'Pact of the Tome',ch):''):''}
  ${want('wm')?some('wm',j=>['Simple','Martial'].map(g=>[g,WPN.filter(w=>w.k===g&&skilled(b,w)&&!(k==='barbarian'&&w.r)).map(w=>[w.n,`${w.n}, ${w.m}`,masts.includes(w.n)&&w.n!==c.wm?.[j]])]).filter(g=>g[1].length),'Weapon',MAST[k][n])+peek(masters(c.wm)):''}
  ${i||!o.sk||b.lv[0].pdf?'':pSkills(b,ch)}
  ${k?`<h3>${esc(I.n)} ${n} gives you</h3><div class="peek">${gains(b,i).map(g=>fold(g.n,g.x,g.g===I.n?'':g.g)).join('')||'<p class="say">No new features'+(/full|half|pact/.test(castAs({id:k,lv:n})?.type||'')?', but more spells':'')+'.</p>'}${n===1?allF(`Later ${I.n} levels`,I.f.filter(f=>f[0]>1)):''}</div>${spellSay(b,i)}`:''}`}
@@ -1134,7 +1153,7 @@ function spellSay(b,i){const k=b.lv[i].c,n=clvAt(b,i),A=castOf(b,k,n);const q=A.
 
 // ---- New character ----
 const STEPS=['Origin','Class','Scores','Review'];
-function missing(b,s){return s===0?[!b.name.trim()&&'a name',!b.sp&&'a species',!b.bg&&'a background',SPECIES[b.sp]?.lins&&!b.lin&&'a lineage',b.sp==='Human'&&!b.sft&&'an origin feat',b.sft==='Skilled'&&(b.ssf||[]).filter(Boolean).length<3&&'skills from Skilled',/^(Elf|Human)$/.test(b.sp)&&!b.ssk&&'a species skill'].filter(Boolean):s===1?[!b.lv[0].c&&'a class',b.lv[0].c&&b.sk.length<cinfo(b.lv[0].c).skn&&'skills',...openOf(b).map(p=>`${p.t.toLowerCase()}${b.lv.length>1?` (level ${p.i+1})`:''}`)].filter(Boolean):s===2?[b.how==='arr'&&ABIL.some(a=>!b.base[a])&&'some scores',b.bg&&Object.values(b.bp).reduce((a,x)=>a+x,0)<3&&'the background’s +3'].filter(Boolean):[]}
+function missing(b,s){return s===0?[!b.name.trim()&&'a name',!b.sp&&'a species',!b.bg&&'a background',SPECIES[b.sp]?.lins&&!b.lin&&'a lineage',b.sp==='Human'&&!b.sft&&'an origin feat',b.sft==='Skilled'&&(b.ssf||[]).filter(Boolean).length<3&&'skills from Skilled',/^(Elf|Human)$/.test(b.sp)&&!b.ssk&&'a species skill',...[...new Set([bgo(b.bg)?.feat,b.sp==='Human'?b.sft:''])].filter(Boolean).flatMap(id=>{const L=fpLeft(b,id);return L.length?[`${L.join(' and ')} for ${id}`]:[]})].filter(Boolean):s===1?[!b.lv[0].c&&'a class',b.lv[0].c&&b.sk.length<cinfo(b.lv[0].c).skn&&'skills',...openOf(b).map(p=>`${p.t.toLowerCase()}${b.lv.length>1?` (level ${p.i+1})`:''}`)].filter(Boolean):s===2?[b.how==='arr'&&ABIL.some(a=>!b.base[a])&&'some scores',b.bg&&Object.values(b.bp).reduce((a,x)=>a+x,0)<3&&'the background’s +3'].filter(Boolean):[]}
 function pgNew(v){const b=v.nc,s=v.ns,ch=()=>{},to=n=>()=>{v.ns=n;v.top=1};let h='';
  if(s===0)h=`${inp('Name',b.name,x=>b.name=x,'maxlength="40" placeholder="Who are you playing?" autocomplete="off"')}${pOrigin(b,ch)}`;
  if(s===1){h=pLevel(b,0,ch,{sk:1});if(b.lv[0].c)h+=`<h3>Starting level</h3><div class="sp6"></div><label>Begin at<select data-bi="${on(x=>{const n=+x;while(b.lv.length>n)b.lv.pop();while(b.lv.length<n)b.lv.push({c:b.lv[0].c,hp:'avg',ch:{}})})}">${Array.from({length:20},(_,i)=>`<option value="${i+1}" ${b.lv.length===i+1?'selected':''}>Level ${i+1}</option>`).join('')}</select></label>${b.lv.length>1?`<p class="say">Levels 2 to ${b.lv.length} start as ${esc(cinfo(b.lv[0].c).n)} with average hit points. Tap one to change its class or make its choices, now or later.</p>${timeline(b,i=>{v.lb=clone(b);v.li=i;v.lnew=0;go('lvl')},1)}`:''}`}
@@ -1794,7 +1813,7 @@ const act={...pass,...palAct,
  spc(v,d){const s=ch().species;undo=null;delete s.nm;s.id=cyc(Object.keys(SPECIES),s.id,d.d);s.lin=Object.keys(SPECIES[s.id].lins||{})[0]||'';elf()},
  lin(v,d){const s=ch().species;undo=null;s.lin=cyc(Object.keys(SPECIES[s.id].lins),s.lin,d.d);elf()},
  sab(v,d){const s=ch().species;undo=null;s.ab=cyc(INT_WIS_CHA,s.ab,d.d)},
- fab(v,d){const f=ch().feats[d.i];undo=null;f.ab=cyc(INT_WIS_CHA,f.ab,d.d)},
+ fab(v,d){const f=ch().feats[d.i];undo=null;delete f.q;f.ab=cyc(INT_WIS_CHA,f.ab,d.d)},
  fadd(v,d){const c=ch();mark(`${d.v} added.`);c.feats.push({id:d.v,ab:best(c)});v.tab='char'},
  frm(v,d){const c=ch();mark(`${c.feats[d.i].id} deleted.`);c.feats.splice(d.i,1)},
  csub(v,d){const k=ch().classes[d.i],o=['',...Object.keys(CLASSES[k.id].subs)];undo=null;k.sub=o[(o.indexOf(k.sub)+ +d.d+o.length)%o.length]},
