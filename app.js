@@ -1056,7 +1056,14 @@ const btn=(t,f,c='',x='')=>`<button class="${c}" data-bi="${on(f)}" ${x}>${t}</b
 const inp=(l,v,f,x='')=>`<label>${l}<input data-bt="${on(f)}" value="${esc(v??'')}" ${x}></label>`,area=(l,v,f,r=4,x='')=>`<label>${l}<textarea data-bt="${on(f)}" rows="${r}" ${x}>${esc(v??'')}</textarea></label>`;
 const seg=(L,v,f,c='')=>`<div class="seg ${c}">${L.map(([k,t])=>btn(t,()=>f(k),'',`aria-pressed="${k===v}"`)).join('')}</div>`;
 const num=(l,a,z,v,f)=>`<label>${l}<select data-bi="${on(x=>f(+x))}">${opts([['',Array.from({length:z-a+1},(_,i)=>[String(a+i),a<0?sg(a+i):String(a+i)])]],String(v))}</select></label>`;
-const fold=(n,x,s='')=>`<details class="cd"><summary><span>${esc(n)}${s?`<small>${esc(s)}</small>`:''}</span></summary>${x?`${preT(x)}`:'<p>No description yet. Add it in the database.</p>'}</details>`;
+const fold=(n,x,s='',o=0)=>`<details class="cd" ${o?'open':''}><summary><span>${esc(n)}${s?`<small>${esc(s)}</small>`:''}</span></summary>${x?`${preT(x)}`:'<p>No description yet. Add it in the database.</p>'}</details>`;
+// The text of what is picked stands open under its list. What comes along with a pick is folded, one tap away.
+const peek=h=>h?`<div class="peek">${h}</div>`:'',featF=(n,s,o=1)=>{const f=n&&fto(n);return n?fold(n,f?.x,s||(f?.req?'Needs '+f.req:''),o):''};
+const masters=L=>(L||[]).filter((n,i,A)=>n&&A.indexOf(n)===i).map(n=>{const w=WPN.find(w=>w.n===n),m=w&&MASTERY.find(x=>x[0]===w.m);return m?`<details class="cd"><summary><span>${esc(m[0])}<small>${esc(n)}, ${esc(w.d)}${w.p?', '+esc(w.p):''}</small></span></summary>${m[1]}</details>`:''}).join('');
+// Everything a class or subclass brings, by level.
+const allF=(t,F)=>F.length?`<details class="cd all"><summary><span>${esc(t)}<small>${esc(plur(F.length,'feature'))}, by level</small></span></summary>${F.map(f=>fold(f[1],f[2],'Level '+f[0])).join('')}</details>`:'';
+// One of the options that a feature's text describes, such as "Protector. Trained for battle…".
+const roleF=(k,g,n)=>{const x=cinfo(k).f.find(f=>f[1]===g)?.[2].split('\n\n').find(x=>x.startsWith(n+'. '));return x?fold(n,x.slice(n.length+2),g,1):''};
 const mineG=(L,nm=o=>o.n)=>[['Free rules',L.filter(o=>!o.own).map(nm)],...(L.some(o=>o.own)?[['Added by you',L.filter(o=>o.own).map(nm)]]:[])];
 const go=(t,o={})=>{const v=V.m;v.hist??=[];if(o.push!==0)v.hist.push({tab:v.tab,sub:v.sub,dk:v.dk,de:v.de,df:v.df});Object.assign(v,o,{tab:t})};
 const pop=()=>{const v=V.m,h=v.hist?.pop();Object.assign(v,h||{tab:'menu'})},home=v=>{v.nc=v.lb=v.fm=null;v.hist=[];v.tab='menu'};
@@ -1076,10 +1083,10 @@ const skills3=(b,L,f,n,t)=>{const have=planSkills(b);return`<div class="${n>1?'h
 function pOrigin(b,ch){const S=spc(b.sp),B=bgo(b.bg),lin=SPECIES[b.sp]?.lins,set=(k,f)=>x=>{b[k]=x;f?.();ch()};
  return`${pick('Species',mineG(spcList()),b.sp,set('sp',()=>{b.lin='';b.ssk='';b.sft=''}),{kind:'species'})}
  ${lin?`<div class="half">${pick(b.sp==='Tiefling'?'Legacy':'Lineage',[['',Object.keys(lin)]],b.lin,set('lin'))}${pick('Casts with',[['',INT_WIS_CHA]],b.sab,set('sab'),{none:0})}</div>`:''}
- ${/^(Elf|Human)$/.test(b.sp)?`<div class="${b.sp==='Human'?'half':''}">${pick('Skill from species',[['',(b.sp==='Elf'?['Insight','Perception','Survival']:Object.keys(SKILL)).map(s=>[s,s,planSkills(b).has(s)&&s!==b.ssk])]],b.ssk,set('ssk'))}${b.sp==='Human'?pick('Origin feat',mineG(ftList().filter(f=>f.k==='Origin')),b.sft,set('sft'),{kind:'feat',seed:{k:'Origin'}}):''}</div>${b.sft==='Skilled'?skills3(b,b.ssf,x=>{b.ssf=x;ch()},3,'Skill from Skilled'):''}`:''}
+ ${/^(Elf|Human)$/.test(b.sp)?`<div class="${b.sp==='Human'?'half':''}">${pick('Skill from species',[['',(b.sp==='Elf'?['Insight','Perception','Survival']:Object.keys(SKILL)).map(s=>[s,s,planSkills(b).has(s)&&s!==b.ssk])]],b.ssk,set('ssk'))}${b.sp==='Human'?pick('Origin feat',mineG(ftList().filter(f=>f.k==='Origin')),b.sft,set('sft'),{kind:'feat',seed:{k:'Origin'}}):''}</div>${b.sft==='Skilled'?skills3(b,b.ssf,x=>{b.ssf=x;ch()},3,'Skill from Skilled'):''}${b.sp==='Human'?peek(featF(b.sft,'Your origin feat')):''}`:''}
  ${S?`<div class="peek">${S.f.filter(f=>!/^(Forest|Rock) Gnome$/.test(f[0])||!b.lin||f[0]===b.lin).map(f=>fold(f[0],f[1])).join('')}</div>`:''}
  ${pick('Background',mineG(bgList()),b.bg,set('bg',()=>{b.bp={};const n=bgo(b.bg)?.sk||[];b.sk=b.sk.filter(s=>!n.includes(s))}),{kind:'bg'})}
- ${B?`<p class="say">Gives <b>${esc(B.feat||'no feat')}</b>, ${esc(B.sk.join(' and '))}${B.tool?', '+esc(B.tool.replace('Choose one kind of ','one ')):''}, and +3 to share between ${B.ab.map(AB3).join(', ')}.</p>`:''}
+ ${B?`<p class="say">Gives <b>${esc(B.feat||'no feat')}</b>, ${esc(B.sk.join(' and '))}${B.tool?', '+esc(B.tool.replace('Choose one kind of ','one ')):''}, and +3 to share between ${B.ab.map(AB3).join(', ')}.</p>${peek(featF(B.feat,'Feat from '+b.bg,0))}`:''}
  ${b.lv[0].pdf?'':inp('Languages',b.lang??'',x=>{b.lang=x;ch()},'maxlength="200" autocomplete="off"')+inp('Tools',b.tool??[B?.tool,TOOLS[b.lv[0].c]].filter(Boolean).join(', '),x=>{b.tool=x;ch()},'maxlength="200" autocomplete="off"')}`}
 function pSkills(b,ch){const I=cinfo(b.lv[0].c);if(!b.lv[0].c||!I.skn)return'';const bgs=new Set([...planSkills(b)].filter(s=>!b.sk.includes(s))),L=I.sk.length?I.sk:Object.keys(SKILL);
  return`<h3>Skills <small class="${b.sk.length===I.skn?'att':'bad'}">${b.sk.length} of ${I.skn} chosen</small></h3><div class="seg chips">${L.map(s=>{const g=bgs.has(s),o=b.sk.includes(s);return btn(s+(g?'<small>already yours</small>':''),()=>{b.sk=o?b.sk.filter(x=>x!==s):[...b.sk,s];ch()},'',`aria-pressed="${o}" ${g||!o&&b.sk.length>=I.skn?'disabled':''}`)}).join('')}</div>`}
@@ -1098,7 +1105,7 @@ function pLevel(b,i,ch,o={}){const l=b.lv[i],k=l.c,c=l.ch,I=cinfo(k),n=k?clvAt(b
   sk=[...planSkills(b)],two=(key,L,t)=>`<div class="half">${[0,1].map(j=>pick(j?'Second':t,[['',L.map(x=>[x,x,c[key]?.[1-j]===x])]],c[key]?.[j]||'',x=>{c[key]=[...(c[key]||['',''])];c[key][j]=x;ch()})).join('')}</div>`,
   some=(key,L,t,q,o={})=>`<div class="${q>1?'half':''}">${Array.from({length:q},(_,j)=>pick(t,L(j),c[key]?.[j]||'',x=>{const A=Array.from({length:q},(_,i)=>c[key]?.[i]||'');A[j]=x;c[key]=A;ch()},o)).join('')}</div>`,
   invs=had(b,'inv'),masts=had(b,'wm'),
-  show=x=>x?`<p class="say pre">${esc(x.length>420?x.slice(0,400).replace(/\s\S*$/,'')+'…':x)}</p>`:'';
+  S=subList(k).find(x=>x.n===c.sub);
  const cg=i&&have.length?[['Your classes',[...new Set([...have])].map(cinfo).map(c=>[c.key,`${c.n} ${b.lv.filter((x,j)=>x.c===c.key&&j<=i&&j!==i).length+1}`])],['Start another class',classList().filter(c=>!have.includes(c.key)).map(c=>[c.key,c.n,c.own&&have.filter(isMine).length>=3])]]:mineG(classList(),o=>[o.key,o.n]);
  const f=c.feat&&fto(c.feat),boon=P.find(p=>p.id==='feat')?.t==='Epic boon',fl=ftList().filter(f=>boon?/Epic|General/.test(f.k):/General|Origin/.test(f.k)),base=scores(b,i);
  return`${pick('Class',cg,k,x=>{l.c=x;l.ch={};delete l.pdf;if(!i){b.sk=[];b.eqc='A';delete b.tool}ch()},{kind:'class',none:i?0:undefined})}
@@ -1106,21 +1113,21 @@ function pLevel(b,i,ch,o={}){const l=b.lv[i],k=l.c,c=l.ch,I=cinfo(k),n=k?clvAt(b
  ${l.pdf?'<p class="say">This level came with the sheet. What was picked then is already in your numbers.</p>':''}${k&&!i?`<p class="say">${i?'':`Hit die d${I.hd}. Main ability ${esc(I.pri||'not set')}. Saves ${esc(I.save.join(' and ')||'not set')}.`}</p>`:''}
  ${i&&k&&!l.pdf?`<h3>Hit points</h3><div class="sp6"></div><div class="hpb">${seg([['avg',`Average, ${I.hd/2+1}`],['r','Rolled']],l.hp==='avg'?'avg':'r',x=>{l.hp=x==='avg'?'avg':l.hp==='avg'?'':l.hp;ch()},'two')}${l.hp==='avg'?'':`<input aria-label="What you rolled on the d${I.hd}" inputmode="numeric" placeholder="d${I.hd}" data-re="1" data-bt="${on(x=>{const n=parseInt(x);l.hp=n>=1&&n<=I.hd?n:''})}" value="${l.hp}">`}<span>${sg(mm(scores(b).Constitution))} CON</span></div>`:''}
  ${P.length?`<h3>Choices <small class="${P.every(p=>p.ok)?'att':'bad'}">${P.filter(p=>p.ok).length} of ${P.length} made</small></h3><div class="sp6"></div>`:''}
- ${want('sub')?pick('Subclass',mineG(subList(k)),c.sub,x=>{c.sub=x;delete c.land;ch()},{kind:'sub',seed:{cls:k}}):''}
+ ${want('sub')?pick('Subclass',mineG(subList(k)),c.sub,x=>{c.sub=x;delete c.land;ch()},{kind:'sub',seed:{cls:k}})+(S?peek(S.f.length?allF(`All of ${S.n}`,S.f):fold(S.n,'')):''):''}
  ${want('land')?pick('Land type',[['',['arid','polar','temperate','tropical'].map(x=>[x,cap(x)])]],c.land,x=>{c.land=x;ch()}):''}
  ${want('feat')?pick(boon?'Epic boon':'Feat',[...(boon?['Epic Boon','General']:['General','Origin']).map(g=>[g,fl.filter(f=>f.k===g&&!f.own).map(f=>[f.n,f.n])]),...(fl.some(f=>f.own)?[['Added by you',fl.filter(f=>f.own).map(f=>f.n)]]:[])],c.feat,x=>{c.feat=x;delete c.asi;delete c.inc;ch()},{kind:'feat',seed:{k:boon?'Epic Boon':'General'}}):''}
  ${want('feat')&&c.feat==='Ability Score Improvement'?`<div class="half">${[0,1].map(j=>pick('+1 to',[['',ABIL.map(a=>[a,`${a} ${base[a]}`,base[a]+(c.asi?.[1-j]===a?1:0)>=20])]],c.asi?.[j]||'',x=>{c.asi=[...(c.asi||['',''])];c.asi[j]=x;ch()})).join('')}</div><p class="say">Pick the same one twice for +2.</p>`:''}
  ${want('skf')?skills3(b,c.skf,x=>{c.skf=x;ch()},3,'Skill from Skilled'):''}
- ${f&&c.feat!=='Ability Score Improvement'?(incOf(f)?pick('+1 to',[['',incOf(f).map(a=>[a,`${a} ${base[a]}`])]],c.inc||'',x=>{c.inc=x;ch()}):'')+show(f.x):''}
- ${want('div')?pick('Divine Order',[['',['Protector','Thaumaturge']]],c.div,x=>{c.div=x;ch()}):''}${want('pri')?pick('Primal Order',[['',['Magician','Warden']]],c.pri,x=>{c.pri=x;ch()}):''}
- ${want('fs')?pick('Fighting Style',mineG(ftList().filter(f=>f.k==='Fighting Style')),c.fs,x=>{c.fs=x;ch()},{kind:'feat',seed:{k:'Fighting Style'}})+show(fto(c.fs)?.x):''}
- ${want('ex')?two('ex',sk,'Expertise in'):''}${want('mm')?two('mm',META.map(m=>m[0]),'Metamagic'):''}
+ ${f&&c.feat!=='Ability Score Improvement'?(incOf(f)?pick('+1 to',[['',incOf(f).map(a=>[a,`${a} ${base[a]}`])]],c.inc||'',x=>{c.inc=x;ch()}):'')+peek(featF(c.feat)):''}
+ ${want('div')?pick('Divine Order',[['',['Protector','Thaumaturge']]],c.div,x=>{c.div=x;ch()})+peek(roleF(k,'Divine Order',c.div)):''}${want('pri')?pick('Primal Order',[['',['Magician','Warden']]],c.pri,x=>{c.pri=x;ch()})+peek(roleF(k,'Primal Order',c.pri)):''}
+ ${want('fs')?pick('Fighting Style',mineG(ftList().filter(f=>f.k==='Fighting Style')),c.fs,x=>{c.fs=x;ch()},{kind:'feat',seed:{k:'Fighting Style'}})+peek(featF(c.fs,'Fighting Style')):''}
+ ${want('ex')?two('ex',sk,'Expertise in'):''}${want('mm')?two('mm',META.map(m=>m[0]),'Metamagic')+peek((c.mm||[]).map(n=>META.find(m=>m[0]===n)).filter(Boolean).map(m=>`<details class="cd"><summary><span>${esc(m[0])}<small>${ptsT(m[1])}</small></span></summary>${m[2]}</details>`).join('')):''}
  ${want('ex1')?pick('Expertise in',[['',sk.filter(s=>k!=='wizard'||/^(Arcana|History|Investigation|Medicine|Nature|Religion)$/.test(s)).map(x=>[x,x])]],c.ex?.[0]||'',x=>{c.ex=[x];ch()}):''}
  ${want('psk')?(q=>some('psk',j=>[['',(q>1?Object.keys(SKILL):cinfo('barbarian').sk).map(s=>[s,s,planSkills(b).has(s)&&s!==c.psk?.[j]])]],'Skill',q))(c.sub==='College of Lore'?3:1):''}
- ${want('inv')?some('inv',j=>[['',INV.filter(x=>x.lv<=n).map(x=>[x.n,x.n,!x.rep&&invs.includes(x.n)&&x.n!==c.inv?.[j]])]],'Invocation',INVN[n-1]-(INVN[n-2]||0))+(c.inv||[]).filter((x,j,A)=>x&&A.indexOf(x)===j).map(x=>INV.find(y=>y.n===x)).filter(Boolean).map(x=>fold(x.n,(x.req?'Needs: '+x.req+'.\n\n':'')+x.x)).join(''):''}
- ${want('wm')?some('wm',j=>['Simple','Martial'].map(g=>[g,WPN.filter(w=>w.k===g&&skilled(b,w)&&!(k==='barbarian'&&w.r)).map(w=>[w.n,`${w.n}, ${w.m}`,masts.includes(w.n)&&w.n!==c.wm?.[j]])]).filter(g=>g[1].length),'Weapon',MAST[k][n]):''}
+ ${want('inv')?some('inv',j=>[['',INV.filter(x=>x.lv<=n).map(x=>[x.n,x.n,!x.rep&&invs.includes(x.n)&&x.n!==c.inv?.[j]])]],'Invocation',INVN[n-1]-(INVN[n-2]||0))+peek((c.inv||[]).filter((x,j,A)=>x&&A.indexOf(x)===j).map(x=>INV.find(y=>y.n===x)).filter(Boolean).map(x=>fold(x.n,(x.req?'Needs: '+x.req+'.\n\n':'')+x.x)).join('')):''}
+ ${want('wm')?some('wm',j=>['Simple','Martial'].map(g=>[g,WPN.filter(w=>w.k===g&&skilled(b,w)&&!(k==='barbarian'&&w.r)).map(w=>[w.n,`${w.n}, ${w.m}`,masts.includes(w.n)&&w.n!==c.wm?.[j]])]).filter(g=>g[1].length),'Weapon',MAST[k][n])+peek(masters(c.wm)):''}
  ${i||!o.sk||b.lv[0].pdf?'':pSkills(b,ch)}
- ${k?`<h3>${esc(I.n)} ${n} gives you</h3><div class="peek">${gains(b,i).map(g=>fold(g.n,g.x,g.g===I.n?'':g.g)).join('')||'<p class="say">No new features'+(/full|half|pact/.test(castAs({id:k,lv:n})?.type||'')?', but more spells':'')+'.</p>'}</div>${spellSay(b,i)}`:''}`}
+ ${k?`<h3>${esc(I.n)} ${n} gives you</h3><div class="peek">${gains(b,i).map(g=>fold(g.n,g.x,g.g===I.n?'':g.g)).join('')||'<p class="say">No new features'+(/full|half|pact/.test(castAs({id:k,lv:n})?.type||'')?', but more spells':'')+'.</p>'}${n===1?allF(`Later ${I.n} levels`,I.f.filter(f=>f[0]>1)):''}</div>${spellSay(b,i)}`:''}`}
 const castOf=(b,k,n)=>{const I=cinfo(k);return I.own?{id:'custom1',lv:n,ty:I.ty,cn:I.cn??2,pd:I.pd||0,ca:I.ca}:{id:k,lv:n,sub:subAt(b,k)}};
 function spellSay(b,i){const k=b.lv[i].c,n=clvAt(b,i),A=castOf(b,k,n);const q=A.lv&&CLASSES[A.id]?castAs(A):0;if(!q||!q.prep)return'';const B=n>1?castAs({...A,lv:n-1}):null,c=q.cant(n)-(B?.prep?B.cant(n-1):0),p=q.prep[n-1]-(B?.prep?B.prep[n-2]:0),m=maxSpell(A),M=n>1?'more ':'',t=[c>0?plur(c,M+'cantrip'):'',p>0?plur(p,M+'spell'):''].filter(Boolean);
  return`<p class="say"><b>Spells:</b> ${t.length?`${t.join(' and ')}, `:''}up to level ${m}. Pick them on the ${/bard|sorcerer|warlock/.test(k)?'Known':'Prepare'} tab.</p>`}
@@ -1267,11 +1274,13 @@ function draw(id){if(APP)queueMicrotask(fltDraw);REG=[];const v=V[id],el=documen
  if(!st.chars.length&&!PG[v.tab])v.tab='menu';if(v.tab==='new'&&!v.nc||v.tab==='lvl'&&!v.lb||v.tab==='frm'&&!v.fm||v.tab==='blist'&&!v.bl)v.tab='menu';
  const ae=document.activeElement,mine=el.contains(ae)&&(ae.dataset.bi??ae.dataset.bt)!==undefined&&(ae.dataset.bi!==undefined?`[data-bi="${ae.dataset.bi}"]`:`[data-bt="${ae.dataset.bt}"]`),sel=mine&&ae.tagName!=='SELECT'&&ae.type!=='button'?[ae.selectionStart,ae.selectionEnd]:0,back=()=>{const e=el.querySelector(mine);if(!e)return;e.focus({preventScroll:true});if(sel&&typeof sel[0]==='number')try{e.setSelectionRange(...sel)}catch{}};
  const key=v.tab+(v.ns??'')+(v.dk||'')+(v.de||''),pk=v.drawn;for(const e of el.querySelectorAll('[data-sy]'))keepY[e.dataset.sy]=e.scrollTop;v.drawn=key;
- if(!PG[v.tab]){el.classList.remove('bld','w2');drawApp(id);const f=el.querySelector('[data-p=char]>.flow');if(f&&v.top)f.scrollTop=v.pg.char=0;v.top=0;if(mine&&pk===key)back();return}
+ // What was folded or unfolded by hand stays so while the same page is drawn again.
+ const fk=d=>[d,...(d.parentNode.closest('details')?[d.parentNode.closest('details')]:[])].map(x=>x.querySelector('summary').textContent).join('|'),FS=pk===key?new Map([...el.querySelectorAll('.flow details.cd')].map(d=>[fk(d),d.open])):0,refold=()=>{if(FS)for(const d of el.querySelectorAll('.flow details.cd')){const o=FS.get(fk(d));if(o!==undefined)d.open=o}};
+ if(!PG[v.tab]){el.classList.remove('bld','w2');drawApp(id);const f=el.querySelector('[data-p=char]>.flow');if(f&&v.top)f.scrollTop=v.pg.char=0;if(v.tab==='char')refold();v.top=0;if(mine&&pk===key)back();return}
  fixBooks();paint();wide='';flat=0;v.w2=innerWidth>=780;const P=PG[v.tab](v);
  el.className='scr scrolls bld'+(P.right?' w2':'');
  el.innerHTML=`<div class="top">${P.back?btn('‹ Back',pop,'bkb'):''}<b>${esc(P.t)}</b><span>${P.x||''}</span></div>${unsaved?UNSAVED:''}${undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span><button data-a="undo">Undo</button></div>`:''}${P.top?`<div class="btop">${P.top}</div>`:''}<div class="main"><div class="pane"><div class="flow" data-sy="${esc(key)}">${P.h}</div></div>${P.right?`<div class="pane"><div class="flow">${P.right}</div></div>`:''}</div>${P.foot?`<div class="foot">${P.foot}</div>`:''}`;
- const f=el.querySelector('[data-sy]');f.scrollTop=v.top?0:keepY[key]||0;v.top=0;if(mine&&pk===key)back()}
+ refold();const f=el.querySelector('[data-sy]');f.scrollTop=v.top?0:keepY[key]||0;v.top=0;if(mine&&pk===key)back()}
 const run=(i,x)=>{const f=REG[i];if(!f)return;undo=null;f(x);all()};
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-bi]');if(b&&!b.disabled&&!yes){e.stopImmediatePropagation();run(+b.dataset.bi)}});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(t.tagName==='SELECT'&&d.bi)run(+d.bi,t.value);
