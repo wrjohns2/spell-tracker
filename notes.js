@@ -1,5 +1,6 @@
 // What changed in each version, newest first: [number, time, title, changes]. Written by gen_notes.py.
-const NOTES=[[108,1798829481,"Clean slate keeps stat blocks",["Importing as a clean slate, or taking the incoming text of a spell, keeps the stat block you added to a summoning spell when the new file has none."]],
+const NOTES=[[109,1798829622,"Home button",["The top line has a Home button on the left. The character’s name is on the right, with AC under it on every tab."]],
+[108,1798829520,"Clean slate keeps stat blocks",["Importing as a clean slate, or taking the incoming text of a spell, keeps the stat block you added to a summoning spell when the new file has none."]],
 [107,1798829395,"Health bar colors",["Health bars, also those of companions, are green above half, yellow from half down, and red at a quarter or less.","On the Temp HP pad, 0 takes your temporary HP away."]],
 [106,1798828935,"Import as a clean slate",["The Database page has \"Import as a clean slate\": it clears out everything you added before, and then imports the file. What your characters use stays, and Undo brings everything back.","With data files, \"Clean slate\" is also a tick on the page where you choose the books."]],
 [105,1798828562,"Menus by source book",["When you make a character or level up, the menus for species, background, class, subclass, feat and fighting style list added entries under the book they are from.","Entries without a book are under Homebrew, also in the Book filter of the Database."]],

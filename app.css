@@ -111,7 +111,7 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 .app nav{grid-template-columns:repeat(5,1fr) 1.18fr}.app nav+nav{border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}.app .scr nav button{min-height:46px;padding-inline:1px;font-size:clamp(10px,3.2vw,15px)}
 .app .flow{overflow-x:hidden;-webkit-overflow-scrolling:touch}
 .app .pane:only-child .flow{padding-bottom:8px}
-.scr .who{border:0;padding:0;text-align:left;display:flex;align-items:center;gap:4px;min-width:0;flex:0 1 auto}.who b{display:block}
+.scr .homeb{flex:none;min-height:40px;padding:0 14px;font-weight:700}.who{min-width:0;text-align:right;line-height:1.2}.who b,.who small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who small{font-size:14px}
 .btn{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;margin:0;padding:2px 10px;border:1.5px solid var(--line);border-radius:6px;font-size:16px;line-height:1.15;cursor:pointer}
 .btn.go{background:var(--sel);color:var(--selt);border-color:var(--sel);font-weight:700}
 .scr .row>[data-a=cdel]{border:1.5px solid var(--line);border-radius:6px;margin:4px 0;font-size:14px}
@@ -130,7 +130,7 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 .app .scr.tab>*{max-width:none;margin:0}
 .scr.tab{display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}
 .tab .vit{grid-row:1;border-bottom:2px solid var(--line);background:var(--soft)}
-.tab .vit .pane{padding:8px 12px 10px}.tab .vit .top{min-height:44px;padding-block:0;border-bottom:1px solid var(--line)}.tab .vit .who{min-height:44px;background:none}
+.tab .vit .pane{padding:8px 12px 10px}.tab .vit .top{min-height:44px;padding-block:0;border-bottom:1px solid var(--line)}.tab .vit .who small{display:inline;margin-left:10px}
 .tab .vit .flow{overflow:visible}.tab .vit .flow>:last-child{margin:0}.tab .vit h3{position:absolute;clip-path:inset(50%);height:1px;overflow:hidden}
 .tab .vt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 16px;align-items:start}.tab .vt .tiles{grid-template-columns:repeat(3,1fr)}
 .tab .vit .tile{min-height:56px;padding:4px 1px}.tab .vit .tile b{font-size:23px}
@@ -144,7 +144,7 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 .tab .ft>button[aria-pressed],.scr.tab .slots .nmb[data-a=gtog][aria-pressed=true]{padding-inline:8px;min-height:46px}.scr.tab .slots .nmb[data-a=gtog][aria-pressed=true]{background:var(--sel);color:var(--selt);border-radius:6px}.tab .nmb[aria-pressed=true] .att,.tab .nmb[aria-pressed=true] .bad{color:inherit}
 .tab .eqx{border:0;padding-top:4px}.tab .flow h2{margin-top:4px}
 .scr.land{grid-template:minmax(0,1fr)/88px 268px minmax(0,1fr)}
-.land .vit{grid-row:1;grid-column:2;border-bottom:0;border-right:2px solid var(--line);display:flex;flex-direction:column;min-height:0}.land .vit .top span{display:none}.land .vit .pane{min-height:0;padding:4px 12px 0}.land .vit .flow{overflow-y:auto;overflow-x:hidden}
+.land .vit{grid-row:1;grid-column:2;border-bottom:0;border-right:2px solid var(--line);display:flex;flex-direction:column;min-height:0}.land .vit .who small{display:none}.land .vit .pane{min-height:0;padding:4px 12px 0}.land .vit .flow{overflow-y:auto;overflow-x:hidden}
 .land .work{grid-row:1;grid-column:3}.app .scr.land nav{grid-row:1;grid-column:1;display:grid;grid-template:repeat(12,1fr)/1fr;border:0;border-right:2px solid var(--line)}.app .scr.land nav button{min-height:0;font-size:15px}
 .land .vt{display:block}.land .vt .tiles{grid-template-columns:repeat(4,1fr);gap:5px}.land .vit .tile{min-height:50px;padding:2px 0}.land .vit .tile b{font-size:21px}
 .land .big{gap:8px}.land .big>b{font-size:40px}.land .q4 button{font-size:14px;padding:0 1px}.land .hp{padding-bottom:6px}.land .bar1{margin:3px 0 6px}
