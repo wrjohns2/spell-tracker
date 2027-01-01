@@ -34,11 +34,18 @@ const armored=c=>c.sh.eq.some(o=>o.w&&isArmor(o));
 const robeOf=c=>armored(c)?undefined:c.sh.eq.filter(o=>o.w&&o.ac?.t==='base'&&!itemWhy(o)&&o.ac.v>10).sort((a,b)=>b.ac.v-a.ac.v)[0];
 // A class feature that gives an AC without armor (c.b.ud, set when levels are picked in the app): its name and what it adds to 10 + Dexterity.
 const bareAc=(c,ab)=>{const H=c.sh.eq.some(o=>o.w&&o.ac?.t==='shield');return(c.b?.ud||[]).filter(u=>!(u[2]&&H)).map(u=>[u[0],ab[u[1]]||0,u[1]]).filter(u=>u[1]>0).sort((a,b)=>b[1]-a[1])[0]};
-const SPELLFX={'Shield of Faith':()=>[['add',2,'ac']],Shield:()=>[['add',5,'ac']],Haste:()=>[['add',2,'ac'],['adv',0,'save:Dexterity']],Barkskin:()=>[['min',17,'ac']],'Mage Armor':c=>{const v=armored(c)?0:13-Math.max(robeOf(c)?.ac.v||10,10+(bareAc(c,abilNow(c))?.[1]||0));return v>0?[['add',v,'ac']]:[]}};
+const SPELLFX={'Shield of Faith':()=>[['add',2,'ac']],Shield:()=>[['add',5,'ac']],Haste:()=>[['add',2,'ac'],['adv',0,'save:Dexterity']],Barkskin:()=>[['min',17,'ac']],'Mage Armor':c=>{if(shapeOf(c))return[['min',13+abMod(c,'Dexterity'),'ac']];const v=armored(c)?0:13-Math.max(robeOf(c)?.ac.v||10,10+(bareAc(c,abilNow(c))?.[1]||0));return v>0?[['add',v,'ac']]:[]}};
 const fxOf=c=>[...c.con,...c.tk.on].filter(x=>Object.hasOwn(SPELLFX,x.n)),fxMods=c=>fxOf(c).filter(x=>!x.off).flatMap(x=>SPELLFX[x.n](c).map(([op,v,k])=>({n:typeof nmOf==='function'?nmOf(x.n):x.n,op,v,to:[k],on:1})));
-const allMods=c=>[...c.mods,...fxMods(c)];
+// A druid in a beast's shape (c.ws.on): the beast's Strength, Dexterity, Constitution, AC and speed take the place of their own, and gear gives nothing unless it still works in that shape.
+const BAB={Strength:'STR',Dexterity:'DEX',Constitution:'CON'},shapeOf=c=>c.ws?.on||null,merged=c=>!!shapeOf(c)&&!shapeOf(c).g,ownSelf=c=>shapeOf(c)?{...c,ws:null}:c;
+const shapeR=(()=>{let k,v;return o=>{if(k!==o.x||!v){k=o.x;v=palRead(o.x)}return v}})(),shapeAb=(c,a)=>{const o=shapeOf(c);return o&&BAB[a]?shapeR(o).ab[BAB[a]]:undefined},n1=t=>+(/[+−–-]?\s*\d+/.exec(String(t||''))||['0'])[0].replace(/\s/g,'').replace(/[−–]/,'-');
+// The beast's own number for a save, skill, passive score or initiative. The better of the two counts.
+function shapeNum(c,k){const o=shapeOf(c);if(!o)return;if(k==='init')return o.ini?n1(o.ini):undefined;if(k.startsWith('save:'))return shapeR(o).ab[{...BAB,Intelligence:'INT',Wisdom:'WIS',Charisma:'CHA'}[k.slice(5)]]?.[2];
+ if(/^(skill|pass):/.test(k)){const n=k.replace(/^\w+:/,''),t=shapeR(o).rows.find(r=>/^skills$/i.test(r[0]))?.[1]||'',m=new RegExp(n+'\\s*([+−–-]\\s*\\d+)','i').exec(t);return m?n1(m[1])+(k.startsWith('pass:')?10:0):undefined}}
+const shapeMods=c=>shapeOf(c)?.cs?[{n:shapeOf(c).cn||'Circle Forms',op:'add',v:c.abil[shapeOf(c).cs]||0,to:['save:Constitution'],on:1}]:[];
+const allMods=c=>[...c.mods,...fxMods(c),...shapeMods(c)];
 const itemWhy=o=>!o?'not in your gear':!o.w?'not equipped':o.ra===1&&!o.at?'not attuned':'';
-const why=(c,m)=>!m.on?'off':m.it?itemWhy(itemBy(c,m.it)):'';
+const why=(c,m)=>!m.on?'off':m.it?itemWhy(itemBy(c,m.it))||(merged(c)?'not in this shape':''):'';
 const live=(c,m)=>!why(c,m);
 // AC from what is worn, line by line. Without armor it is 10 + Dexterity.
 function gearAc(c,ab=abilNow(c)){const W=c.sh.eq.filter(o=>o.w&&o.ac),top=L=>L.sort((a,b)=>b.ac.v-a.ac.v)[0],dex=ab.Dexterity||0,A=top(W.filter(isArmor)),H=top(W.filter(o=>o.ac.t==='shield')),L=[];
@@ -52,7 +59,7 @@ function gearAc(c,ab=abilNow(c)){const W=c.sh.eq.filter(o=>o.w&&o.ac),top=L=>L.s
 const saveItem=n=>{const s=n.toLowerCase();return/^(potion|spell scroll|scroll)\b/.test(s)?0:/\b(ring|cloak) of protection\b|\bstone of good luck\b|\bluckstone\b|\brobe of stars\b/.test(s)?1:/\bstaff of power\b/.test(s)?2:0};
 // A bonus the player wrote for the same item takes its place.
 const saveMine=(c,id,n)=>c.mods.some(m=>(m.it===id||m.n===n||m.n===id)&&m.op==='add'&&m.to.some(k=>k.startsWith('save')));
-const gearSaves=c=>c.sh.eq.filter(o=>saveItem(o.n)&&!saveMine(c,gearId(o),o.n)).map(o=>[o.n,saveItem(o.n),itemWhy(o.ra===undefined?{...o,ra:1}:o)]).filter(x=>x[2]!=='not equipped');
+const gearSaves=c=>c.sh.eq.filter(o=>saveItem(o.n)&&!saveMine(c,gearId(o),o.n)).map(o=>[o.n,saveItem(o.n),itemWhy(o.ra===undefined?{...o,ra:1}:o)||(merged(c)?'not in this shape':'')]).filter(x=>x[2]!=='not equipped');
 const inSheet=eq=>eq.filter(o=>o.at&&saveItem(o.n)).map(gearId);
 const saveGear=c=>gearSaves(c).reduce((t,x)=>t+(x[2]?0:x[1]),0)-(c.sh.svg||[]).reduce((t,id)=>t+(saveMine(c,id,id)?0:saveItem(id)),0);
 // The parts of a save, skill, passive score or initiative, before the player's own bonuses.
@@ -124,8 +131,8 @@ const statName=k=>TARGETS[k]||ROLLS[k]||k.replace(/^save:(.*)$/,'$1 save').repla
 const abilOf=k=>k.startsWith('save:')?k.slice(5):k.startsWith('skill:')||k.startsWith('pass:')?SKILL[k.replace(/^\w+:/,'')]:k==='init'||k==='ac'?'Dexterity':null;
 const profKey=k=>k.startsWith('pass:')?'skill:'+k.slice(5):k;
 // Ability scores with the player's bonuses on top. c.abil and sh.score keep the plain ones.
-const baseScore=(c,a)=>c.sh.score[a]??10+2*(c.abil[a]||0),fromScore=n=>Math.floor((n-10)/2),scoreOf=(c,a)=>Math.max(1,stat5(c,'abil:'+a,baseScore(c,a)).v);
-const abilNow=c=>{const o={...c.abil};for(const a of ABIL)if((c.mods||[]).some(m=>m.to.includes('abil:'+a)))o[a]=(o[a]||0)+fromScore(scoreOf(c,a))-fromScore(baseScore(c,a));return o};
+const baseScore=(c,a)=>c.sh.score[a]??10+2*(c.abil[a]||0),fromScore=n=>Math.floor((n-10)/2),scoreOf=(c,a)=>shapeAb(c,a)?.[0]??Math.max(1,stat5(c,'abil:'+a,baseScore(c,a)).v);
+const abilNow=c=>{const o={...c.abil};for(const a of ABIL)if((c.mods||[]).some(m=>m.to.includes('abil:'+a)))o[a]=(o[a]||0)+fromScore(scoreOf(c,a))-fromScore(baseScore(c,a));if(shapeOf(c))for(const a in BAB){const s=shapeAb(c,a);if(s)o[a]=s[1]}return o};
 const abMod=(c,a)=>abilNow(c)[a]||0;
 // Worked out from abilities, proficiency and level, as the rules do for someone with no armour or items.
 function plainStat(c,k,abil=abilNow(c),prof=c.sh.prof,pb=profBonus(c)){
@@ -134,16 +141,16 @@ function plainStat(c,k,abil=abilNow(c),prof=c.sh.prof,pb=profBonus(c)){
  return(k.startsWith('pass:')?10:0)+m+Math.floor(pb*(prof[profKey(k)]||0))}
 // A number from the sheet keeps its extras (armour, items). Later changes to level, abilities or proficiency move it by the same amount.
 function baseStat(c,k){
- const v=c.sh.val[k],a=c.sh.at;if(k==='ac'){const g=gearAc(c).v;return v===undefined?g:v+g-(c.sh.acg??g)}
+ const v=c.sh.val[k],a=c.sh.at,F=shapeOf(c);if(F&&k==='ac')return F.ac;if(F&&k==='speed')return n1(F.sp);if(k==='ac'){const g=gearAc(c).v;return v===undefined?g:v+g-(c.sh.acg??g)}
  const now=plainStat(c,k),sv=k.startsWith('save:');if(v===undefined||!a)return now+(sv?gearSaves(c).reduce((t,x)=>t+(x[2]?0:x[1]),0):0);return k==='speed'?v:v+now-plainStat(c,k,a.abil,a.prof,a.pb)+(sv?saveGear(c):0)}
 const hits=(m,k)=>m.to.includes(k)||k.startsWith('save:')&&m.to.includes('save')||/^(skill|pass):/.test(k)&&(m.to.includes('skill')||m.to.includes(profKey(k)))||k==='conc'&&(m.to.includes('save')||m.to.includes('save:Constitution'));
 // 1 for advantage, -1 for disadvantage. One of each cancels out, however many there are.
 const rollOf=(c,k)=>{const on=allMods(c).filter(m=>live(c,m)&&hits(m,k));return on.some(m=>m.op==='adv')-on.some(m=>m.op==='dis')};
 // A bonus marked as already in the sheet's number is taken out of that number, so it is counted once and can be switched off.
 function stat5(c,k,base=baseStat(c,k)){
- for(const m of c.mods)if(m.inc&&k!=='att'&&m.op==='add'&&hits(m,k))base-=m.v;
+ for(const m of c.mods)if(m.inc&&k!=='att'&&!(shapeOf(c)&&/^(ac|speed)$/.test(k))&&m.op==='add'&&hits(m,k))base-=m.v;
  const on=allMods(c).filter(m=>live(c,m)&&hits(m,k)),set=on.filter(m=>m.op==='set').at(-1),add=on.filter(m=>m.op==='add'),v=(set?set.v:base)+add.reduce((t,m)=>t+m.v,0);
- return{base,mods:on.filter(m=>/set|add|min/.test(m.op)),v:Math.max(v,...on.filter(m=>m.op==='min').map(m=>m.v))}}
+ return{base,mods:on.filter(m=>/set|add|min/.test(m.op)),v:Math.max(v,shapeNum(c,k)??v,...on.filter(m=>m.op==='min').map(m=>m.v))}}
 const statOf=(c,k)=>stat5(c,k).v;
 const plus=n=>(n<0?'−':'+')+Math.abs(n);
 // "+5" and "1d8+3 Slashing" with the active bonuses worked in.
