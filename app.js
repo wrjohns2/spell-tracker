@@ -57,9 +57,6 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));unsaved=false}c
 const DEV=APP?{m:{w:0,scroll:1,size:'app'}}:{i:{w:428,h:845,scroll:1,frame:24,size:'i'},p:{w:428,h:717,scroll:1,frame:42,size:'a'},w:{w:717,h:428,two:1,scroll:1,frame:80,size:'a'},s:{w:404,h:538,frame:40,size:'s'},l:{w:680,h:906,two:1,frame:40,size:'l'}};
 /* The tablet layout. Used by app.js when the screen is wide enough, so the phone never sees it.
    Vitals stay in view on every tab, and whatever is tapped opens beside the list instead of over it. */
-const TNAV=[['track','Track'],['spells','Spells'],['choose','Prepare'],['atk','Attacks'],['stats','Stats'],['gear','Gear'],['feat','Features'],['cond','Reference'],['char','Character']];
-// Pages of the phone's sheet that share a tab here.
-const TWITH={bonus:'atk',skills:'stats',about:'char'};
 let wide='',flat=0;
 // The screen decides whether this is a tablet, and the window how it is held. The keyboard makes the window shorter,
 // so while someone is typing only a change of width counts, as when the tablet is turned.
@@ -865,7 +862,7 @@ const oneDc=()=>{const o=dcs();return o.length>0&&o.every(g=>g.dc===o[0].dc&&g.a
 function vVital(c,v){const d=oneDc(),val=(k,l,f=x=>x)=>`<button class="tile" data-a="stat" data-v="${k}"><small>${l}</small><b>${f(statOf(c,k))}${badge(c,k)}</b></button>`,
   dc=d?`<button class="tile" data-a="stat" data-v="sdc"><small>Save DC</small><b>${d.dc}</b></button>`:'',at=d?`<button class="tile" data-a="stat" data-v="satk"><small>Spell atk</small><b>${sg(d.atk)}${badge(c,'satk')}</b></button>`:'',pb=`<button class="tile" data-a="stat" data-v="pb"><small>Prof.</small><b>${sg(profBonus(c))}</b></button>`;
  return`<div class="vt">${vHealth(v)}<div class="tiles">${val('ac','AC')}${dc||((wide==='land'||flat)?pb:'')}${(wide==='land'||flat)?'':at}${val('init','Initiative'.slice(0,(wide==='land'||flat)?4:10),sg)}${val('speed','Speed')}${(wide==='land'||flat)?'':pb}</div></div>${vSlots()}`}
-function drawWide(v,el,c,sub){const b=baseOf(v),land=wide==='land',S=v.sub||'stats',key=b==='sheet'?TWITH[S]||S:b;
+function drawWide(v,el,c,sub){const b=baseOf(v),land=wide==='land',S=v.sub||'stats',key=b==='sheet'?S:b;
  const sh=S=>vSheet({...v,sub:S,ft:null}),none=t=>`<p>${t}</p>`;let L='',R='',cls='';
  if(v.ft!=null){if(typeof v.ft==='string')v.gi=+v.ft.slice(2);else v.fi=v.ft;v.ft=null}
  if(key==='track'){L=pane('w:use',vPals(v)+vUses({...v,tab:'track',rk:v.tab==='res'?null:v.rk})+vRest()+palAdd(c));R=()=>pane('w:things',vThings(v))}
@@ -875,6 +872,9 @@ function drawWide(v,el,c,sub){const b=baseOf(v),land=wide==='land',S=v.sub||'sta
   L=land||key==='choose'?pane(k,`<div class="fix">${f}</div>`+h):pane(k,h,f);R=()=>pane('d:'+(v.sel?.n||''),vDetail(v))}
  else if(key==='atk'){L=pane('sh:atk',sh('atk'));R=()=>pane('sh:bonus',sh('bonus'))}
  else if(key==='stats'){L=pane('sh:stats',sh('stats'));R=()=>pane('sh:skills',sh('skills'));cls='wr'}
+ // Every tab of the phone is here too: the tab's own page first, and beside it what goes with it.
+ else if(key==='skills'||key==='bonus'){L=pane('sh:'+key,sh(key));R=()=>pane('sh:stats',sh('stats'))}
+ else if(key==='about'){L=pane('sh:about',sh('about'));R=()=>pane('char',vChar())}
  else if(key==='gear'){const E=c.sh.eq,ok=i=>E[i]&&!isHid('eq:'+idOf(E[i]));if(!ok(v.gi))v.gi=E.findIndex((o,i)=>o.at&&ok(i));if(!ok(v.gi))v.gi=E.findIndex((o,i)=>o.w&&ok(i));if(!ok(v.gi))v.gi=E.findIndex((o,i)=>ok(i));
   const o=E[v.gi];L=pane('sh:gear',sh('gear'));R=()=>pane('w:eq'+v.gi,o?`<h2>${esc(o.n)}</h2>${gearBody(v,o,v.gi)}`:none('Add an item, and its text shows here.'))}
  else if(key==='feat'){const F=c.sh.feat,ok=i=>F[i]&&!isHid('feat:'+idOf(F[i]));if(!ok(v.fi))v.fi=F.findIndex((f,i)=>ok(i));const f=F[v.fi];
@@ -883,10 +883,10 @@ function drawWide(v,el,c,sub){const b=baseOf(v),land=wide==='land',S=v.sub||'sta
  else if(key==='char'){L=pane('char',vChar());R=()=>pane('sh:about','<h3>About</h3>'+sh('about'))}
  else if(key==='menu'){const h=vMenu(v),i=h.indexOf('<h3>Backup');L=pane('menu',h.slice(0,i));R=()=>pane('menu2',h.slice(i))}
  // A wide window on a computer has a third pane: what is opened shows there, and until then something that goes with the tab.
- const open=sub&&sub.replace('class="pane"','class="pane sub"'),more={track:'atk',atk:'skills',stats:'bonus'}[key],three=deskOf()&&innerWidth>=1400&&more,right=three?R()+(open||pane('sh:'+more,sh(more))):open||R();
+ const open=sub&&sub.replace('class="pane"','class="pane sub"'),more={track:'atk',atk:'skills',stats:'bonus',skills:'bonus',bonus:'atk'}[key],three=deskOf()&&innerWidth>=1400&&more,right=three?R()+(open||pane('sh:'+more,sh(more))):open||R();
  const con=c.con.length?`<div class="msg cons"><span>Concentrating${conMax()>1?` ${c.con.length} of ${conMax()}`:''}</span><div>${c.con.map((x,i)=>`<button data-a="drop" data-i="${i}" aria-label="End concentration on ${esc(x.n)}"><b>${esc(x.n)}</b> <span aria-hidden="true">End</span></button>`).join('')}</div></div>`:'';
  const who=`<button class="who" data-a="menu" aria-label="Home: characters and settings"><b>${esc(c.name||label(c))}</b> ▾</button>`;
- el.innerHTML=`<nav aria-label="Tabs">${TNAV.map(([k,t])=>{const s=SUBS.some(x=>x[0]===k);return`<button data-a="tab" data-v="${s?'sheet':k}"${s?` data-s="${k}"`:''} ${key===k?'aria-current="page"':''}>${k==='choose'?pickTab():t}</button>`}).join('')}</nav>
+ el.innerHTML=`<nav aria-label="Tabs">${NAV.flatMap(x=>x[1]).map(([k,t])=>{const s=SUBS.some(x=>x[0]===k);return`<button data-a="tab" data-v="${s?'sheet':k}"${s?` data-s="${k}"`:''} ${key===k?'aria-current="page"':''}>${k==='choose'?pickTab():t}</button>`}).join('')}</nav>
   <section class="vit" aria-label="Vitals"><div class="top">${who}<span>${esc(c.name?label(c):'')}</span></div>${pane('w:vit',vVital(c,v))}</section>
   <div class="work">${con}<div class="main two ${cls}${three?' three':''}">${L}${right}</div>${unsaved?'<div class="msg con" role="alert">Changes are not being saved. Storage on this device is full or blocked.</div>':''}${undo?`<div class="msg und" role="status"><span>${esc(undo.t)}</span>${undo.keep?`<button data-a="keep">Rolled ${undo.keep}: keep slot</button>`:''}<button data-a="undo">Undo</button></div>`:''}</div>`;
  el.querySelectorAll('.pane').forEach(P=>page(v,P,0))}

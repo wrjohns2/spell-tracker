@@ -139,13 +139,13 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 .tab .msg.cons{display:flex;justify-content:flex-start}.tab .cons>div{margin:0}
 .tab .main.two>.pane:first-child{flex:1 1 0}.tab .main.two>.pane+.pane{flex:1.12 1 0}.tab .main.wr>.pane+.pane{flex:1.3 1 0}
 .tab .pane{padding-top:6px}.tab .main .fix{padding-top:2px}
-.app .scr.tab nav{grid-row:3;display:flex;border-top:2px solid var(--line);padding:0}.app .scr.tab nav button{flex:1 0 auto;min-height:50px;font-size:15px;padding-inline:3px}
+.app .scr.tab nav{grid-row:3;display:flex;border-top:2px solid var(--line);padding:0}.app .scr.tab nav button{flex:1 0 auto;min-height:50px;font-size:15px;padding-inline:3px}@media(max-width:799px){.app .scr.tab:not(.land) nav{display:grid;grid-template-columns:repeat(6,1fr)}.app .scr.tab:not(.land) nav button{min-height:44px}}
 .tab .abs{grid-template-columns:repeat(3,1fr);gap:8px 6px}
 .tab .ft>button[aria-pressed],.scr.tab .slots .nmb[data-a=gtog][aria-pressed=true]{padding-inline:8px;min-height:46px}.scr.tab .slots .nmb[data-a=gtog][aria-pressed=true]{background:var(--sel);color:var(--selt);border-radius:6px}.tab .nmb[aria-pressed=true] .att,.tab .nmb[aria-pressed=true] .bad{color:inherit}
 .tab .eqx{border:0;padding-top:4px}.tab .flow h2{margin-top:4px}
 .scr.land{grid-template:minmax(0,1fr)/88px 268px minmax(0,1fr)}
 .land .vit{grid-row:1;grid-column:2;border-bottom:0;border-right:2px solid var(--line);display:flex;flex-direction:column;min-height:0}.land .vit .top span{display:none}.land .vit .pane{min-height:0;padding:4px 12px 0}.land .vit .flow{overflow-y:auto;overflow-x:hidden}
-.land .work{grid-row:1;grid-column:3}.app .scr.land nav{grid-row:1;grid-column:1;display:grid;grid-template:repeat(9,1fr)/1fr;border:0;border-right:2px solid var(--line)}.app .scr.land nav button{min-height:0;font-size:15px}
+.land .work{grid-row:1;grid-column:3}.app .scr.land nav{grid-row:1;grid-column:1;display:grid;grid-template:repeat(12,1fr)/1fr;border:0;border-right:2px solid var(--line)}.app .scr.land nav button{min-height:0;font-size:15px}
 .land .vt{display:block}.land .vt .tiles{grid-template-columns:repeat(4,1fr);gap:5px}.land .vit .tile{min-height:50px;padding:2px 0}.land .vit .tile b{font-size:21px}
 .land .big{gap:8px}.land .big>b{font-size:40px}.land .q4 button{font-size:14px;padding:0 1px}.land .hp{padding-bottom:6px}.land .bar1{margin:3px 0 6px}
 .land .vit .sg{grid-template-columns:1fr 1fr;grid-auto-flow:dense;gap:3px 4px}.land .vit .sg>div:has(button:nth-child(3)){grid-column:1/-1}.scr.land .vit .sg button{flex:0 0 40px;min-height:36px}.land .vit .sg span{width:28px}
@@ -198,7 +198,7 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 .scr .mm{position:fixed;z-index:5;width:auto;min-width:150px;max-width:none;margin:0;padding:6px;display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:10px;background:var(--soft);box-shadow:0 8px 28px #000b}.scr .mm button{min-height:38px;padding:4px 14px;border:0;background:none;text-align:left;font-size:16px}.scr .mm button:hover,.scr .mm button:focus-visible{background:var(--sel);color:var(--selt);outline:0}.scr .mm .del{color:var(--no)}
 .mouse .scr button:not(:disabled):hover{box-shadow:inset 0 0 0 99px color-mix(in srgb,currentColor 9%,transparent)}.mouse .scr .nmb:hover,.mouse .scr .mm button:hover,.mouse .scr .mo:hover{box-shadow:none}.mouse .scr .nmb:hover b{text-decoration-color:var(--sel)}.mouse [data-h^='eq:']{cursor:grab}
 .mouse .scr .flow{scrollbar-width:auto}
-.desk .scr.land{grid-template-columns:124px 312px minmax(0,1fr)}.app.desk .scr.land nav{grid-template:repeat(9,minmax(0,68px))/1fr;align-content:start}.app.desk .scr.land nav button{font-size:17px;text-align:left;padding-left:16px}
+.desk .scr.land{grid-template-columns:124px 312px minmax(0,1fr)}.app.desk .scr.land nav{grid-template:repeat(12,minmax(0,68px))/1fr;align-content:start}.app.desk .scr.land nav button{font-size:17px;text-align:left;padding-left:16px}
 .desk .land .vit .pane{padding-inline:16px}.scr.land.tab .vit .q4:not(.pk) button{white-space:normal}.desk .land .q4 button{font-size:15px}.desk .scr.land .vit .sg button{flex-basis:46px}.desk .scr.land .vit .sg span{width:34px}.desk .scr.land .main>.pane{padding-inline:18px}
 .desk .scr.tab .main.three>.pane{flex:1 1 0}.desk .scr.tab .slots .cnt button{width:58px;font-size:14px}
 .desk #report{inset:0;height:fit-content;margin:auto;border-radius:16px;box-shadow:0 0 0 100vmax #000a}
