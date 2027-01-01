@@ -1,5 +1,6 @@
 // What changed in each version, newest first: [number, time, title, changes]. Written by gen_notes.py.
-const NOTES=[[66,1798764600,"Release notes",["Every version and what changed in it, under “Check for a new version” on Home.","Versions now have simple numbers."]],
+const NOTES=[[67,1798764585,"Update bar out of the way",["The bar for a new version is now a slim row at the top, so it no longer covers Save and other buttons.","Dismiss it with ×. “Update to the new version” on Home still has the update."]],
+[66,1798764515,"Release notes",["Every version and what changed in it, under “Check for a new version” on Home.","Versions now have simple numbers."]],
 [65,1798764067,"Less about permission",["Pasting a picture no longer mentions permission once you have allowed it."]],
 [64,1798763742,"Prepare keeps your filters",["Adding a spell no longer changes the levels you picked."]],
 [63,1798763419,"Pasting pictures fixed",["“Paste a picture” works again after an earlier picture.","Cantrips with two dice, such as Toll the Dead, are read correctly."]],

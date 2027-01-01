@@ -123,7 +123,8 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 #report #rep-y{background:#a3271f;color:#fff;margin-bottom:8px}
 #report #rep-b{margin-bottom:8px}
 #report .dif{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;max-height:46vh;overflow-y:auto;margin:0 0 12px;border-block:1px solid #2b0d1266;padding-top:8px;font-size:15px;overflow-wrap:anywhere}#report .dif h3{margin:0 0 4px;font-size:16px}#report .dif table{font-size:13px}.difb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#update{position:fixed;z-index:2;left:12px;right:12px;bottom:calc(107px + env(safe-area-inset-bottom));min-height:48px;border:0;border-radius:8px;background:#fff4ea;color:#2b0d12;font-weight:700}
+#upbar{position:fixed;z-index:2;inset:0 0 auto;display:flex;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);background:#fff4ea;color:#2b0d12}#upbar button{min-height:44px;border:0;background:none;color:inherit;font-size:15px}#update{flex:1;text-align:left;padding:0 16px}#update b{text-decoration:underline;text-underline-offset:3px;margin-left:6px}#later{width:52px;font-size:28px;line-height:1}
+#upbar:not([hidden])~.scr{top:calc(44px + env(safe-area-inset-top));padding-top:0}
 @media(max-width:380px){.sg{grid-template-columns:1fr!important}}
 /* tablet: vitals always in view, two working panes */
 .app .scr.tab>*{max-width:none;margin:0}
@@ -158,7 +159,7 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 .scr.tab .kb button,.scr.tab .kb button:last-child{flex:1 1 auto!important;font-size:13px;padding:2px 1px}
 /* safe edges, and the update button clear of the tabs */
 .app .scr.tab nav{padding-bottom:env(safe-area-inset-bottom)}.app .scr.land{padding-bottom:env(safe-area-inset-bottom)}.app .scr.land nav{padding-bottom:0}
-.scr.tab~#update{bottom:calc(62px + env(safe-area-inset-bottom))}.scr.land~#update{left:auto;right:16px;bottom:16px;padding:0 24px}
+
 .tab .dcr{flex-wrap:wrap;padding-bottom:4px}.tab .dcr>span{flex:1 1 100%;padding-bottom:0}.scr.tab .dcr .tile{flex:1 1 74px;min-height:46px}
 .tab .slots:has(>div:not(.cnt)>button:nth-child(4)){flex-wrap:wrap}.tab .slots:has(>div:not(.cnt)>button:nth-child(4))>:first-child{flex:1 1 100%!important;padding-bottom:0}
 .scr.tab:not(.land) .vt .tiles:not(:has(>:nth-child(5))){grid-template-columns:1fr 1fr}
@@ -169,7 +170,7 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 .flat .vw{display:flex;min-height:0}.flat .vw .vit{flex:1;display:flex;flex-direction:column;min-height:0}.scr.flat .vit .sg button{flex:0 0 36px;min-height:34px}.flat .vit .sg span{width:26px}.flat .vit .sg>div{gap:3px}.flat .vit .pane{padding-inline:10px;flex:1}
 .flat .work{display:flex;flex-direction:column;min-height:0}.flat .top{min-height:44px;padding-block:0}.flat .fix{padding:0 0 6px}.flat .work>.msg{padding-block:4px}
 .scr.flat .main .tb button{flex:1 1 auto;padding:2px;font-size:13.5px}.scr.flat .kb button{font-size:13px;padding:2px 3px;white-space:nowrap}
-.scr.flat~#update{left:auto;right:calc(16px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));padding:0 24px}
+
 .flat .vw .q4 button{font-size:13px;padding:0}
 .scr.flat .slots:has(>div:not(.cnt)>button:nth-child(5)){flex-wrap:wrap}.scr.flat .slots:has(>div:not(.cnt)>button:nth-child(5))>:first-child{flex:1 1 50%}
 /* filters that fold away */

@@ -35,7 +35,7 @@ function tidy(c){upgrade(c);c.freeUsed??={};c.gear??=[];for(const g of c.gear){g
 const samples=()=>[
  mk([{id:'cleric',lv:9,mod:4,sub:'Life Domain'}],{cleric:['Sacred Flame','Guidance','Light','Thaumaturgy','Guiding Bolt','Healing Word','Shield of Faith','Spiritual Weapon','Hold Person','Spirit Guardians','Dispel Magic','Banishment','Guardian of Faith','Flame Strike']},{used:[1,1,1,0,0,0,0,0,0],con:{n:'Spirit Guardians',lv:3},
   tk:{max:75,cur:52,hd:{cleric:2},use:{'Channel Divinity':1},own:[{n:'Wand charges',max:7,back:'long',used:3}],items:[{n:'Healing Potion',q:3},{n:'Holy Water',q:2}]}})].map(tidy);
-let SP=[],undo=null,checkNew=null,newer='';
+let takeNew=null;let SP=[],undo=null,checkNew=null,newer='';
 const fresh=()=>({cur:0,chars:APP?[]:samples(),lib:APP?[]:[{...HADAR}],size:'a',look:'lcd',v:5});
 let st=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY));if(APP?Array.isArray(s?.chars):s?.chars?.length)st=s}catch{}
@@ -691,7 +691,7 @@ function vMenu(v){
  <div class="act ${st.chars.length?'half':''}">${st.chars.length?'<button data-a="xport">Export</button>':''}<label class="btn" for="one">Import ${st.chars.length?'a file':'one character or added spells'}</label></div>
  ${st.chars.length?vCols():''}
  <h3>This app</h3><div class="slots"><span><b>Concentration spells at once</b><small>The 2024 rules allow 1. Set it to your table's rule.</small></span><div>${[1,2,3].map(n=>`<button data-a="cmax" data-v="${n}" aria-pressed="${n===conMax()}" aria-label="${n} at once">${n}</button>`).join('')}</div></div><div class="slots"><span><b>Keep the screen on</b><small>While the app is open. Uses more battery.</small></span><div><button data-a="awake" aria-pressed="${!!st.awake}" aria-label="Keep the screen on">${st.awake?'On':'Off'}</button></div></div>
- <div class="act"><button data-a="checkup">Check for a new version</button></div>${newer?`<p role="status">${newer}</p>`:''}${vNotes(v)}
+ <div class="act">${takeNew?'<button class="go" data-a="upgo">Update to the new version</button>':'<button data-a="checkup">Check for a new version</button>'}</div>${newer?`<p role="status">${newer}</p>`:''}${vNotes(v)}
  <p style="padding-top:8px"><small>5e Sheet, version ${NOTES[0][0]} (${esc(document.body.dataset.v||'preview')}). This work includes material from the System Reference Document 5.2 (“SRD 5.2”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd" target="_blank" rel="noopener">dndbeyond.com/srd</a>. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0/legalcode</a>. Spell text has been reformatted and the upcast figures were worked out from it. Pictures are read with <a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">Tesseract</a> (Apache License 2.0).</small></p>`}
 // A backup is a file, so everything in it is checked before it is used.
 const mine5=o=>({...(typeof o?.sc==='string'&&o.sc?{sc:o.sc.slice(0,200)}:{}),...(Number.isInteger(o?.sl)&&o.sl>=0&&o.sl<10?{sl:o.sl}:{}),...(typeof o?.of==='string'?{of:o.of.slice(0,200)}:{}),...(o?.me?{me:1}:{}),...(typeof o?.o==='string'?{o:o.o.slice(0,200)}:{})});
@@ -1084,7 +1084,7 @@ async function readShots(v,files){
   if(no.length)say(G?`${G} spell${G>1?'s':''} ready to check`:'Nothing to add',`<ul>${no.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`);else R.hidden=true}
  catch(x){if(on())say(x?.friendly||(navigator.onLine===false?'The text reader needs a connection the first time.':'The pictures could not be read.'),'<p>Nothing was changed. You can still paste the text or type it in.</p>')}
  finally{if(on())SHOT.stop()}}
-const pass={rnotes(v){v.rn=!v.rn;v.rna=0;v.rv=v.rn?[NOTES[0][0]]:[]},rnote(v,d){const n=+d.k,o=v.rv||[];v.rv=o.includes(n)?o.filter(x=>x!==n):[...o,n]},rnall(v){v.rna=1},checkup(v){const say=t=>{newer=t;if(v.tab==='menu')draw(v.id)};newer='Looking for a new version…';(checkNew?checkNew():Promise.resolve('Updates are not available here.')).then(say)},res(v,d){v.rk=null;v.rs={t:d.t,k:d.t==='own'||d.t==='item'?+d.k:d.k};v.tab='res';v.pg['res'+d.t+d.k]=0},rlask(v,d){const k=d.k+'|'+d.i;v.rk=v.rk===k?null:k},cnd(v,d){v.ci=d.i},rfold(v,d){const f=v.rf||'';v.rf=f.includes(d.k)?f.replace(d.k,''):f+d.k},hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.drop=d.v},menu(v){v.scf=null;v.tab='menu';v.pg.menu=0},pad(v,d){v.pad={k:d.v,n:''}},key(v,d){v.pad.n=String(+(v.pad.n+d.v)).slice(0,3)},padx(v){v.pad=null},padb(v){v.pad.n=v.pad.n.slice(0,-1)},
+const pass={upgo(){takeNew?.()},rnotes(v){v.rn=!v.rn;v.rna=0;v.rv=v.rn?[NOTES[0][0]]:[]},rnote(v,d){const n=+d.k,o=v.rv||[];v.rv=o.includes(n)?o.filter(x=>x!==n):[...o,n]},rnall(v){v.rna=1},checkup(v){const say=t=>{newer=t;if(v.tab==='menu')draw(v.id)};newer='Looking for a new version…';(checkNew?checkNew():Promise.resolve('Updates are not available here.')).then(say)},res(v,d){v.rk=null;v.rs={t:d.t,k:d.t==='own'||d.t==='item'?+d.k:d.k};v.tab='res';v.pg['res'+d.t+d.k]=0},rlask(v,d){const k=d.k+'|'+d.i;v.rk=v.rk===k?null:k},cnd(v,d){v.ci=d.i},rfold(v,d){const f=v.rf||'';v.rf=f.includes(d.k)?f.replace(d.k,''):f+d.k},hidden(v){v.from=v.tab;v.pg.hidden=0;v.tab='hidden'},cdrop(v,d){v.drop=d.v},menu(v){v.scf=null;v.tab='menu';v.pg.menu=0},pad(v,d){v.pad={k:d.v,n:''}},key(v,d){v.pad.n=String(+(v.pad.n+d.v)).slice(0,3)},padx(v){v.pad=null},padb(v){v.pad.n=v.pad.n.slice(0,-1)},
  cset(v,d){const D=v.draft,was=D[d.k];D[d.k]=d.v;if(d.k==='at'&&d.v==='1')D.w='1';
   if(d.k==='act'&&d.v!==was){if(d.v){const g=armorOf(D.n||'');D.acv=g?.t===d.v?g.v:{light:11,medium:14,heavy:18,shield:2,plus:1}[d.v]}
    // Another suit is already on: this one is a spare until the player says otherwise.
@@ -1441,12 +1441,15 @@ if(APP){
  navigator.storage?.persist?.().catch(()=>{});
  // Works offline. A new version waits until it is tapped, so it never changes in the middle of a game.
  // A new version is looked for on opening, on coming back to the app, every half hour, and from the menu.
- if(document.body.dataset.v)navigator.serviceWorker?.register('sw.js').then(r=>{let last=0,tries=0;
-  const ask=()=>{if(r.waiting&&navigator.serviceWorker.controller){$('update').hidden=false;$('update').onclick=()=>{let done;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!done){done=1;location.reload()}});r.waiting?.postMessage('go')}}},
+ if(document.body.dataset.v)navigator.serviceWorker?.register('sw.js').then(r=>{let last=0,tries=0,skipped=null;
+  const ask=()=>{if(r.waiting&&navigator.serviceWorker.controller){
+   // The bar is a row of its own above the page, so it covers nothing. Put away, it stays away until the app is opened again or a newer version comes; Home still offers the update.
+   const first=!takeNew;takeNew=()=>{if(V.m.draft&&/^(edit|add)$/.test(V.m.tab))return say('Save or cancel first','<p>Something is still being edited. Save or cancel it, then update.</p>');let done;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!done){done=1;location.reload()}});r.waiting?.postMessage('go')};
+   $('update').onclick=()=>takeNew();$('later').onclick=()=>{skipped=r.waiting;$('upbar').hidden=true};$('upbar').hidden=skipped===r.waiting;if(first&&V.m.tab==='menu')draw('m')}},
    watch=()=>{const w=r.installing;w?.addEventListener('statechange',()=>{ask();if(w.state==='redundant'&&!r.waiting&&tries++<8)setTimeout(()=>r.update().catch(()=>{}),15e3)})},look=()=>{if(document.visibilityState==='visible'&&Date.now()-last>5000){last=Date.now();r.update().then(ask,()=>{})}};
   ask();watch();r.addEventListener('updatefound',watch);for(const e of['visibilitychange','pageshow','focus','online'])(e==='visibilitychange'?document:window).addEventListener(e,look);setInterval(look,18e5);
   checkNew=async()=>{try{await r.update();const w=r.installing;if(w)await new Promise(f=>{const t=setTimeout(f,3e4);w.addEventListener('statechange',()=>{if(w.state!=='installing'){clearTimeout(t);f()}})});ask();
-   return r.waiting?'A new version is ready. Tap the button at the bottom to update.':w?'The new version did not finish loading. Try again on a better connection.':'You have the newest version.'}catch{return'Could not check. Try again when you are online.'}}}).catch(()=>{});
+   return r.waiting?'A new version is ready.':w?'The new version did not finish loading. Try again on a better connection.':'You have the newest version.'}catch{return'Could not check. Try again when you are online.'}}}).catch(()=>{});
 }
 fetch('beasts.json').then(r=>r.json()).then(j=>{BEASTS=j;if(SP.length)all()}).catch(()=>{});
 fetch('items.json').then(r=>r.json()).then(j=>{ITEMS=j;if(SP.length)all()}).catch(()=>{});
