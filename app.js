@@ -221,11 +221,12 @@ const spSrc=()=>{const m=new Map();for(const{c}of[...ready(),...bookRites()])m.s
 // What Spells lists with the filters that are on, and those filters in words.
 function spHits(v){const nd=!!v.kfd&&bareF(),W=wordsOf(v.qs),C=srcOn(v),ok=(x,f)=>inTime(x.s,f,v.kf,v.kfr,nd,v.kfu)&&named(x.s,W)&&(!C.length||C.some(c=>c.id===x.c.id));
  return{L:ready().filter(x=>ok(x,v.tf)),rites:!v.tf||v.tf.includes('l')?bookRites().filter(x=>ok(x,'')):[],on:hasWhat(v.tf,v.kf,v.kfr,nd,v.qs,C,v.kfu)}}
-const choosers=()=>sources().filter(c=>!c.ex||c.groups.length);
+// A magic item or feature that holds its own spells has nothing to prepare. It is only listed while one of its spells is switched off, to switch it on again.
+const fixedSrc=c=>String(c.id).startsWith('gear:'),choosers=()=>{const P=ch().prep,G=ch().gear;return sources().filter(c=>!c.ex||c.groups.length&&(!fixedSrc(c)||V.m.cc===c.id&&V.m.tab==='choose'||(G.find(g=>'gear:'+g.k===c.id)?.spells||[]).some(n=>!(P[c.id]||[]).includes(n))))};
 function chooseState(v){const cs=choosers(),c=cs.find(k=>k.id===v.cc)||cs[0];if(!c)return{};
  const bk=c.id==='wizard'&&!!v.bk1,lv=c.ex?c.groups.flatMap(g=>g.lv):[...(castAs(c).cant(c.lv)&&!bk?[0]:[]),...Array.from({length:maxSpell(c)},(_,i)=>i+1),...arcana(c)];
  // Any number of levels can be shown. Until one is picked, that is the lowest spell level.
- const low=Math.min(...(lv.some(x=>x)?lv.filter(x=>x):lv)),had=(v.cls||[]).filter(l=>lv.includes(l)),ls=v.cls&&(had.length||!v.cls.length)?lv.filter(l=>had.includes(l)):[low];
+ if(fixedSrc(c))return{c,lv,ls:lv,bk,cl:0};const low=Math.min(...(lv.some(x=>x)?lv.filter(x=>x):lv)),had=(v.cls||[]).filter(l=>lv.includes(l)),ls=v.cls&&(had.length||!v.cls.length)?lv.filter(l=>had.includes(l)):[low];
  return{c,lv,ls,bk,cl:ls[0]??low}}
 // On a phone, Spells and Prepare share one line with a search box and a Filters button. The filters are in a panel
 // that comes up from the bottom, and each one that is on shows as a tag that can be tapped away.
@@ -336,7 +337,7 @@ const head=(t,a,l)=>`<h3 class="hd"><span>${t}</span><button data-a="${a}">${l}<
 const head2=(t,B)=>`<h3 class="hd"><span>${t}</span><span class="hb">${B.map(([a,l])=>`<button data-a="${a}">${l}</button>`).join('')}</span></h3>`;
 // Class features with the player's own changes on top.
 const feats5=c=>features(c).map(f=>({...f,key:f.n,...c.tk.ovr?.[f.n]}));
-const backOf=o=>o.rc&&o.back==='dawn'?`regains ${o.rc} at dawn`:back(o.back)+(o.rc&&o.back==='long'?', '+o.rc:'');
+const backOf=o=>o.rc&&o.back==='dawn'?`regains ${o.rc} at dawn`:back(o.back)+(o.one&&o.back==='long'?', one on a short rest':'')+(o.rc&&o.back==='long'?', '+o.rc:'');
 const back=b=>b==='all'||b==='short'?'short rest':b===1?'one per short rest':b==='level'?'level up':b==='dawn'?'dawn':b===''?'rests don’t refill it':'long rest';
 // Takes back the last digit typed.
 const bkspBtn=(a,n)=>`<button class="bksp" data-a="${a}" aria-label="Delete the last digit" ${n?'':'disabled'}><svg viewBox="0 0 28 20" width="28" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9l-8-8zM13 7l6 6M19 7l-6 6"/></svg></button>`;
@@ -819,7 +820,7 @@ const vSettings=v=>`${vCols()}
  <div class="act">${takeNew?'<button class="go" data-a="upgo">Update to the new version</button>':'<button data-a="checkup">Check for a new version</button>'}</div>${newer?`<p role="status">${newer}</p>`:''}${vNotes(v)}
  <p style="padding-top:8px"><small>5e Sheet, version ${NOTES[0][0]} (${esc(document.body.dataset.v||'preview')}). This work includes material from the System Reference Document 5.2 (“SRD 5.2”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd" target="_blank" rel="noopener">dndbeyond.com/srd</a>. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0/legalcode</a>. Spell text has been reformatted and the upcast figures were worked out from it. Pictures are read with <a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">Tesseract</a> (Apache License 2.0).</small></p>`;
 // A backup is a file, so everything in it is checked before it is used.
-const mine5=o=>({...(o?.bl?{bl:1}:{}),...(typeof o?.sc==='string'&&o.sc?{sc:o.sc.slice(0,200)}:{}),...(Number.isInteger(o?.sl)&&o.sl>=0&&o.sl<10?{sl:o.sl}:{}),...(typeof o?.of==='string'?{of:o.of.slice(0,200)}:{}),...(o?.me?{me:1}:{}),...(typeof o?.o==='string'?{o:o.o.slice(0,200)}:{})});
+const mine5=o=>({...(o?.bl?{bl:1}:{}),...(o?.one?{one:1}:{}),...(typeof o?.sc==='string'&&o.sc?{sc:o.sc.slice(0,200)}:{}),...(Number.isInteger(o?.sl)&&o.sl>=0&&o.sl<10?{sl:o.sl}:{}),...(typeof o?.of==='string'?{of:o.of.slice(0,200)}:{}),...(o?.me?{me:1}:{}),...(typeof o?.o==='string'?{o:o.o.slice(0,200)}:{})});
 function cleanSheet(x){
  const s=blankSheet();if(!x||typeof x!=='object')return s;const T=(v,n=300)=>typeof v==='string'?v.slice(0,n):'',N=v=>Number.isFinite(+v)?Math.max(-9999,Math.min(1e7,+v)):0,L=v=>(Array.isArray(v)?v:[]).slice(0,400),nums=o=>Object.fromEntries(Object.entries(o&&typeof o==='object'?o:{}).slice(0,80).map(([k,v])=>[k,N(v)]));
  for(const k of['score','prof','val','coin'])s[k]=nums(x[k]);if(Number.isFinite(x.acg))s.acg=N(x.acg);if(Array.isArray(x.svg))s.svg=L(x.svg).filter(n=>typeof n==='string').map(n=>T(n));if(x.at&&typeof x.at==='object')s.at={abil:nums(x.at.abil),prof:nums(x.at.prof),pb:N(x.at.pb)};
@@ -947,7 +948,7 @@ function srcSpell(e,K){const d=e.d,T=x=>x.replace(/\n+/g,' '),s={n:e.n,own:1,l:d
 const srcBk=e=>(e.t+(e.pg?', p. '+e.pg:'')).slice(0,90);
 // What the chosen books would bring: new ones, blank ones here that get their text, and ones that are here already.
 function srcPlan(o){const P={add:[],fill:[],have:[],free:0,rep:0},seen=new Set(),low=s=>s.toLowerCase(),key=e=>e.k+'|'+low(e.n)+(e.k==='sub'?'|'+e.d.cls:''),H={};for(const k of Object.keys(KINDT))H[k]=new Map(entries(k).map(e=>[sameN(e.n),e]));
- const fs=new Map(SRDS.map(s=>[sameN(s.n),s]));for(const e of o.R.E.filter(e=>o.on.includes(e.code)).sort((a,b)=>a.old-b.old||a.rep-b.rep)){if(e.rep&&!o.rep){P.rep++;continue}if(e.pl&&!o.pl)continue;const q=key(e);if(seen.has(q))continue;seen.add(q);
+ const fs=new Map(SRDS.map(s=>[sameN(s.n),s]));const bare=e=>{const s=e.k==='spell'&&findSpell(e.n,st.lib);return!!s&&noText(s)};for(const e of o.R.E.filter(e=>o.on.includes(e.code)||bare(e)).sort((a,b)=>a.old-b.old||a.rep-b.rep)){if(e.rep&&!o.rep&&!bare(e)){P.rep++;continue}if(e.pl&&!o.pl)continue;const q=key(e);if(seen.has(q))continue;seen.add(q);
   if(e.k==='spell'){const own=findSpell(e.n,st.lib);if(!own&&(e.free&&fs.has(sameN(e.free))||findSpell(e.n,SRDS))){P.free++;continue}if(own)(srdOf(own.n)&&!noText(own)?P.free++:noText(own)?P.fill.push([e,own]):P.have.push([e,own]));else P.add.push(e);continue}
   const h=H[e.k].get(sameN(e.n));if(!h&&!(e.k==='feat'&&/^magic initiate$/i.test(e.n)))P.add.push(e);else if(!h?.own)P.free++;else(h.nd?P.fill:P.have).push([e,h])}return P}
 function srcAdd(v){const o=v.sf2,cs=o.cs&&addedN()>0,P=asClean(cs,()=>srcPlan(o)),K=new Set([...otherNames(),...P.add.filter(e=>e.k==='class').map(e=>e.n.toLowerCase())]),D=blankDb(),L={add:0,fill:0,book:0,took:0,src:1,diff:[]},let0=x=>String(x||'').replace(/<[^>]*>/g,'').toLowerCase().replace(/\bgm\b/g,'dm').replace(/[^a-z0-9]/g,'');
@@ -959,7 +960,9 @@ function srcAdd(v){const o=v.sf2,cs=o.cs&&addedN()>0,P=asClean(cs,()=>srcPlan(o)
  mark('Entries imported.');const back=cs?wipe():null;st.lib.push(...S);L.add=S.length;const who=(s,q)=>({...q,n:s.n,...(s.nm?{nm:s.nm}:{}),c:[...new Set([...s.c,...q.c])],...(s.oc||q.oc?{oc:[...new Set([...(s.oc||[]),...(q.oc||[])])]}:{}),...(s.sb?{sb:s.sb}:{})});
  for(const[s,q]of F){st.lib[st.lib.indexOf(s)]=who(s,q);L.fill++}
  for(const[s,q]of W){if(let0(s.x+s.up)===let0(q.x+q.up)){if(!s.bk){s.bk=q.bk;L.book++}addWho(s,[...q.c,...(q.oc||[])],K)}else L.diff.push(cleanSpell(who(s,q)))}
- const T=joinDb(D)+(back?back():'');classMl(o.R);for(const c of st.chars)if(c.b)apply(c);const bare=S.filter(noCls).length;Object.assign(v,{sf2:null,tab:'db',dk:'',de:null,dq:'',dflt:'',dbk:'',hist:[{tab:'menu'}],top:1});
+ const T=joinDb(D)+(back?back():'');
+ // A spell here that still has no text gets it from any of the files, also from a book that was not ticked or an older version.
+ st.lib.forEach((s,i)=>{if(!noText(s))return;const e=o.R.E.filter(e=>e.k==='spell'&&sameN(e.n)===sameN(s.n)).sort((a,b)=>a.old-b.old)[0],q=e&&srcSpell(e,K);if(q&&!noText(q)){st.lib[i]=who(s,q);L.fill++}});classMl(o.R);for(const c of st.chars)if(c.b)apply(c);const bare=S.filter(noCls).length;Object.assign(v,{sf2:null,tab:'db',dk:'',de:null,dq:'',dflt:'',dbk:'',hist:[{tab:'menu'}],top:1});
  sayLib('Import finished',L,T+(bare?`<p><b>${plur(bare,'spell')} ${bare>1?'have':'has'} no class yet</b>, because these files do not say who can use them. They show in the Database, but not on Prepare.</p>${o.R.look?'<p>To see them, open Spells in the Database and choose “No class yet” in the class menu. You can give them a class there.</p>':`<p>Two ways to add the classes:</p><ul><li>Import the file “sources.json” from the same place as the spell files.</li><li>In Database, tap “Spells of a class” and paste that class’s page from D&amp;D Beyond.</li></ul>`}`:''))}
 const cleanAdd=v=>askClean(()=>{srcAdd(v);all()});
 function pgSrc(v){const o=v.sf2;if(!o)return{t:'Import',back:1,h:'<p>Choose the file again.</p>'};const was=addedN(),P=asClean(o.cs&&was,()=>srcPlan(o)),R=o.R,n=P.add.length+P.fill.length,S=R.E.filter(e=>e.k==='spell').length,box=(y,l,f)=>btn(`<i>${y?'✓':''}</i>`,f,'bx',`role="checkbox" aria-checked="${y}" aria-label="${esc(l)}"`),all=(L,y)=>{const C=L.map(b=>b.c);o.on=o.on.filter(c=>!C.includes(c));if(y)o.on.push(...C)};
@@ -1053,13 +1056,13 @@ const subAt=(b,c)=>b.lv.find(l=>l.c===c&&l.ch.sub)?.ch.sub||'';
 const subLv=k=>cinfo(k).sl||3;
 // Features a level brings, with the placeholders taken out and the subclass's own put in.
 const gains=(b,i)=>{const k=b.lv[i].c;if(!k)return[];const n=clvAt(b,i),I=cinfo(k),s=subList(k).find(s=>s.n===subAt(b,k));
- return[...I.f.filter(f=>f[0]===n&&!/ Subclass$|^Ability Score Improvement$|^Epic Boon$/.test(f[1])).map(f=>({n:f[1],x:f[2],g:I.n})),...(s&&n>=subLv(k)?s.f.filter(f=>f[0]===n).map(f=>({n:f[1],x:f[2],g:s.n})):[])]};
+ return[...I.f.filter(f=>f[0]===n&&!/ Subclass$|^Ability Score Improvement$|^Epic Boon$/.test(f[1])).map(f=>({n:f[1],x:f[2],g:I.n})),...(s&&n>=subLv(k)?s.f.filter(f=>Math.max(f[0],subLv(k))===n).map(f=>({n:f[1],x:f[2],g:s.n})):[])]};
 const APPSUB={'Draconic Sorcery':'Draconic','Fiend Patron':'Fiend'};
 const scores=(b,upto=99)=>{const o={};for(const a of ABIL)o[a]=(+b.base[a]||10)+(b.bp[a]||0)+(b.xs?.[a]||0);
  b.lv.slice(0,upto).forEach(l=>{const c=l.ch;if(!c.feat)return;if(c.feat==='Ability Score Improvement'){for(const a of c.asi||[])if(a)o[a]=Math.min(20,o[a]+1)}else{const f=fto(c.feat);if(f&&incOf(f)&&c.inc)o[c.inc]=Math.min(f.k==='Epic Boon'?30:20,o[c.inc]+1)}});return o};
 const mm=n=>fromScore(n);
 const hpMax=b=>{const con=mm(scores(b).Constitution);return b.lv.reduce((t,l,i)=>{const d=cinfo(l.c).hd;return t+Math.max(1,(i?l.hp==='avg'?d/2+1:+l.hp||0:d)+con)+(b.sp==='Dwarf'?1:0)+(subAt(b,l.c)==='Draconic Sorcery'&&clvAt(b,i)>=3?(clvAt(b,i)===3?3:1):0)},b.hx||0)};
-const planSkills=b=>new Set([...(bgo(b.bg)?.sk||[]),...b.sk,...(b.ssk?[b.ssk]:[]),...(b.sft==='Skilled'?b.ssf||[]:[]),...(bgFt(b)==='Skilled'?b.bsf||[]:[]),...spcAsk(spc(b.sp)).has,...(b.sks||[]),...b.lv.flatMap(l=>[...(l.ch.psk||[]),...(l.ch.feat==='Skilled'?l.ch.skf||[]:[])])].filter(Boolean));
+const planSkills=b=>new Set([...(bgo(b.bg)?.sk||[]),...b.sk,...(b.ssk?[b.ssk]:[]),...(b.sft==='Skilled'?b.ssf||[]:[]),...(bgFt(b)==='Skilled'?b.bsf||[]:[]),...spcAsk(spc(b.sp)).has,...(b.sks||[]),...[...new Set(b.lv.map(l=>l.c))].flatMap(k=>subSkills(ownGains(b,k),k).has),...b.lv.flatMap(l=>[...(l.ch.psk||[]),...(l.ch.feat==='Skilled'?l.ch.skf||[]:[])])].filter(Boolean));
 // Every pick of one kind on the whole list of levels, such as the invocations.
 const had=(b,k)=>b.lv.flatMap(l=>l.ch[k]||[]).filter(Boolean);
 const INVN=[1,3,3,3,5,5,6,6,7,7,7,8,8,8,9,9,9,10,10,10],MAST={barbarian:{1:2,4:1,10:1},fighter:{1:3,4:1,10:1,16:1},paladin:{1:2},ranger:{1:2},rogue:{1:2}};
@@ -1083,7 +1086,7 @@ function picks(b,i){const l=b.lv[i],k=l.c,c=l.ch,o=[];if(!k||l.pdf)return o;cons
  if(F.some(f=>/^Fighting Style/.test(f))||gains(b,i).some(g=>g.n==='Additional Fighting Style'))add('fs','Fighting Style',c.fs,c.fs);
  const many=(id,t,q)=>add(id,t,Array.from({length:q},(_,j)=>c[id]?.[j]).every(Boolean),(c[id]||[]).filter(Boolean).join(', ')),G=gains(b,i).map(g=>g.n);
  if(c.feat==='Skilled')many('skf','Three skills from Skilled',3);
- if(G.includes('Primal Knowledge'))many('psk','Primal Knowledge, one skill',1);if(G.includes('Bonus Proficiencies')&&c.sub==='College of Lore')many('psk','Bonus Proficiencies, three skills',3);
+ if(G.includes('Primal Knowledge'))many('psk','Primal Knowledge, one skill',1);if(G.includes('Bonus Proficiencies')&&c.sub==='College of Lore')many('psk','Bonus Proficiencies, three skills',3);{const a=askAt(b,i);if(a.n)many('psk',`${plur(a.n,'skill')} from ${subAt(b,k)}`,a.n)}
  if(F.some(f=>/^(Scholar|Deft Explorer)$/.test(f)))add('ex1','Expertise, one skill',c.ex?.[0],c.ex?.[0]);
  if(k==='warlock'){const q=INVN[n-1]-(INVN[n-2]||0);if(q)many('inv',`Eldritch Invocations, ${q}`,q)}
  if(MAST[k]?.[n])many('wm',`Weapon Mastery, ${plur(MAST[k][n],'weapon')}`,MAST[k][n]);
@@ -1097,18 +1100,61 @@ const clsSay=b=>{const m=new Map();for(const l of b.lv)if(l.c)m.set(l.c,(m.get(l
 const needs13=k=>{const p=cinfo(k).pri||'';return p.includes(' or ')?[p.split(' or ')]:p.split(' and ').filter(Boolean).map(a=>[a])};
 const short13=(b,k)=>{const s=scores(b);return[...new Set([k,...b.lv.map(l=>l.c)])].filter(Boolean).flatMap(x=>needs13(x).filter(g=>!g.some(a=>s[a]>=13)).map(g=>g.map(AB3).join(' or ')+' 13'))};
 
+// How many uses a feature of an added class or subclass has at this level of the class: dice in a pool, a table, or a number of times.
+function usesNow(x,lv){const t=String(x||'').replace(/[*_]/g,'').replace(/’/g,"'"),W={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10},N=w=>W[String(w).toLowerCase()]??(+w||0);
+ const R=/regains?[^.]{0,20}\ball\b[^.]*?\b(short or (?:a )?long|short|long) rest/i.exec(t)||/regains?[^.]{0,40}\b(?:expended|spent)\b[^.]*?\b(short or (?:a )?long|short|long) rest/i.exec(t),back=()=>R&&/^short/i.test(R[1])?'short':'long';let m;
+ const rows=[...t.matchAll(/^(\d+)(?:st|nd|rd|th)?\s*\|\s*(?:d\d+\s*\|\s*(\d+)|(\d+)\s*\|\s*d\d+|(\d+)d\d+)\s*$/gim)].map(r=>[+r[1],+(r[2]||r[3]||r[4])]);
+ const die=/\b(Superiority|Psionic Energy|[A-Z]\w+) Di(?:c|)e\b/.exec(t),nm=die&&/Superiority|Psionic Energy/.test(die[1])?die[1]+' Dice':'';
+ if(R&&/\bdi(?:c|)e\b/i.test(t)){let q=0;
+  if(rows.length)for(const[l,n]of rows)if(l<=lv)q=n;
+  if(!q&&(m=/\b(?:number of (?:dice|d\d+s?)[^.]{0,30}?equal(?:s| to)|pool of d\d+s?[^.]{0,20}equal to)\s+(?:(\d+|one) (?:plus|\+) )?(half |twice |two times )?your \w+ level/i.exec(t)))q=(m[1]?N(m[1]):0)+(/half/i.test(m[2]||'')?Math.floor(lv/2):m[2]?2*lv:lv);
+  if(!q&&(m=/\b(?:pool of|have|has) (\w+) (?:d\d+s?\b|[A-Z][\w ]{2,20} Dic?e\b)/.exec(t))&&(q=N(m[1])))for(const a of t.matchAll(/\b(?:levels? )?(\d+)(?:st|nd|rd|th)?(?: level)? \((\w+) dice/gi))if(+a[1]<=lv)q=Math.max(q,N(a[2]));
+  if(q)return{n:nm,q:String(q),back:back(),...(back()==='long'&&/regain one\b[^.]*\bshort rest/i.test(t)?{one:1}:{})}}
+ if(m=/\brolls? (one|two|three|four) d20s? and record\b/i.exec(t))return{n:'',q:String(N(m[1])),back:'long'};
+ if(m=/equal to twice your (\w+) modifier/i.exec(t))return{n:'',q:`${m[1].toLowerCase()} * 2`,back:back()};
+ const S=t.split(/(?<=[.!?])\s+|\n+/).filter(s=>!/\bonce (?:per|on each of your|each) turn/i.test(s)),again=S.filter(s=>/\b(?:short|long) rest/i.test(s)).join(' ');
+ const u=/\brest/i.test(again)?SHOT.usesIn(S.join(' ').replace(/\btwice (?=your|the|its|as)/gi,'double ')):null;return u&&{n:'',...u}}
+// What the features of an added subclass bring besides text. S is the entry, L its features so far, k the class.
+const sents=t=>String(t||'').replace(/[*_]/g,'').replace(/’/g,"'").split(/(?<=[.;!?])\s+|\n+/).filter(s=>s&&!/\|/.test(s)),subOwn=(b,k)=>dbm().sub.find(s=>s.cls===k&&s.n===subAt(b,k));
+function subSpells(L){const T=L.filter(f=>!/^Spellcasting$/i.test(f.n)),R={fx:[],any:0,ab:''};
+ for(const f of T){const S=sents(f.x).filter(s=>!/\bdispel(?:s|led)?\b(?! magic)|\b(?:after|when(?:ever)?|if) you cast\b|under the effect|\bthe effects? of\b|\bon an? \d/i.test(s)).map(s=>s.replace(/^while [^,.]*,\s*/i,'')),g=givesOf(S.join(' '),allNames(),()=>1),u=usesNow(f.x,1);if(g.ab&&!R.ab)R.ab=g.ab;for(const e of g.fx)if(!R.fx.some(x=>x[0]===e[0]))R.fx.push([e[0],1,u?.q==='1'?1:0]);
+  if(S.some(s=>!/^if you already/i.test(s)&&/\b(?:learn|know|gain)\b[^.]*\bcantrips?\b[^.]*\bchoice\b|\bability to cast a cantrip\b/i.test(s)))R.any=1}
+ return R}
+// Skills, saving throws and training that come with it: has, n to choose out of L, ex when they are Expertise too.
+function subSkills(L,k){const R={has:[],n:0,L:[],ex:0,sv:[]},all=Object.keys(SKILL),W={two:2,three:3,four:4};
+ for(const s of L.flatMap(f=>sents(f.x))){if(/^if you already|with which you have|^(?:a|the) creature|^when(?:ever)? you (?:make|attack|cast)|in its possession/i.test(s))continue;let m;
+  if(m=/\bproficiency in (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throws/i.exec(s)){if(!R.sv.includes(m[1]))R.sv.push(m[1]);continue}
+  if(/\bhave expertise in (?:those|these|both)\b/i.test(s)){R.ex=1;continue}if(!/\b(?:gain|have|learn)\b[^.]*proficien/i.test(s)||!/\bskills?\b/i.test(s))continue;
+  const N=all.filter(a=>new RegExp('\\b'+a+'\\b').test(s)),cs=/available to/i.test(s)?cinfo(k).sk||[]:[];
+  if(/\bif you (?:already )?have it\b/i.test(s)&&N.length)R.has.push(...N.filter(a=>!R.has.includes(a)));
+  else if(/your choice/i.test(s)){const q=/\b(two|three|four)\b[^.]*\bskills?\b/i.exec(s);R.n+=q?W[q[1].toLowerCase()]:1;R.L=[...new Set([...R.L,...N,...cs])]}else R.has.push(...N.filter(a=>!R.has.includes(a)))}
+ return R}
+const trainS=L=>L.flatMap(f=>sents(f.x)).filter(s=>/\b(?:gains?|have)\b[^.]*proficiency with\b/i.test(s)&&!/^if you already|with which you have|^when(?:ever)? you (?:attack|hit)/i.test(s));
+const trains=(L,w)=>trainS(L).some(s=>{const t=s.toLowerCase(),z=new RegExp('\\b'+w.k+'\\b[^,.;]*\\bweapons?\\b','i').exec(s);if(new RegExp('\\b'+w.n.toLowerCase()+'s?\\b').test(t))return true;if(!z)return false;const q=/weapons? that (have|don't have|lack) the ([^.]*?) propert/i.exec(s),has=q&&q[2].split(/,|\bor\b|\band\b/).some(p=>p.trim()&&w.p.includes(p.trim()));return!(/\branged\b/i.test(z[0])&&!w.r||/\bmelee\b/i.test(z[0])&&w.r)&&(!q||(q[1]==='have')===!!has)});
+// The same for the lines on the sheet: armor, weapons and tools.
+function trainT(L){const R={Armor:[],Weapons:[],Tools:[]},put=(k,t)=>{if(t&&!R[k].includes(t))R[k].push(t)};
+ for(const s of trainS(L))for(let p of (/proficiency with (.*?)(?:, and you (?!have)[^.]*)?[.;]?$/i.exec(s)?.[1]||'').replace(/^(?:your choice of )/i,'').split(/,\s*(?:and\s+)?|\s+and\s+(?:the\s+)?/i)){p=p.replace(/^(?:the|all)\s+/i,'').replace(/\s+if you don't.*$/i,'').trim();if(/^(?:them|these|it|you)\b|proficiency/i.test(p))continue;const P=p.charAt(0).toUpperCase()+p.slice(1);
+  if(/\b(?:light|medium|heavy)\b.*armor|\bshields?\b/i.test(p))put('Armor',P);else if(/weapon/i.test(p))put('Weapons',P);else if(/tools|supplies|kit|gaming set|instrument|utensils/i.test(p))put('Tools',P)}
+ return R}
+// The features of an added subclass that a plan has, and those of an added class.
+const ownGains=(b,k,to=b.lv.length-1)=>{const S=subOwn(b,k);return S?b.lv.slice(0,to+1).flatMap((l,i)=>l.c===k&&!l.pdf?gains(b,i).filter(g=>g.g===S.n).map(g=>({...g,i})):[]):[]};
+function askAt(b,i){const k=b.lv[i].c;return subSkills(ownGains(b,k,i).filter(g=>g.i===i),k)}
+// Counters on Track for uses that added classes, subclasses, species and feats name in their text. Hidden, renamed or changed ones stay the player's.
+function blCounts(c,G,lvOf,rest){const b=c.b,O=c.tk.own,mine=O.filter(o=>!o.bl||o.me),was=new Map(O.filter(o=>o.bl&&!o.me).map(o=>[o.n,o])),N=[],put=(n,u)=>{if(!u||N.some(o=>o.n===n)||mine.some(o=>sameN(o.o||o.n)===sameN(n))||c.hid.includes('own:'+n))return;const m=usesOf(u.q,c);if(!m&&m!==0)return;N.push({n,max:Math.max(1,m),f:/^\d+$/.test(u.q)?'':u.q,back:u.back,...(u.one?{one:1}:{}),used:Math.min(Math.max(1,m),was.get(n)?.used||0),bl:1})};
+ for(const g of G){let u=usesNow(g.x,lvOf(g));if(!u)continue;const up=G.find(h=>h!==g&&new RegExp('\\broll (two|three|four|five) d20s? for your '+g.n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' feature','i').test(h.x));if(up)u={...u,q:String({two:2,three:3,four:4,five:5}[/\broll (\w+) d20/i.exec(up.x)[1].toLowerCase()])};if(u.q==='1'&&rest.has(g.n))continue;put((u.n||g.n).slice(0,60),u)}
+ return[...mine,...N]}
 // What the plan put on the sheet last time goes, what it puts there now comes, and anything else on the list is the player's own.
 const swapIn=(L,was,now)=>{const W=new Set(was||[]);return[...new Set([...(L||[]).filter(x=>!W.has(x)||now.includes(x)),...now.filter(x=>!W.has(x)||(L||[]).includes(x))])]};
 const alwOf=(t,lv)=>String(t||'').split('\n').flatMap(t=>{const m=/^\s*(\d+)\s*:\s*(.*)$/.exec(t);return m&&lv>=+m[1]?m[2].split(',').map(x=>x.trim()).filter(Boolean):[]});
 const wpnOf=n=>{const t=String(n).toLowerCase();return WPN.filter(w=>new RegExp('\\b'+w.n.toLowerCase()+'s?\\b').test(t)).sort((a,b)=>b.n.length-a.n.length)[0]};
 // Weapons a class is trained with, read from its own words: all of a kind, or only those with a property.
-const skilled=(b,w)=>[...new Set(b.lv.map(l=>l.c))].some(k=>{const t=cinfo(k).wp||'',q=/Martial weapons that have the (.*?) propert/.exec(t);return t.toLowerCase().includes(w.n.toLowerCase())||new RegExp(w.k).test(t)&&(w.k==='Simple'||!q||q[1].split(' or ').some(p=>w.p.includes(p)))});
+const skilled=(b,w)=>[...new Set(b.lv.map(l=>l.c))].some(k=>{if(trains(ownGains(b,k),w))return true;const t=cinfo(k).wp||'',q=/Martial weapons that have the (.*?) propert/.exec(t);return t.toLowerCase().includes(w.n.toLowerCase())||new RegExp(w.k).test(t)&&(w.k==='Simple'||!q||q[1].split(' or ').some(p=>w.p.includes(p)))});
 function weaponRow(c,n){const b=c.b||{lv:c.classes.map(k=>({c:k.key||k.id,ch:{}}))},w=WPN.find(w=>w.n===n);if(!w)return;const s=c.abil.Strength||0,d=c.abil.Dexterity||0,monk=b.lv.some(l=>l.c==='monk')&&!w.r&&(w.k==='Simple'||/Light/.test(w.p)),m=w.r?d:/Finesse/.test(w.p)||monk?Math.max(s,d):s,h=m+(skilled(b,w)?profBonus(c):0)+(w.r&&b.lv.some(l=>l.ch.fs==='Archery')?2:0),[q,t]=w.d.split(' ');
  return{n:w.n,hit:sg(h),dmg:`${/d/.test(q)?q+(m?sg(m):''):Math.max(0,+q+m)} ${t}`,x:[w.p,had(b,'wm').includes(w.n)?'Mastery: '+w.m:''].filter(Boolean).join('. '),bl:1}}
 const TOOLS={rogue:'Thieves’ Tools',druid:'Herbalism Kit',bard:'Three musical instruments',monk:'One artisan’s tool or musical instrument'},monkStep=n=>n<2?0:n<6?10:n<10?15:n<14?20:n<18?25:30;
 // Writes the plan onto the sheet. Spent slots, notes, gear and prepared spells stay, and so does what the player changed or deleted by hand.
 function apply(c){const b=c.b,old=ownHp(c),sc=scores(b),L=new Map(),hid=k=>c.hid.includes(k);b.lv.forEach((l,i)=>{if(!l.c)return;const o=L.get(l.c)||{k:l.c,n:0,mm:[]};o.n++;if(l.ch.land)o.land=l.ch.land;o.mm.push(...(l.ch.mm||[]).filter(Boolean));L.set(l.c,o)});
- const was=new Map(c.classes.map(k=>[k.key||k.id,k])),free=['custom1','custom2','custom3'].filter(x=>!c.classes.some(k=>k.id===x&&L.has(k.key||k.id)));
+ const pa0=clone(b.pa||{}),was=new Map(c.classes.map(k=>[k.key||k.id,k])),free=['custom1','custom2','custom3'].filter(x=>!c.classes.some(k=>k.id===x&&L.has(k.key||k.id)));
  c.classes=[...L.values()].map(o=>{const I=cinfo(o.k),s=subAt(b,o.k),app=CLASSES[o.k]?.subs||{},a=o.land?'Land, '+o.land:Object.hasOwn(app,APPSUB[s]||s)?APPSUB[s]||s:'',S=dbm().sub.find(x=>x.cls===o.k&&x.n===s),w=was.get(o.k)||{},id=I.own?w.id||free.shift():o.k;if(!id)return null;
   const same=(w.subn||w.sub||'')===(a||s),k={...w,id,key:o.k,lv:o.n,sub:a};delete k.subn;if(!same)for(const x of['later','cast','cl','ca'])if(!I.own)delete k[x];if(s&&!a)k.subn=s;
   const A=alwOf(S?.alw,o.n);k.alw=swapIn(k.alw,b.pa?.[o.k],A);if(!k.alw.length)delete k.alw;(b.pa??={})[o.k]=A;if(S?.cast&&canCast({id}))Object.assign(k,{cast:1,cl:S.cl||'wizard',ca:S.ca||'Intelligence'});
@@ -1117,15 +1163,19 @@ function apply(c){const b=c.b,old=ownHp(c),sc=scores(b),L=new Map(),hid=k=>c.hid
  for(const k of c.classes)c.prep[k.id]??=[];
  for(const a of ABIL){c.sh.score[a]=sc[a];c.abil[a]=mm(sc[a])}
  for(const k of b.px||[])delete c.sh.prof[k];const P=c.sh.prof,px=new Set(),put=(k,v)=>{if(!P[k])px.add(k);P[k]=Math.max(P[k]||0,v)};
- if(!b.lv[0].pdf)for(const a of cinfo(b.lv[0].c).save)put('save:'+a,1);for(const s of planSkills(b))put('skill:'+s,1);for(const s of had(b,'ex'))put('skill:'+s,2);b.px=[...px];for(const[k,v]of Object.entries(b.po||{}))if(v)P[k]=v;else delete P[k];
+ if(!b.lv[0].pdf)for(const a of cinfo(b.lv[0].c).save)put('save:'+a,1);for(const s of planSkills(b))put('skill:'+s,1);for(const s of had(b,'ex'))put('skill:'+s,2);for(const k of L.keys()){const g=ownGains(b,k),q=subSkills(g,k);for(const a of q.sv)put('save:'+a,1);if(q.ex)b.lv.forEach((l,i)=>{if(l.c===k&&askAt(b,i).ex)for(const s of(l.ch.psk||[]).filter(Boolean))put('skill:'+s,2)})}b.px=[...px];for(const[k,v]of Object.entries(b.po||{}))if(v)P[k]=v;else delete P[k];
  const S=spc(b.sp);if(b.sp){const nm=b.psp===b.sp?c.species.nm:'';c.species=SPECIES[b.sp]?{id:b.sp,lin:b.lin||Object.keys(SPECIES[b.sp].lins||{})[0]||'',ab:b.sab,...(nm?{nm}:{})}:{id:'Other species',lin:'',ab:'Charisma',nm:nm||b.sp};if(b.lin==='High Elf'&&!c.prep.species?.length)c.prep.species=['Prestidigitation'];
   const V=c.sh.val,n=(S?.speed||30)+(b.lin==='Wood Elf'?5:0);if(n!==b.pspd){V.speed=(V.speed??30)+n-(b.pspd??V.speed??30);b.pspd=n}if(b.psp!==b.sp)delete b.psf;if(S&&b.psp!==b.sp)c.sh.about.size=S.size.split(' ')[0];b.psp=b.sp}
  if(b.bg&&b.pbg!==b.bg)c.sh.about.background=b.pbg=b.bg;
- const first=cinfo(b.lv[0].c),T=b.lv[0].pdf?{}:{Armor:first.ar==='None'?'':first.ar,Weapons:first.wp,Tools:b.tool??([bgo(b.bg)?.tool,TOOLS[b.lv[0].c]].filter(Boolean).join(', ')),Languages:b.lang};for(const[k,x]of Object.entries(T))if((c.sh.text[k]||'')===(b.pt?.[k]||'')){if(x)c.sh.text[k]=x;else delete c.sh.text[k];(b.pt??={})[k]=x||''}
+ const first=cinfo(b.lv[0].c),T=b.lv[0].pdf?{}:{Armor:first.ar==='None'?'':first.ar,Weapons:first.wp,Tools:b.tool??([bgo(b.bg)?.tool,TOOLS[b.lv[0].c]].filter(Boolean).join(', ')),Languages:b.lang};for(const k of L.keys())for(const[t,A]of Object.entries(trainT(ownGains(b,k)))){const now=String(T[t]||'');T[t]=[now,...A.filter(a=>!now.toLowerCase().split(/,\s*(?:and\s+)?|\s+and\s+/).includes(a.toLowerCase()))].filter(Boolean).join(', ')}for(const[k,x]of Object.entries(T))if((c.sh.text[k]||'')===(b.pt?.[k]||'')){if(x)c.sh.text[k]=x;else delete c.sh.text[k];(b.pt??={})[k]=x||''}
  const all=[...(bgFt(b)?[[bgFt(b)]]:[]),...(b.sft?[[b.sft]]:[]),...b.lv.flatMap(l=>[l.ch.feat,l.ch.fs].filter(Boolean).map(f=>[f]))].filter(f=>f[0]!=='Ability Score Improvement'),G=b.lv.flatMap((l,i)=>l.pdf?[]:gains(b,i).map(g=>({...g,c:l.c})));
+ // Spells in the features of added subclasses: always prepared for a class that casts, an own source for one that does not.
+ const SP1=new Map(),SN=new Set();for(const k of c.classes){const q=k.key||k.id,E=subOwn(b,q);if(!E)continue;const s=subSpells(G.filter(g=>g.c===q&&g.g===E.n)),cast=!!castAs(k).prep,names=s.fx.map(e=>e[0]);if(cast){const A=[...new Set([...(b.pa?.[q]||[]),...names])];k.alw=swapIn(was.get(q)?.alw,pa0[q],A);if(!k.alw.length)delete k.alw;(b.pa??={})[q]=A}else for(const n of alwOf(E.alw,k.lv))if(!names.some(x=>sameN(x)===sameN(n)))s.fx.push([findSpell(n,[...st.lib,...SP])?.n||n,1,0]);
+  if(!cast)for(const e of s.fx)if(e[2])for(const g of G)if(g.g===E.n&&g.x.toLowerCase().includes(e[0].toLowerCase()))SN.add(g.n);const fx=cast?[]:s.fx;if(fx.length||s.any)SP1.set(E.n,{fx,any:s.any,ab:s.ab||(cast?castAs(k).ab||k.ca||'':q==='monk'?'Wisdom':''),xl:[]})}
  // Feats and features that bring spells. One that was deleted by hand does not come back.
  {const keep=new Map(c.feats.map(f=>[f.id,f])),W=[...all.map(f=>[f[0],/Wizard/.test(f[0])?'Intelligence':'Wisdom']),...b.lv.flatMap(l=>[...(l.ch.div==='Thaumaturge'?[['Divine Order: Thaumaturge','Wisdom']]:[]),...(l.ch.pri==='Magician'?[['Primal Order: Magician','Wisdom']]:[]),...((l.ch.inv||[]).includes('Pact of the Tome')?[['Pact of the Tome','Charisma']]:[])])].filter(([id],i,A)=>Object.hasOwn(FEATS,id)&&A.findIndex(x=>x[0]===id)===i),XL=[];
   for(const e of[...(S?.own&&!b.psf?[S]:[]),...all.map(f=>fto(f[0])).filter(f=>f?.own&&!Object.hasOwn(FEATS,f.n))]){if(W.some(w=>w[0]===e.n))continue;const g=giveOf(e);if(!g)continue;XL.push(...g.xl);if(g.fx.length||g.any)W.push([e.n,0,e,g])}
+  for(const[n,g]of SP1)if(!W.some(w=>w[0]===n)&&!Object.hasOwn(FEATS,n))W.push([n,0,{n},g]);
   c.feats=[...c.feats.filter(f=>!f.bl),...W.filter(([id])=>keep.get(id)?.bl||!keep.has(id)&&!(b.pf||[]).includes(id)).map(([id,ab,e,g])=>e?{...giveFeat(e,g,c,keep.get(id)),bl:1}:({...keep.get(id),id,ab:keep.get(id)?.ab||ab,...(keep.has(id)||FEATS[id].ab||!FEATS[id].groups?{}:{q:1}),bl:1}))];b.pf=W.map(w=>w[0]);
   for(const[id,o]of Object.entries(b.fp||{})){const f=c.feats.find(f=>f.id===id);if(!f)continue;if(o.ab){f.ab=o.ab;delete f.q}c.prep['feat:'+id]=[...new Set(o.sp.flat().filter(Boolean))]}delete b.fp;
   for(const k of c.classes){const q=k.key||k.id,X=castAs(k).prep?[...new Set([...exlOf(dbm().sub.find(x=>x.cls===k.key&&x.n===subAt(b,k.key))),...XL])]:[];k.ml=swapIn(k.ml,b.pml?.[q],X);if(!k.ml.length)delete k.ml;if(X.length||b.pml?.[q])(b.pml??={})[q]=X}}
@@ -1141,6 +1191,8 @@ function apply(c){const b=c.b,old=ownHp(c),sc=scores(b),L=new Map(),hid=k=>c.hid
  for(const[n]of all){const f=fto(n);if(f)fadd('Feats',f.n,f.x)}
  c.sh.feat=[...F,...mineF];
  if(b.wpn){const mineA=c.sh.atk.filter(a=>!a.bl||a.me);c.sh.atk=[...b.wpn.filter(n=>!hid('atk:'+n)&&!mineA.some(a=>same(a,n))).map(n=>weaponRow(c,n)).filter(Boolean),...mineA]}
+ {const H=[...G.filter(g=>subOwn(b,g.c)?.n===g.g||isMine(g.c)&&cinfo(g.c).own&&cinfo(g.c).n===g.g),...(S?.own&&!b.psf?S.f.map(([n,x])=>({n,x,g:S.n})):[]),...all.map(f=>fto(f[0])).filter(f=>f?.own).map(f=>({n:f.n,x:f.x,g:'Feats'}))];
+  for(const h of H)if(!h.c&&givesOf(h.x,allNames(),()=>1).fx.some(e=>e[2]))SN.add(h.n);c.tk.own=blCounts(c,H,g=>g.c?b.lv.filter(l=>l.c===g.c).length:b.lv.length,SN)}
  const cur=c.tk.cur;c.tk.max=Math.max(1,hpMax(b));if(cur!=null)c.tk.cur=Math.max(0,Math.min(maxHp(c),cur+Math.max(0,c.tk.max-old)));return tidy(c)}
 // The attack of a weapon in the gear: the plain weapon it is made from, with its bonus to attack and damage. Empty for anything else.
 function gearAtk(o){const c=ch();if(!o)return null;const r=dbm().item.find(i=>sameN(i.n)===sameN(o.n)),q=srdItem(o.n),m=String(r?.m||q?.m||''),x=String(o.x||r?.x||q?.x||'');if(m&&!/weapon|staff/i.test(m)||/^(?:Armor|Ammunition)/.test(m)||armorOf(o.n))return null;
@@ -1186,11 +1238,13 @@ function spcAsk(S){const R={has:[],n:0,L:[],ft:0};if(!S?.own)return R;const all=
 // The spells an added feat or species gives, ready to go on a character. Nothing when it gives none.
 const allNames=()=>[...new Set([...st.lib,...SP].map(s=>s.n))],giveOf=e=>{const g=givesOf(e.f?e.f.filter(f=>f[0]!=='Infernal Legacy'||!e.f.some(x=>/^Legacy of /.test(x[0]))).map(f=>f[1]).join('\n'):e.x,allNames(),n=>spell(n)?.l);return g.fx.length||g.any||g.xl.length?g:null};
 const giveFeat=(e,g,c,was)=>({id:e.n,own:1,ab:was?.ab||(INT_WIS_CHA.includes(g.ab)?g.ab:best(c)),...(was?was.q?{q:1}:{}:INT_WIS_CHA.includes(g.ab)?{}:{q:1}),fx:g.fx,any:g.any});
+// Uses that the text of a picked entry names, for a character without a list of levels.
+function takeUses(c,L,lv){for(const g of L){const u=usesNow(g.x,lv);if(!u||givesOf(g.x,allNames(),()=>1).fx.length&&u.q==='1')continue;const n=(u.n||g.n).slice(0,60),m=usesOf(u.q,c);if(m===null||c.tk.own.some(o=>sameN(o.n)===sameN(n)))continue;c.tk.own.push({n,max:Math.max(1,m),f:/^\d+$/.test(u.q)?'':u.q,back:u.back,...(u.one?{one:1}:{}),used:0})}}
 // Puts one entry of the database on a character without a list of levels.
 function takeEnt(k,o,i){const c=ch(),F=(n,g,x)=>{if(!n||c.sh.feat.some(f=>sameN(f.n)===sameN(n)))return;c.sh.feat.push({n,g,x:x||'',me:1})},g=(k==='feat'||k==='species')&&o.own&&!Object.hasOwn(FEATS,o.n)?giveOf(o):null;
- if(k==='feat')F(o.n,'Feats',o.x);if(k==='species'){mark(`${o.n} is the species now.`);c.species={id:'Other species',lin:'',ab:'Charisma',nm:o.n.slice(0,40)};for(const[n,x]of o.f)F(n,o.n,x)}
- if(k==='sub'){const w=c.classes[i],A=alwOf(o.alw,w.lv);mark(`${o.n} is the subclass now.`);w.sub='';w.subn=o.n;w.alw=A;if(o.cast&&canCast(w))Object.assign(w,{cast:1,cl:o.cl||'wizard',ca:o.ca||'Intelligence'});else for(const x of['cast','cl','ca'])if(!isOwn(w))delete w[x];if(o.exl)w.ml=[...new Set([...(w.ml||[]),...exlOf(o)])];for(const[l,n,x]of o.f)if(l<=w.lv)F(n,o.n,x)}
- if(k==='class'){const w=c.classes[i];mark(`${o.n} filled in from the database.`);Object.assign(w,{nm:o.n,me:1,hd:o.hd,ty:o.ty==='none'?'':o.ty||'',cl:o.cl||'',ca:o.ca||'Intelligence',cn:o.cn??2,pd:o.pd||0,ml:[...new Set([...(w.ml||[]),...(o.ml||[])])]});for(const[l,n,x]of o.f)if(l<=w.lv&&!/^Ability Score Improvement$| Subclass$/.test(n))F(n,o.n,x)}
+ if(k==='feat'){F(o.n,'Feats',o.x);if(o.own)takeUses(c,[o],totalLevel(c))}if(k==='species'){mark(`${o.n} is the species now.`);c.species={id:'Other species',lin:'',ab:'Charisma',nm:o.n.slice(0,40)};for(const[n,x]of o.f){F(n,o.n,x);if(o.own)takeUses(c,[{n,x}],totalLevel(c))}}
+ if(k==='sub'){const w=c.classes[i],A=alwOf(o.alw,w.lv);mark(`${o.n} is the subclass now.`);w.sub='';w.subn=o.n;w.alw=A;if(o.cast&&canCast(w))Object.assign(w,{cast:1,cl:o.cl||'wizard',ca:o.ca||'Intelligence'});else for(const x of['cast','cl','ca'])if(!isOwn(w))delete w[x];if(o.exl)w.ml=[...new Set([...(w.ml||[]),...exlOf(o)])];const B=o.f.filter(f=>f[0]<=w.lv).map(f=>({n:f[1],x:f[2]}));for(const f of B)F(f.n,o.n,f.x);const s=subSpells(B);if(castAs(w).prep)w.alw=[...new Set([...(w.alw||[]),...s.fx.map(e=>e[0])])];else for(const n of A)s.fx.push([n,1,0]);const fx=castAs(w).prep?[]:s.fx;if((fx.length||s.any)&&!c.feats.some(f=>f.id===o.n))c.feats.push(giveFeat({n:o.n},{fx,any:s.any,ab:s.ab},c));takeUses(c,B,w.lv)}
+ if(k==='class'){const w=c.classes[i];mark(`${o.n} filled in from the database.`);Object.assign(w,{nm:o.n,me:1,hd:o.hd,ty:o.ty==='none'?'':o.ty||'',cl:o.cl||'',ca:o.ca||'Intelligence',cn:o.cn??2,pd:o.pd||0,ml:[...new Set([...(w.ml||[]),...(o.ml||[])])]});for(const[l,n,x]of o.f)if(l<=w.lv&&!/^Ability Score Improvement$| Subclass$/.test(n)){F(n,o.n,x);takeUses(c,[{n,x}],w.lv)}}
  if(g){if(g.fx.length||g.any)if(!c.feats.some(f=>f.id===o.n))c.feats.push(giveFeat(o,g,c));for(const w of c.classes)if(g.xl.length&&castAs(w).prep)w.ml=[...new Set([...(w.ml||[]),...g.xl])]}}
 // Spells a subclass adds to the list its class picks from.
 const exlOf=S=>String(S?.exl||'').split(/[,\n]/).map(x=>x.trim()).filter(Boolean).flatMap(x=>{const m=/^all (\w+) spells$/i.exec(x);return m?[...st.lib,...SP].filter(s=>s.c.includes(m[1].toLowerCase())).map(s=>s.n):[findSpell(x,[...st.lib,...SP])?.n||x]});
@@ -1281,7 +1335,7 @@ function pLevel(b,i,ch,o={}){const l=b.lv[i],k=l.c,c=l.ch,I=cinfo(k),n=k?clvAt(b
  ${want('fs')?pick('Fighting Style',mineG(ftList().filter(f=>f.k==='Fighting Style')),c.fs,x=>{c.fs=x;ch()},{kind:'feat',seed:{k:'Fighting Style'}})+peek(featF(c.fs,'Fighting Style'))+featPick(b,c.fs,ch):''}
  ${want('ex')?two('ex',sk,'Expertise in'):''}${want('mm')?two('mm',META.map(m=>m[0]),'Metamagic')+peek((c.mm||[]).map(n=>META.find(m=>m[0]===n)).filter(Boolean).map(m=>`<details class="cd"><summary><span>${esc(m[0])}<small>${ptsT(m[1])}</small></span></summary>${m[2]}</details>`).join('')):''}
  ${want('ex1')?pick('Expertise in',[['',sk.filter(s=>k!=='wizard'||/^(Arcana|History|Investigation|Medicine|Nature|Religion)$/.test(s)).map(x=>[x,x])]],c.ex?.[0]||'',x=>{c.ex=[x];ch()}):''}
- ${want('psk')?(q=>some('psk',j=>[['',(q>1?Object.keys(SKILL):cinfo('barbarian').sk).map(s=>[s,s,planSkills(b).has(s)&&s!==c.psk?.[j]])]],'Skill',q))(c.sub==='College of Lore'?3:1):''}
+ ${want('psk')?(a=>(q=>some('psk',j=>[['',(a.n?a.L.length?a.L:Object.keys(SKILL):q>1?Object.keys(SKILL):cinfo('barbarian').sk).map(s=>[s,s,planSkills(b).has(s)&&s!==c.psk?.[j]])]],'Skill',q))(a.n||(c.sub==='College of Lore'?3:1)))(askAt(b,i)):''}
  ${want('inv')?some('inv',j=>[['',INV.filter(x=>x.lv<=n).map(x=>[x.n,x.n,!x.rep&&invs.includes(x.n)&&x.n!==c.inv?.[j]])]],'Invocation',INVN[n-1]-(INVN[n-2]||0))+peek((c.inv||[]).filter((x,j,A)=>x&&A.indexOf(x)===j).map(x=>INV.find(y=>y.n===x)).filter(Boolean).map(x=>fold(x.n,(x.req?'Needs: '+x.req+'.\n\n':'')+x.x)).join(''))+((c.inv||[]).includes('Pact of the Tome')?featPick(b,'Pact of the Tome',ch):''):''}
  ${want('wm')?some('wm',j=>['Simple','Martial'].map(g=>[g,WPN.filter(w=>w.k===g&&skilled(b,w)&&!(k==='barbarian'&&w.r)).map(w=>[w.n,`${w.n}, ${w.m}`,masts.includes(w.n)&&w.n!==c.wm?.[j]])]).filter(g=>g[1].length),'Weapon',MAST[k][n])+peek(masters(c.wm)):''}
  ${i||!o.sk||b.lv[0].pdf?'':pSkills(b,ch)}
@@ -1975,7 +2029,7 @@ const act={...pass,...palAct,
  arc(v,d){ch().arcUsed[d.v]=ch().arcUsed[d.v]?0:1},
  short(){const c=ch(),t=c.tk;mark('Short rest taken.');palRest(c,'short');undo.t+=rlSay(rlClear(c,'short'));c.pactUsed=0;
   for(const f of feats5(c))if(f.back&&t.use[f.key])t.use[f.key]=f.back==='all'?0:Math.max(0,Math.min(f.max,t.use[f.key])-f.back);
-  for(const o of t.own)if(o.back==='short')o.used=0;for(const k in c.freeUsed)if(freeBack(c,k)==='short')delete c.freeUsed[k];t.on=t.on.filter(o=>!/round|minute|1 hour/i.test(o.d))},
+  for(const o of t.own)if(o.back==='short')o.used=0;else if(o.one&&o.used)o.used--;for(const k in c.freeUsed)if(freeBack(c,k)==='short')delete c.freeUsed[k];t.on=t.on.filter(o=>!/round|minute|1 hour/i.test(o.d))},
  long(){mark('Long rest. HP, slots and hit dice are back.');const c=ch(),t=c.tk;undo.t+=palRest(c,'long')+rlSay(rlClear(c,'long'));t.cur=null;t.tmp=t.ok=t.bad=0;t.hd={};t.use={};const R=[];for(const o of t.own)if(o.back==='short'||o.back==='long'){const q=o.back==='long'&&o.rc?regainOf(o.rc):null;if(!q)o.used=0;else if(!q.dice)o.used=Math.max(0,(o.used||0)-q.lo);else if(o.used>0){o.due=1;if(!offTrack(c,o))R.push(o.n)}}if(R.length)undo.t+=` Roll for the charges of ${R.join(' and ')}.`;if(t.own.some(o=>o.back==='dawn'&&o.used&&!offTrack(c,o))||Object.keys(c.freeUsed).some(k=>c.freeUsed[k]&&freeBack(c,k)==='dawn'))undo.t+=' Tap Dawn for your items.';{const m=maxHp(c);t.mh=t.mh.filter(o=>o.stay);if(m!==maxHp(c))undo.t+=` Your max HP is ${mhSum(c)?'now':'back to'} ${maxHp(c)}.`;const L=t.mh.filter(o=>!o.off&&(o.v||o.roll)).map(o=>o.n);if(L.length)undo.t+=` Still counting for max HP: ${L.join(', ')}. Tap End when it is over.`}t.on=t.on.filter(o=>/24 hour|day|dispel/i.test(o.d));c.pactUsed=0;c.used.fill(0);delete c.xs;c.arcUsed={};for(const k in c.freeUsed)if(/^(short|long)$/.test(freeBack(c,k)))delete c.freeUsed[k];c.con=[]},
  cid(v,d){const c=ch(),k=c.classes[d.i],ids=Object.keys(CLASSES).filter(x=>x===k.id||!c.classes.some(y=>y.id===x)&&(!isOwn({id:x})||!isOwn(k)&&x===freeOwn(c)));undo=null;k.id=ids[(ids.indexOf(k.id)+ +d.d+ids.length)%ids.length];k.sub='';delete k.subn;delete k.alw;delete k.later;for(const x of['book','bx','mm','cast','cl','ca','nm','hd','ty','cn','pd','ml','src','me'])delete k[x]},
  clv(v,d){const c=ch(),k=c.classes[d.i],n=k.lv+ +d.d;undo=null;if(n>=1&&(d.d<0||totalLevel(c)<20))k.lv=n},

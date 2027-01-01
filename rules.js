@@ -93,7 +93,7 @@ const groupFor=(c,s)=>(c.groups||[]).find(g=>g.lv.includes(s.l)&&g.ok(s));
 const hasFeat=(ch,id)=>(ch.feats||[]).some(f=>!f.own&&f.id===id&&FEATS[id].need(ch));
 // An item whose spells share its charges. A counter on Track holds them: sp lists [spell, least charges, most, fixed level], g the spell source.
 const charged=(ch,c,s)=>{const o=(ch.tk?.own||[]).find(o=>o.g&&o.sp&&'gear:'+o.g===c.id),e=o&&o.sp.find(e=>e[0]===s.n);return e?{o,e}:null};
-const chargesOf=(ch,o)=>Math.max(0,(o.f?usesOf(o.f,ch):null)??o.max),chargesLeft=(ch,o)=>Math.max(0,chargesOf(ch,o)-(o.used||0));
+const chargesOf=(ch,o)=>Math.max(o.bl?1:0,(o.f?usesOf(o.f,ch):null)??o.max),chargesLeft=(ch,o)=>Math.max(0,chargesOf(ch,o)-(o.used||0));
 const chargeLv=(e,s,k)=>e[3]||Math.min(9,s.l+k-e[1]);
 // The player's own number of uses, set on Track, wins.
 function freeCasts(ch,c,s){
