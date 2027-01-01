@@ -731,19 +731,20 @@ function readBackup(text){
  const chars=j.chars.slice(0,60).map(cleanChar).filter(Boolean);if(!chars.length)throw oops('This backup has no characters in it.');
  return{chars,lib:(Array.isArray(j.lib)?j.lib:[]).slice(0,2000).map(cleanSpell).filter(Boolean),cur:Math.max(0,Math.min(chars.length-1,Math.trunc(+j.cur)||0)),...(j.col?{col:cleanCol(j.col)}:{})}}
 const dayName=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-// Hands a file to the share sheet, or downloads it. False when the player closed the share sheet.
+// Hands a file to the share sheet on a phone or tablet. On a computer, or where sharing is refused, it is downloaded. False when the player closed the share sheet.
 async function giveFile(o,name){const file=new File([JSON.stringify(o)],name,{type:'application/json'});
- try{if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});
-  else{const u=URL.createObjectURL(file),l=document.createElement('a');l.href=u;l.download=name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}return true}
- catch(x){if(x?.name!=='AbortError')say('The file was not saved','<p>This device refused the file. Nothing was lost.</p>');return false}}
-async function saveBackup(){const day=new Date(),name=`5e-sheet-${dayName(day)}.json`;
- if(await giveFile({app:'spell-tracker',v:st.v,saved:day.toISOString(),cur:st.cur,chars:st.chars,lib:st.lib,col:cleanCol(st.col)},name)){st.saved=day.toISOString();say('Backup made',`<p>${esc(name)}</p><p>Check that it is where you chose to keep it.</p>`)}
+ if(!mouse())try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});return'share'}}catch(x){if(x?.name==='AbortError')return false}
+ try{const u=URL.createObjectURL(file),l=document.createElement('a');l.href=u;l.download=name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return'down'}
+ catch{say('The file was not saved','<p>This device refused the file. Nothing was lost.</p>');return false}}
+const whereTo=w=>w==='down'?'<p>It is in your Downloads folder, unless your browser asked where to put it.</p>':'';
+async function saveBackup(){const day=new Date(),name=`5e-sheet-${dayName(day)}.json`;let w;
+ if(w=await giveFile({app:'spell-tracker',v:st.v,saved:day.toISOString(),cur:st.cur,chars:st.chars,lib:st.lib,col:cleanCol(st.col)},name)){st.saved=day.toISOString();say('Backup made',`<p>${esc(name)}</p>${whereTo(w)||'<p>Check that it is where you chose to keep it.</p>'}`)}
  all()}
 // One character's file: the character, and every added spell it names or its classes can use. An older app refuses it, so it can never replace everything there.
 function libFor(c){const S=new Set(),walk=x=>{if(typeof x==='string')S.add(x);else if(x&&typeof x==='object')for(const k in x){S.add(k.split('|').pop());walk(x[k])}};walk({...c,imp:0});const ids=c.classes.flatMap(k=>[k.id,k.cl]);return st.lib.filter(s=>S.has(s.n)||s.c.some(x=>ids.includes(x)))}
 async function exportPart(v){const day=new Date(),x=xpOf(v),c=st.chars[x],o={app:'spell-tracker',v:st.v,saved:day.toISOString()};
- const lib=c?libFor(c):st.lib,name=`5e-sheet-${c?(c.name||label(c)).normalize('NFKD').replace(/[^\w ]/g,'').trim().replace(/\s+/g,'-').slice(0,40)||'character':'spells'}-${dayName(day)}.json`;
- if(await giveFile(c?{...o,kind:'character',char:c,lib}:{...o,kind:'rest',lib,conMax:conMax()},name))say(c?`${c.name||label(c)} exported`:'Everything else exported',`<p>${esc(name)}</p><p>${c?`The character, with ${lib.length} added spell${lib.length===1?'':'s'}.`:`${lib.length} added spell${lib.length===1?'':'s'}, and how many concentration spells you allow. No characters.`} On the other device, open Home and tap Import.</p>`)}
+ const lib=c?libFor(c):st.lib,name=`5e-sheet-${c?(c.name||label(c)).normalize('NFKD').replace(/[^\w ]/g,'').trim().replace(/\s+/g,'-').slice(0,40)||'character':'spells'}-${dayName(day)}.json`;let w;
+ if(w=await giveFile(c?{...o,kind:'character',char:c,lib}:{...o,kind:'rest',lib,conMax:conMax()},name))say(c?`${c.name||label(c)} exported`:'Everything else exported',`<p>${esc(name)}</p><p>${c?`The character, with ${lib.length} added spell${lib.length===1?'':'s'}.`:`${lib.length} added spell${lib.length===1?'':'s'}, and how many concentration spells you allow. No characters.`} On the other device, open Home and tap Import.</p>${whereTo(w)}`)}
 // The file's spells join the ones here. One that only needed its text gets it. Where both have different text, the one here stays unless the player says otherwise.
 function joinLib(L){const R={add:0,fill:0,diff:[]};for(const s of L){const i=st.lib.findIndex(x=>x.n===s.n),o=st.lib[i];if(!o){st.lib.push(s);R.add++}else if(noText(s)||JSON.stringify(cleanSpell(o))===JSON.stringify(s))continue;else if(noText(o)){st.lib[i]=s;R.fill++}else R.diff.push(s)}return R}
 // Spells whose text differs are settled one by one, or all that are left at once. Until then the one here stays.
