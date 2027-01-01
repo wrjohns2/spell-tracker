@@ -247,4 +247,5 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 
 /* choices that come with a feat */
 .fpk{margin:0 0 14px;padding:8px 0 0 12px;border-left:3px solid var(--sel)}.fpk>.cap{font-weight:700}.fpk .peek{margin:4px 0 0}
+.bld [inert]{opacity:.45}
 [hidden]{display:none!important}

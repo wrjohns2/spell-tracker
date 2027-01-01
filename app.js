@@ -1260,7 +1260,7 @@ function pgDb(v){const k=v.dk,w=v.w2,K=DBK.find(d=>d[0]===k);if(v.de&&!entries(k
  const top=`${q}${seg([['','All'],['srd','Free rules'],['me','Added'],['nd','Needs text']],v.dflt||'',x=>{v.dflt=x;v.dmax=0},'four')}${k==='spell'?`<div class="half flt">${`<select aria-label="Class" data-bi="${on(x=>{v.dcl=x;v.dmax=0})}"><option value="">Every class</option>${opts([['',OWNERS.concat(otherNames()).map(c=>[c,cap(c)])]],v.dcl)}</select><select aria-label="Level" data-bi="${on(x=>{v.dlv=x;v.dmax=0})}"><option value="">Every level</option>${opts([['',Array.from({length:10},(_,i)=>[String(i),i?'Level '+i:'Cantrips'])]],v.dlv)}</select>`}</div>`:''}`;
  const addB=btn(k==='spell'?'Add spells':'Add',()=>go('dbadd',{top:1}),'go');
  if(v.de&&!w)return{t:K[1],back:1,h:dbDetail(v)};
- return{t:K[1],back:1,x:addB,top,h:`${!v.dq&&!v.dcl&&!v.dlv&&(k!=='spell'||st.chars.length)&&v.dflt!=='srd'?`<div class="act">${btn(k==='spell'?'Add a class’s spell list':k==='sub'?'Add a list of names':`Add a list of ${K[1].toLowerCase()} from D&amp;D Beyond`,()=>openList(v,k))}</div>`:''}<div data-dbl="1">${dbList(v)}</div>`,right:w?dbDetail(v):''}}
+ return{t:K[1],back:1,x:addB,top,h:`${!v.dq&&!v.dcl&&!v.dlv&&(k!=='spell'||st.chars.length)&&v.dflt!=='srd'?`<div class="act">${btn(k==='spell'?'Add a class’s spell list':k==='sub'?'Add a list of names':`Add a list of ${K[1].toLowerCase()} from D&amp;D Beyond`,()=>openList(v,k))}</div>`:''}<div data-dbl="1">${dbList(v)}</div>`,right:w?dbDetail(v):'',lk:w?'dbl:'+k:''}}
 const pgDbadd=v=>({t:DBK.find(d=>d[0]===v.dk)?.[1]||'Spells',back:1,h:v.dk&&v.dk!=='spell'?ADDE(v,v.dk):ADDSP()});
 
 // ---- forms for what the free rules leave out ----
@@ -1287,6 +1287,12 @@ const rename=(k,a,b)=>{if(a===b)return;for(const c of st.chars){const p=c.b;if(!
 
 // ---- drawing ----
 // These pages take the whole screen, on every layout. Each gives its title, its page, and what stays at the top and the bottom.
+// A spell that is added or edited from the Database stays there. With room for it, the list keeps its place beside the form,
+// but cannot be tapped until the form is saved or left, so nothing that was typed is lost.
+const inForm=v=>!!v.am&&/^(add|paste)$/.test(v.tab)&&st.chars.length>0;
+function pgSpellForm(v){const add=v.tab==='add',h=add?vAdd(v):vPaste(v),foot=add?addFoot(v):'<div class="act half"><button data-a="back">Cancel</button><button class="go" data-a="read">Read the spell</button></div>';
+ if(v.pg.add===0||v.fkey!==v.tab){v.ftop=1;v.pg.add=undefined}v.fkey=v.tab;
+ if(!v.w2||v.dk!=='spell')return{t:'Database',h,foot};const L=pgDb(v);return{t:'Spells',top:L.top,h:L.h,lk:L.lk,still:1,right:h,rfoot:foot}}
 const PG={menu:pgHome,bku:pgBku,set:pgSet,new:pgNew,lvl:pgLvl,db:pgDb,dbadd:pgDbadd,frm:pgFrm,blist:pgBlist},keepY={};
 const UNSAVED='<div class="msg con" role="alert">Changes are not being saved. Storage on this device is full or blocked.</div>';
 function draw(id){if(APP)queueMicrotask(fltDraw);REG=[];const v=V[id],el=document.querySelector(`[data-dev=${id}]`);if(!APP)return drawApp(id);
@@ -1295,11 +1301,12 @@ function draw(id){if(APP)queueMicrotask(fltDraw);REG=[];const v=V[id],el=documen
  const key=v.tab+(v.ns??'')+(v.dk||'')+(v.de||''),pk=v.drawn;for(const e of el.querySelectorAll('[data-sy]'))keepY[e.dataset.sy]=e.scrollTop;v.drawn=key;
  // What was folded or unfolded by hand stays so while the same page is drawn again.
  const fk=d=>[d,...(d.parentNode.closest('details')?[d.parentNode.closest('details')]:[])].map(x=>x.querySelector('summary').textContent).join('|'),FS=pk===key?new Map([...el.querySelectorAll('.flow details.cd')].map(d=>[fk(d),d.open])):0,refold=()=>{if(FS)for(const d of el.querySelectorAll('.flow details.cd')){const o=FS.get(fk(d));if(o!==undefined)d.open=o}};
- if(!PG[v.tab]){el.classList.remove('bld','w2');drawApp(id);const f=el.querySelector('[data-p=char]>.flow');if(f&&v.top)f.scrollTop=v.pg.char=0;if(v.tab==='char')refold();v.top=0;if(mine&&pk===key)back();return}
- fixBooks();paint();wide='';flat=0;v.w2=innerWidth>=780;const P=PG[v.tab](v);
+ const F=inForm(v);if(!F)v.fkey='';
+ if(!PG[v.tab]&&!F){el.classList.remove('bld','w2');drawApp(id);const f=el.querySelector('[data-p=char]>.flow');if(f&&v.top)f.scrollTop=v.pg.char=0;if(v.tab==='char')refold();v.top=0;if(mine&&pk===key)back();return}
+ fixBooks();paint();wide='';flat=0;v.w2=innerWidth>=780;const P=F?pgSpellForm(v):PG[v.tab](v),ky=P.lk||key,rk=key+':r',sameL=P.lk&&v.lk===P.lk;v.lk=P.lk||'';
  el.className='scr scrolls bld'+(P.right?' w2':'');
- el.innerHTML=`<div class="top">${P.back?btn('‹ Back',pop,'bkb'):''}<b>${esc(P.t)}</b><span>${P.x||''}</span></div>${unsaved?UNSAVED:''}${undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span><button data-a="undo">Undo</button></div>`:''}${P.top?`<div class="btop">${P.top}</div>`:''}<div class="main"><div class="pane"><div class="flow" data-sy="${esc(key)}">${P.h}</div></div>${P.right?`<div class="pane"><div class="flow">${P.right}</div></div>`:''}</div>${P.foot?`<div class="foot">${P.foot}</div>`:''}`;
- refold();const f=el.querySelector('[data-sy]');f.scrollTop=v.top?0:keepY[key]||0;v.top=0;if(mine&&pk===key)back()}
+ el.innerHTML=`<div class="top">${P.back?btn('‹ Back',pop,'bkb'):''}<b>${esc(P.t)}</b><span>${P.x||''}</span></div>${unsaved?UNSAVED:''}${undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span><button data-a="undo">Undo</button></div>`:''}${P.top?`<div class="btop" ${P.still?'inert':''}>${P.top}</div>`:''}<div class="main"><div class="pane" ${P.still?'inert':''}><div class="flow" data-sy="${esc(ky)}">${P.h}</div></div>${P.right?`<div class="pane"><div class="flow" data-sy="${esc(rk)}">${P.right}</div>${P.rfoot?`<div class="foot">${P.rfoot}</div>`:''}</div>`:''}</div>${P.foot?`<div class="foot">${P.foot}</div>`:''}`;
+ refold();const[f,g]=el.querySelectorAll('[data-sy]'),T=v.top||F&&v.ftop;f.scrollTop=(sameL?0:T)?0:keepY[ky]||0;if(g)g.scrollTop=T?0:keepY[rk]||0;v.top=v.ftop=0;if(mine&&pk===key)back()}
 const run=(i,x)=>{const f=REG[i];if(!f)return;undo=null;f(x);all()};
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-bi]');if(b&&!b.disabled&&!yes){e.stopImmediatePropagation();run(+b.dataset.bi)}});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(t.tagName==='SELECT'&&d.bi)run(+d.bi,t.value);
