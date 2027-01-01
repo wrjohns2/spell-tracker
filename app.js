@@ -1125,7 +1125,9 @@ const usesEnt=(c,k,e)=>{const b=c.b,n=e.n,nm=x=>String(x||'').toLowerCase()===n.
 function dbDetail(v){const k=v.dk,e=entries(k).find(x=>x.n===v.de);if(!e)return'<p>Tap an entry to read it here.</p>';const o=e.o,K=DBK.find(d=>d[0]===k)[2];let h='';
  const free=k==='spell'&&srdOf(e.n),users=st.chars.filter(c=>usesEnt(c,k,e));
  const fs=(F,lv)=>F.map(f=>fold(lv?f[1]:f[0],lv?f[2]:f[1],lv?'Level '+f[0]:'')).join('');
- if(k==='spell'){const s=e.s;h=`<dl>${[['Time',s.t],['Range',s.r],['Parts',s.k],['Lasts',s.d]].filter(x=>x[1]).map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>${rich(s.x||'')}${s.up?`<h4>At higher levels</h4>${rich(s.up)}`:''}`}
+ if(k==='spell'){const s=e.s;h=`<dl>${[['Time',s.t],['Range',s.r],['Parts',s.k],['Lasts',s.d]].filter(x=>x[1]).map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>${rich(s.x||'')}${s.up?`<h4>At higher levels</h4>${rich(s.up)}`:''}`;
+  // An entry without its text: the ways to fill it in come first.
+  if(e.nd&&st.chars.length)h=`<div class="act"><button class="go" data-a="shot">Add from a screenshot</button>${clipBtn()}<button data-a="pasteFor">Paste its description</button></div>${picNote()}`+h}
  if(k==='class')h=`<dl><dt>Hit die</dt><dd>d${o.hd}</dd><dt>Main ability</dt><dd>${esc(o.pri||'Not set')}</dd><dt>Saves</dt><dd>${esc(o.save.join(', ')||'Not set')}</dd><dt>Skills</dt><dd>${o.skn} of ${esc(o.sk.join(', ')||'any')}</dd><dt>Armor</dt><dd>${esc(o.ar||'None')}</dd><dt>Weapons</dt><dd>${esc(o.wp||'None')}</dd></dl>
   <h3>Subclasses</h3>${subList(o.key).map(s=>btn(`<span><b>${esc(s.n)}</b></span>${SRC(s)}`,()=>go('db',{dk:'sub',de:s.n,top:1}),'ent')).join('')}<div class="act">${btn('Add a subclass',()=>openForm('sub',null,{cls:o.key}))}${CLASSES[o.key]?.prep?btn(`See ${esc(o.n.toLowerCase())} spells`,()=>go('db',{dk:'spell',de:null,dcl:o.key,dlv:'',dflt:'',dq:'',top:1})):''}</div><h3>Features by level</h3>${fs(o.f,1)}`;
  if(k==='sub')h=`<p>${esc(cinfo(o.cls).n)} subclass</p>${o.alw?`<h3>Always prepared</h3><p class="pre" style="padding-top:6px">${esc(o.alw.replace(/^(\d+):/gm,'Level $1:'))}</p>`:''}<h3>Features by level</h3>${fs(o.f,1)}`;
@@ -1189,7 +1191,10 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset,v=V.m;if(d.bt
   if(d.re&&(PG[v.tab]||v.tab==='char')){const o=document.createElement('template'),was=REG;REG=[];o.innerHTML=PG[v.tab]?PG[v.tab](v).h:vChar();REG=was;const A=document.querySelectorAll('[data-live]'),B=o.content.querySelectorAll('[data-live]');if(A.length===B.length)A.forEach((x,i)=>x.textContent=B[i].textContent)}}
  if(d.q){v.dq=t.value;v.dmax=0;if(!v.dk){const p=t.selectionStart;draw('m');const n=document.querySelector('[data-q]');n.focus({preventScroll:true});n.setSelectionRange(p,p)}else{document.querySelector('[data-dbl]').innerHTML=dbList(v);document.querySelector('[data-sy]').scrollTop=0}}});
 // Back in the database after a spell was added or edited from there. One that was saved is shown.
-const toDb=(v,n,more)=>{v.open=false;v.am=0;Object.assign(v,{tab:'db',dk:'spell',de:n||null,hist:[{tab:'menu'},{tab:'db',dk:''}],dflt:n?v.dflt||'':'me',dcl:'',dlv:'',dq:'',top:1});if(more)go('dbadd')};
+const toDb=(v,n,more)=>{v.open=false;v.am=0;
+ // While working through the entries that need text, the list and its filters stay, one step back.
+ if(n&&v.dflt==='nd'){Object.assign(v,{tab:'db',dk:'spell',de:n,hist:[{tab:'menu'},{tab:'db',dk:''},{tab:'db',dk:'spell',de:null}],top:1});return}
+ Object.assign(v,{tab:'db',dk:'spell',de:n||null,hist:[{tab:'menu'},{tab:'db',dk:''}],dflt:n?v.dflt||'':'me',dcl:'',dlv:'',dq:'',top:1});if(more)go('dbadd')};
 // A backup is a file, so the list of levels and the database in it are checked before they are used.
 const LS=(v,n=40,m=200)=>(Array.isArray(v)?v:[]).slice(0,n).map(x=>typeof x==='string'?x.slice(0,m):''),TX=(v,n=200)=>typeof v==='string'?v.slice(0,n):'',NN=(v,a,b,z=0)=>v!==null&&v!==''&&Number.isFinite(+v)?Math.max(a,Math.min(b,Math.trunc(+v))):z;
 const numsOf=(o,a,b)=>Object.fromEntries(ABIL.filter(k=>o&&Number.isFinite(o[k])&&o[k]).map(k=>[k,NN(o[k],a,b)]));
@@ -1420,7 +1425,7 @@ function takeRead(v,q){
  rowsIn(d,d.rows);v.draft=d;v.read=q.note;v.err='';v.pg.add=0;v.tab='add'}
 // Spells added from the menu: Cancel goes back there, and what was open before does not matter.
 const viaMenu=v=>{v.am=/^(menu|db|dbadd)$/.test(v.tab)?1:0;if(v.am)v.open=false};
-const blankSel=v=>v.open&&v.sel&&isBlank(spell(v.sel.n)||{x:''})?v.sel.n:'';
+const blankSel=v=>v.tab==='db'?v.dk==='spell'&&v.de&&noText(spell(v.de)||{own:0})?v.de:'':v.open&&v.sel&&isBlank(spell(v.sel.n)||{x:''})?v.sel.n:'';
 const nextRead=v=>{v.pfor='';v.err='';v.read=null;const q=v.queue?.shift();if(q){takeRead(v,q);return true}if(!v.scf&&v.am)return toDb(v);v.tab=v.scf?'scp':'choose'};
 let shots=0;
 // Pictures of one item: the text goes into the editor to check.
@@ -1536,7 +1541,7 @@ const pass={upgo(){takeNew?.()},rnotes(v){v.rn=!v.rn;v.rna=0;v.rv=v.rn?[NOTES[0]
   const o=ch().gear[0];edit(v,{kind:'src',id:c.id,move:v.sel.n,was:nameOf(c),dest:o?o.k:'',n:'',uses:1,back:'long',slots:0,ab:c.ab})},
  gtog(v,d){v.ft=v.ft==='eq'+d.i?null:'eq'+d.i},ishot(v){v.shotFor='item';$('shot').click()},subshot(v){v.shotFor='sub';$('shot').click()},sub(v,d){v.sub=d.v;v.ft=null},ftog5(v,d){v.ft=v.ft===+d.i?null:+d.i},stat(v,d){if(v.tab!=='stat')v.from=v.tab;v.key=d.v;v.tab='stat';v.pg['stat:'+d.v]=0},
  open(v,d){v.sel={n:d.n,c:d.c};v.open=true;v.bk=''},
- lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.scf=null;if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.bk='';v.pad=v.pp=v.pc=null;v.ft=null;v.rk=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='pal')v.tab='track';else if(v.tab==='padd')v.tab=v.pfrom||'track';else if(v.tab==='scroll'||v.tab==='res')v.tab='track';else if(v.tab==='plist')toDb(v,'',1);else if(v.tab==='spv'){v.tab=v.spf;v.open=false}else if(v.tab==='meta')v.tab=v.from;else if(v.tab==='scp'){v.tab=v.scf.from;v.scf=null}else if(v.scf&&/^(add|paste)$/.test(v.tab))v.tab='scp';else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste'){if(v.am)toDb(v,v.draft?.old,!v.draft?.old);else v.tab='choose'}else if(v.tab==='feat')v.tab='char';else if(v.tab==='srd')v.tab='sheet';else{v.open=false;if(v.bk)v.tab=v.bk}v.bk=''},
+ lvl(v,d){v.lvl[d.k]=d.v},tab(v,d){v.scf=null;if(d.s)v.sub=d.s;v.tab=d.v;v.open=false;v.bk='';v.pad=v.pp=v.pc=null;v.ft=null;v.rk=null},featlist(v){v.tab='feat'},back(v){if(v.tab==='edit')v.tab=v.ret;else if(v.tab==='pal')v.tab='track';else if(v.tab==='padd')v.tab=v.pfrom||'track';else if(v.tab==='scroll'||v.tab==='res')v.tab='track';else if(v.tab==='plist')toDb(v,'',1);else if(v.tab==='spv'){v.tab=v.spf;v.open=false}else if(v.tab==='meta')v.tab=v.from;else if(v.tab==='scp'){v.tab=v.scf.from;v.scf=null}else if(v.scf&&/^(add|paste)$/.test(v.tab))v.tab='scp';else if(v.tab==='stat'||v.tab==='hidden')v.tab=v.from;else if(v.tab==='add'||v.tab==='paste'){if(v.am){const n=v.draft?.old||v.pfor;toDb(v,n,!n)}else v.tab='choose'}else if(v.tab==='feat')v.tab='char';else if(v.tab==='srd')v.tab='sheet';else{v.open=false;if(v.bk)v.tab=v.bk}v.bk=''},
  bkm(v,d){v.bk1=d.v;v.pg={...v.pg}},
  meta(v){v.from=v.tab;v.pg.meta=0;v.tab='meta'},mmt(v,d){const L=mmOn(v,v.sel.n),i=L.indexOf(d.n),c=sorc(),more=n=>/^(Empowered|Seeking)/.test(n);if(i>=0)L.splice(i,1);else{const one=L.filter(n=>!more(n));if(!more(d.n)&&one.length>=(c.lv>=7?2:1))L.splice(L.indexOf(one[0]),1);L.push(d.n)}v.mm={n:v.sel.n,L}},
  cc(v,d){v.cc=d.v},cl(v,d){const{ls}=chooseState(v),l=+d.v;v.cls=ls.includes(l)?ls.filter(x=>x!==l):[...ls,l]},cls(v,d){v.cls=d.v?[...chooseState(v).lv]:[]},tf(v,d){v[d.k]=v[d.k]===d.v?'':d.v},
@@ -1544,7 +1549,7 @@ const pass={upgo(){takeNew?.()},rnotes(v){v.rn=!v.rn;v.rna=0;v.rv=v.rn?[NOTES[0]
  doc(v,d){const a=v.draft.oc??=[],i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
  dc(v,d){const a=v.draft.c,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
  paste(v){viaMenu(v);v.queue=[];v.draft={raw:''};v.pfor='';v.err='';v.pg.paste=0;v.tab='paste'},
- pasteFor(v){pass.paste(v);v.pfor=v.sel.n},
+ pasteFor(v){const n=v.tab==='db'?v.de:v.sel.n;pass.paste(v);v.pfor=n},
  read(v){const q=readSpell(v.draft.raw||''),e=q.err||takeRead(v,q);v.err=e||''},
  shot(v,d){viaMenu(v);v.shotFor='';v.pfor=v.scf?'':blankSel(v);$('shot').click()},
  skip(v){nextRead(v)},
