@@ -24,9 +24,9 @@ function field(k,v,gap){v=v.replace(/\s+/g,' ').trim();let m;
  if(k==='Duration'){if(m=DUR.exec(v)){const con=/conc/i.test(v)||m.index>0||gap;return(con?'Concentration, up to ':'')+m[0].replace(/^up to /i,'')}return v}
  // The ritual symbol is a small R on a book, which comes out as a stray letter or an @.
  if(k==='Casting Time')return(m=/^(.*\b(?:action|reaction|minutes?|hours?)\b)[\s([]*(?:[A-Za-z0-9]{1,2}|[@®©&])\W*$/i.exec(v))&&!/ritual/i.test(v)?m[1]+' (Ritual)':v;
- if(k==='Level')return(m=/\b(\d)\s?(?:st|nd|rd|th)/i.exec(v))?m[0].replace(' ',''):/cantrip/i.test(v)?'Cantrip':v;
+ if(k==='Level')return/^\W*[Il|!1] ?s[tl]\b/.test(v)?'1st':(m=/\b(\d)\s?(?:st|nd|rd|th)/i.exec(v))?m[0].replace(' ',''):/cantrip/i.test(v)?'Cantrip':v;
  if(k==='Range/Area'){m=/^\W*(self|touch|sight|unlimited|special|[\d,]+ ?(?:ft|feet|miles?)\.?)/i.exec(v);if(!m)return v;const a=/\(([\d,]+)[ -]?(ft|feet|foot|miles?)/i.exec(v);return m[1]+(a?` (${a[1]} ${/^mile/i.test(a[2])?a[2]:'ft.'} area)`:'')}
- if(k==='Components')return(m=/^\W*(?:[^\WVSM]{1,2}\W+)?([VSM](?:\s*[,.]?\s*[VSM]\b)*)(.*)$/.exec(v))?m[1].match(/[VSM]/g).join(', ')+(/\(.*\)/.exec(m[2])?' '+/\(.*\)/.exec(m[2])[0]:''):/^\W{1,3}$/.test(v)?'V':/[VSM]/.test(v)?v:'';
+ if(k==='Components')return(m=/^\W*(?:[^\WVSM]{1,2}\W+)?([VSM](?:\s*[,.]?\s*[VSM]\b)*)(.*)$/.exec(v))?m[1].match(/[VSM]/g).join(', ')+(/\(.*\)/.exec(m[2])?' '+/\(.*\)/.exec(m[2])[0]:''):/^(?:\W{1,3}|[\\|/\W]*[VvYy][\W%]{0,3}|\\\S{0,3})$/.test(v)?'V':/[VSM]/.test(v)?v:'';
  if(k==='Attack/Save')return(m=/\b(STR|DEX|CON|INT|WIS|CHA)\b.*/i.exec(v))?m[0]:v;
  if(k==='School')return SCHOOLS.split('|').find(x=>v.split(' ').some(w=>alike(w,x)))||v;
  return v}
@@ -57,7 +57,10 @@ function readPage(words,H){
  return{F,head,name,L:L.filter((l,i)=>head?i>last:true)}}
 // Every phrase above the heading that could be the name, likeliest first.
 function nameAt(L,first){const out=[];
- L.slice(0,first).forEach((l,i,A)=>{l.p.forEach((p,pi)=>{let w=[...p];const clean=()=>{const x=w.map(q=>q.t),cut=/(?:\.\s?\.|…)\s*\W*$/.test(x.join(' '));while(x.length>1&&!/[A-Za-z]{2}|^[A-Za-z]'/.test(x.at(-1))&&!(cut&&/^[A-Za-z]/.test(x.at(-1))))x.pop();while(x.length>1&&!/[A-Za-z]{2}/.test(x[0]))x.shift();return x.filter(t=>/[A-Za-z0-9&]/.test(t)).join(' ').replace(/[^A-Za-z)]+$/,'').replace(/\s*\(?legacy\)?$/i,'')+(cut?'…':'')};
+ L.slice(0,first).forEach((l,i,A)=>{l.p.forEach((p,pi)=>{
+   // "Psychic (...)" is the damage in the row of a list, not a name that was cut off.
+   if(/\([^A-Za-z)]*(?:\.|…)[^A-Za-z]*$/.test(p.map(q=>q.t).join(' ')))return;
+   let w=[...p];const clean=()=>{const x=w.map(q=>q.t),cut=/(?:\.\s?\.|…)\s*\W*$/.test(x.join(' '));while(x.length>1&&!/[A-Za-z]{2}|^[A-Za-z]'/.test(x.at(-1))&&!(cut&&/^[A-Za-z]/.test(x.at(-1))))x.pop();while(x.length>1&&!/[A-Za-z]{2}/.test(x[0]))x.shift();return x.filter(t=>/[A-Za-z0-9&]/.test(t)).join(' ').replace(/[^A-Za-z)]+$/,'').replace(/\s*\(?legacy\)?$/i,'')+(cut?'…':'')};
    let t=clean();const h=med(p.map(q=>q.y1-q.y0));
    if(!/[A-Za-z]{3}/.test(t)||t.length>60||/^\W*\d|\b(ft|save|attack|action|minute|hour)\b\.?|\(\W*\)?$|\.\.\.|[,:]\s*$|^\W*(?:d ?& ?d\W*)?beyond\W*…?$/i.test(t)||SCH.test(t)||labelOf(t))return;
    const b=A[i+1],on=b&&pi<2&&b.c-l.c<h*2.6&&!labelOf(b.t)&&SCH.test(b.t)?1:0;out.push({t,h,y:l.c,x:p[0].x0,on});
