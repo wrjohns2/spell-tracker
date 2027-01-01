@@ -24,7 +24,7 @@ function field(k,v,gap){v=v.replace(/\s+/g,' ').trim();let m;
  if(k==='Duration'){if(m=DUR.exec(v)){const con=/conc/i.test(v)||m.index>0||gap;return(con?'Concentration, up to ':'')+m[0].replace(/^up to /i,'')}return v}
  // The ritual symbol is a small R on a book, which comes out as a stray letter or an @.
  if(k==='Casting Time')return(m=/^(.*\b(?:action|reaction|minutes?|hours?)\b)[\s([]*(?:[A-Za-z0-9]{1,2}|[@®©&])\W*$/i.exec(v))&&!/ritual/i.test(v)?m[1]+' (Ritual)':v;
- if(k==='Level')return/^\W*[Il|!1] ?s[tl]\b/.test(v)?'1st':(m=/\b(\d)\s?(?:st|nd|rd|th)/i.exec(v))?m[0].replace(' ',''):/cantrip/i.test(v)?'Cantrip':v;
+ if(k==='Level')return(m=/^\W*\D? ?(st|sl|nd|rd)\b/i.exec(v))?{s:'1st',n:'2nd',r:'3rd'}[m[1][0].toLowerCase()]:(m=/\b(\d)\s?(?:st|nd|rd|th)/i.exec(v))?m[0].replace(' ',''):/cantrip/i.test(v)?'Cantrip':v;
  if(k==='Range/Area'){m=/^\W*(self|touch|sight|unlimited|special|[\d,]+ ?(?:ft|feet|miles?)\.?)/i.exec(v);if(!m)return v;const a=/\(([\d,]+)[ -]?(ft|feet|foot|miles?)/i.exec(v);return m[1]+(a?` (${a[1]} ${/^mile/i.test(a[2])?a[2]:'ft.'} area)`:'')}
  if(k==='Components')return(m=/^\W*(?:[^\WVSM]{1,2}\W+)?([VSM](?:\s*[,.]?\s*[VSM]\b)*)(.*)$/.exec(v))?m[1].match(/[VSM]/g).join(', ')+(/\(.*\)/.exec(m[2])?' '+/\(.*\)/.exec(m[2])[0]:''):/^(?:\W{1,3}|[\\|/\W]*[VvYy][\W%]{0,3}|\\\S{0,3})$/.test(v)?'V':/[VSM]/.test(v)?v:'';
  if(k==='Attack/Save')return(m=/\b(STR|DEX|CON|INT|WIS|CHA)\b.*/i.exec(v))?m[0]:v;
