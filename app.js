@@ -223,7 +223,7 @@ function vChooseTop(v){const{c,lv,ls,bk}=chooseState(v),nb=bareP(v),nd=nb&&!!v.k
  ${bk?bookCount(c):''}${bk?'':kinds.map(k=>{const[a,b]=count(c,k),cant=c.ex?c.groups[k].lv.every(l=>!l):k==='cant';return`<div class="cnt1"><span><b>${a} of ${b}</b> ${c.ex?(cant?'cantrips':'spells')+' chosen':cant?'cantrips':k==='prep'?knows(c)?'spells known':'spells prepared':`level ${k} arcanum chosen`}</span><button data-a="clear" data-k="${k}" aria-label="Unselect all ${cant?'cantrips':'spells'}" ${a?'':'disabled'}>Unselect all</button></div>`}).join('')}`}
 // Everything a source can prepare at one level.
 const bookCount=c=>{const n=(c.book||[]).length,m=4+2*c.lv;return`<div class="cnt1"><span><b>${n}</b> ${n===1?'spell':'spells'} in the book<small style="display:block">${n<m?`Level ${c.lv} gives you ${m}, so you can add ${m-n} more.`:`Level ${c.lv} gives you ${m}. Copied spells come on top.`}</small></span></div>`};
-function choices(c,l,bk){const al=alwaysPrepared(c),L=l?listsFor(c):[listId(c)];return[...st.lib,...SP].filter(s=>s.l===l&&((c.ex?!!groupFor(c,s):s.c.some(x=>L.includes(x))||(c.ml||[]).includes(s.n))||al.includes(s.n))&&(bk||!l||c.id!=='wizard'||al.includes(s.n)||inBook(c,s)))}
+function choices(c,l,bk){const al=alwaysPrepared(c),L=l?listsFor(c):[listId(c)];return[...st.lib,...SP].filter(s=>s.l===l&&((c.ex?!!groupFor(c,s):s.c.some(x=>L.includes(x))||ownList(c,s))||al.includes(s.n))&&(bk||!l||c.id!=='wizard'||al.includes(s.n)||inBook(c,s)))}
 // With nothing to list, Prepare shows how many are picked at each level, and how many more there is room for.
 function prepSum(c){const lv=chooseState({cc:c.id}).lv,al=alwaysPrepared(c),A=al.map(spell).filter(Boolean),P=chosen(c).filter(s=>!al.includes(s.n)),K=[...new Set(lv.map(l=>kind(c,{l})))],w=knows(c)?'known':c.ex?'chosen':'prepared';
  const open=n=>n>0?`<b class="att">${n} open</b>`:n<0?`<b class="bad">${-n} too many</b>`:'<span>none open</span>',more=l=>[A.filter(s=>s.l===l).length,c.id==='wizard'&&l?(c.book||[]).filter(n=>spell(n)?.l===l).length:0],extra=l=>{const[a,b]=more(l);return[a?`${a} always ready`:'',b?`${b} in the book`:''].filter(Boolean).join(', ')};
@@ -531,7 +531,7 @@ const isScroll=o=>!!o&&(!!o.sc||srdItem(o.n)?.n==='Spell Scroll'),scList=(K,c=ch
 const nameLv=n=>{const m=/level (\d)|(\d)(?:st|nd|rd|th)?[- ]level/i.exec(n);return/cantrip/i.test(n)?0:m?+(m[1]||m[2]):null};
 const scLv=(o,s)=>Math.max(s.l,o.sl??nameLv(o.n)??s.l),scName=l=>`Spell Scroll (${l?'Level '+l:'Cantrip'})`;
 // Whose spell it is: the class that has it on its list and casts the highest level, if any does.
-function reader1(s,l){const top=c=>Math.max(0,maxSpell(c),...arcana(c)),L=casters().filter(c=>listsFor(c).some(x=>s.c.includes(x))||(c.ml||[]).includes(s.n)||alwaysPrepared(c).includes(s.n)).sort((a,b)=>top(b)-top(a)||mod(b)-mod(a)),c=L[0];return{c,off:!c&&s.c.length>0,over:!!c&&l>top(c)}}
+function reader1(s,l){const top=c=>Math.max(0,maxSpell(c),...arcana(c)),L=casters().filter(c=>listsFor(c).some(x=>s.c.includes(x))||ownList(c,s)||alwaysPrepared(c).includes(s.n)).sort((a,b)=>top(b)-top(a)||mod(b)-mod(a)),c=L[0];return{c,off:!c&&s.c.length>0,over:!!c&&l>top(c)}}
 const scFacts=(s,l)=>{const[dc,at]=SCROLLDC[l],roll=(s.a||'').replace(/(Ranged|Melee|Spell) attack/,`$1 attack ${sg(at)}`).replace(/save$/,`save, DC ${dc}`);
  return`<dl><dt>Time</dt><dd>${esc(s.t)}</dd><dt>Range</dt><dd>${esc(s.r)}</dd><dt>Lasts</dt><dd>${esc(s.d)}${needsConc(s,l)&&!/concentration/i.test(s.d)?', concentration':''}</dd>${roll?`<dt>Roll</dt><dd>${esc(roll)}</dd>`:''}</dl>`};
 const scLines=(s,l)=>{const r=reader1(s,l).c;return s.cu?`<div class="fxr"><span>${esc(s.cu[0])}</span><b>${esc(s.cu[1][cantripTier(ch())])}</b></div>`:lines(s,l,r?mod(r):0).map(([a,now])=>`<div class="fxr"><span>${esc(a)}</span><b class="${now.length>14?'lg':''}">${esc(now)}</b></div>`).join('')};
@@ -642,7 +642,7 @@ function vAdd(v){const d=v.draft,f=(k,ph)=>`<label>${FIELDS[k]}<input id="${v.id
  const er=i=>`<div class="tri"><label>Effect<input id="${v.id}-fl${i}" data-f="fl${i}" value="${esc(d['fl'+i])}" placeholder="${i?'':'Fire'}"></label><label>${cant?'Dice':'Amount'}<input id="${v.id}-fb${i}" data-f="fb${i}" value="${esc(d['fb'+i])}" placeholder="${i?'':cant?'1d10':'3d6'}"></label><label>${cant?'At 5, 11, 17':'Per slot level'}<input id="${v.id}-fi${i}" data-f="fi${i}" value="${esc(d['fi'+i])}" placeholder="${i?'':cant?'2d10, 3d10, 4d10':'1d6'}"></label></div>`;
  return `<h2>${v.queue?.length?`Check this, then save (${v.queue.length} more to go)`:v.read?'Check this, then save':d.old?'Edit this spell':'Type in a spell'}</h2>${v.err?`<p class="con" role="alert">${esc(v.err)}</p>`:''}${v.read?.length?`<div class="box">${v.read.map(x=>`<div>${esc(x)}</div>`).join('')}</div>`:''}${v.read&&last?.k==='spell'&&last.F.length<12?moreHint():''}${f('n')}
  <div class="half"><label>Level<select id="${v.id}-l" data-f="l">${opt('l',Array.from({length:10},(_,i)=>[i,i||'Cantrip']))}</select></label>${f('a','DEX save')}</div>
- <div class="own"><small>Who can use it</small><div class="seg">${OWNERS.map(k=>`<button data-a="dc" data-v="${k}" aria-pressed="${d.c.includes(k)}">${cap(k)}</button>`).join('')}</div></div>
+ <div class="own"><small>Who can use it</small><div class="seg">${OWNERS.map(k=>`<button data-a="dc" data-v="${k}" aria-pressed="${d.c.includes(k)}">${cap(k)}</button>`).join('')}${[...new Set([...otherNames(),...(d.oc||[])])].map(k=>`<button data-a="doc" data-v="${esc(k)}" aria-pressed="${!!d.oc?.includes(k)}">${esc(upper(k))}</button>`).join('')}</div></div>
  <div class="half">${f('t')}${f('r')}</div>${f('k')}${f('d')}
  <div class="half"><label>Concentration<select id="${v.id}-con" data-f="con">${opt('con',yn)}</select></label><label>Ritual<select id="${v.id}-rit" data-f="rit">${opt('rit',yn)}</select></label></div>
  ${(cant?[0]:[0,1,2]).map(er).join('')}
@@ -650,7 +650,9 @@ function vAdd(v){const d=v.draft,f=(k,ph)=>`<label>${FIELDS[k]}<input id="${v.id
  <label>${cant?'Cantrip upgrade':'Using a higher-level slot'}<textarea id="${v.id}-up" data-f="up" rows="3">${esc(d.up)}</textarea></label>`}
 const untag=t=>String(t||'').replace(/<\/p>/g,'\n').replace(/<[^>]*>/g,'').trim();
 const paras=t=>String(t||'').split(/\n+/).map(p=>p.trim()).filter(Boolean).map(p=>`<p>${p.replace(/[<>]/g,'')}</p>`).join('');
-const toDraft=s=>{const d={old:s.n,n:s.n,l:s.l,c:[...s.c],t:s.t,r:s.r,d:s.d,k:s.k,con:s.con,rit:s.rit||0,a:s.a,x:isBlank(s)?'':untag(s.x),up:untag(s.up)};
+// Classes that are not in the free rules, by name: the artificer, and every class the player has made.
+const otherNames=()=>[...new Set(['artificer',...st.chars.flatMap(c=>c.classes).filter(ownCasts).map(k=>String(k.nm||'').trim().toLowerCase())])].filter(x=>x&&!Object.hasOwn(CLASSES,x)),otherIn=t=>otherNames().filter(x=>new RegExp('(^|[^a-z])'+x.replace(/[^a-z0-9 ]/g,'.')+'($|[^a-z])','i').test(t||''));
+const toDraft=s=>{const d={old:s.n,n:s.n,l:s.l,c:[...s.c],oc:[...(s.oc||[])],t:s.t,r:s.r,d:s.d,k:s.k,con:s.con,rit:s.rit||0,a:s.a,x:isBlank(s)?'':untag(s.x),up:untag(s.up)};
  const R=s.cu?[[s.cu[0],s.cu[1][0],s.cu[1].slice(1).join(', ')]]:(s.u||[]).filter(e=>typeof e[1]!=='object').map(e=>[e[0],e[1]+e.slice(3).map(x=>x==='m'?' + mod':' + '+parseInt(x)).join(''),e[2]||'']);
  return rowsIn(d,R)};
 const rowsIn=(d,R)=>{for(let i=0;i<3;i++){const e=R[i]||[];d['fl'+i]=e[0]||'';d['fb'+i]=String(e[1]??'');d['fi'+i]=String(e[2]||'')}return d};
@@ -719,7 +721,7 @@ function cleanChar(x){if(x&&typeof x==='object')upgrade(x);
   tk:{max:N(t.max,0,999),cur:t.cur===null||t.cur===undefined?null:N(t.cur,0,999),tmp:N(t.tmp,0,999),ok:N(t.ok,0,3),bad:N(t.bad,0,3),hd:nums(t.hd,20),use:nums(t.use,999),insp:N(t.insp,0,1),...(t.lvl?{lvl:N(t.lvl,1,20,1)}:{}),notes:T(t.notes,20000),rl:Object.fromEntries(Object.entries(t.rl&&typeof t.rl==='object'?t.rl:{}).slice(0,100).map(([k,e])=>[T(k),e?.off?{off:1}:{...([4,6,8,10,12,20].includes(e?.d)?{d:e.d}:Array.isArray(e?.c)?{c:L(e.c).filter(x=>typeof x==='string').map(x=>T(x,30)).slice(0,20)}:{}),...(e?.one?{one:1}:{}),...(Array.isArray(e?.v)?{v:L(e.v).slice(0,20).map(x=>typeof x==='number'?N(x,1,20,1):typeof x==='string'?T(x,30):null),s:L(e.s).slice(0,20).map(x=>x?1:0)}:{})}])),
    ovr:Object.fromEntries(Object.entries(t.ovr&&typeof t.ovr==='object'?t.ovr:{}).slice(0,100).map(([k,o])=>[k,o?.hide?{hide:1}:{max:N(o?.max,1,999,1),back:o?.back==='all'?'all':N(o?.back,0,1)}])),...(t.dn?{dn:t.dn===2?2:1}:{}),own:L(t.own).map(o=>({...mine5(o),n:T(o?.n),max:N(o?.max,1,9999,1),...(o?.f?{f:T(o.f,60)}:{}),back:BACKS.includes(o?.back)?o.back:'',...(o?.rc&&regainOf(T(o.rc,20))?{rc:T(o.rc,20)}:{}),...(Array.isArray(o?.sp)?{sp:L(o.sp).filter(e=>Array.isArray(e)&&typeof e[0]==='string').map(e=>{const a=N(e[1],0,99),l=N(e[3],0,9);return[T(e[0]),a,N(e[2],a,Math.min(99,a+8),a),...(l?[l]:[])]})}:{}),...(typeof o?.g==='string'?{g:T(o.g)}:{}),...(typeof o?.it==='string'?{it:T(o.it)}:{}),...(o?.due?{due:1}:{}),used:N(o?.used,0,9999)})),items:L(t.items).map(o=>({...mine5(o),n:T(o?.n),q:N(o?.q,0,9999),...(o?.x?{x:T(o.x,30000)}:{})})),mh:L(t.mh).filter(o=>typeof o?.n==='string').slice(0,30).map(o=>({n:T(o.n),v:N(o.v,-999,999),...(o.off?{off:1}:{}),...(o.stay?{stay:1}:{}),...(o.sp?{sp:1}:{}),...(o.roll&&rollOfText(T(o.roll,20))?{roll:T(o.roll,20)}:{})})),on:L(t.on).map(o=>({n:T(o?.n),d:T(o?.d),...(o?.off?{off:1}:{})}))}};
  if(typeof x.imp==='string'&&x.imp.length<1e6)c.imp=x.imp;return tidy(c)}
-// Puts right what the picture reader once got wrong in spells that are already saved: the ritual symbol, a lone V, a stray letter in a roll, the material at the end of the text, tags of a web page, and a save that was only a bonus to saves.
+// Puts right what the picture reader once got wrong in spells that are already saved: the ritual symbol, a lone V, a stray letter in a roll, the material at the end of the text, tags and the class list of a web page, and a save that was only a bonus to saves.
 function mend(s){if(!s||typeof s.x!=='string')return s;let m;
  if(m=/^((?:bonus )?action|reaction|\d+ (?:minute|hour)s?)(?: [A-Z]| ?[@®©])$/i.exec(s.t||'')){s.t=m[1];s.rit=1}
  else if(s.rit&&(m=/^(\d+) (Minute|Hour)$/.exec(s.t||''))&&+m[1]>1){s.t+='s';s.rit=0}
@@ -727,11 +729,12 @@ function mend(s){if(!s||typeof s.x!=='string')return s;let m;
  for(const k of['x','up'])if(typeof s[k]==='string')s[k]=s[k].replace(/\b(\d+d\d+)é/g,'$1');
  if((m=/\s*\*\s?-\s?\(([^()<]{3,200})\)\s*<\/p>$/.exec(s.x))&&/M$/.test(s.k||'')){s.k+=` (${m[1]})`;s.x=s.x.slice(0,m.index)+'</p>'}
  if((m=/<p>([a-z]+(?: [a-z]+){2,9})<\/p>$/.exec(s.x))&&/\b(abjuration|conjuration|divination|enchantment|evocation|illusion|necromancy|transmutation)\b/.test(m[1])&&/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|cantrip)\b/.test(m[1])&&m.index)s.x=s.x.slice(0,m.index);
+ if((m=/<p>\W*Available(?: For:?)? ((?:artificer|bard|cleric|druid|monk|paladin|ranger|sorcerer|warlock|wizard)\b[^<]*)<\/p>$/i.exec(s.x))&&m.index){const w=m[1].toLowerCase();if(/\bartificer\b/.test(w))s.oc=[...new Set([...(s.oc||[]),'artificer'])];s.x=s.x.slice(0,m.index);s.c=[...new Set([...(s.c||[]),...Object.keys(CLASSES).filter(k=>CLASSES[k].prep&&!isOwn({id:k})&&new RegExp('\\b'+k+'\\b').test(w))])]}
  if(/^(STR|DEX|CON|INT|WIS|CHA) save$/.test(s.a||'')&&/Advantage on [^.]*saving throws/i.test(s.x)&&!/saving throw\b/i.test(s.x))s.a='';
  return s}
 function cleanSpell(s){
  if(!s||typeof s.n!=='string'||!s.n)return null;const T=v=>typeof v==='string'?v.slice(0,30000):'',A=v=>typeof v==='number'?v:T(v),l=Math.max(0,Math.min(9,Math.trunc(+s.l)||0));
- const o={n:s.n.slice(0,200),own:1,l,s:T(s.s)||'Your own',c:(Array.isArray(s.c)?s.c:[]).filter(x=>Object.hasOwn(CLASSES,x)),con:s.con?1:0,rit:s.rit?1:0};for(const k of['t','r','d','k','a','x','up'])o[k]=T(s[k]);if(s.blank)o.blank=1;
+ const o={n:s.n.slice(0,200),own:1,l,s:T(s.s)||'Your own',c:(Array.isArray(s.c)?s.c:[]).filter(x=>Object.hasOwn(CLASSES,x)),con:s.con?1:0,rit:s.rit?1:0};for(const k of['t','r','d','k','a','x','up'])o[k]=T(s[k]);if(s.blank)o.blank=1;const oc=(Array.isArray(s.oc)?s.oc:[]).filter(x=>typeof x==='string'&&x).slice(0,20).map(x=>x.slice(0,40).toLowerCase());if(oc.length)o.oc=oc;
  if(Array.isArray(s.u))o.u=s.u.filter(Array.isArray).slice(0,12).map(e=>[T(e[0]),e[1]&&typeof e[1]==='object'?Object.fromEntries(Object.entries(e[1]).map(([k,v])=>[+k||0,T(String(v))])):A(e[1]),...e.slice(2,8).map(A)]);
  if(Array.isArray(s.cu)&&Array.isArray(s.cu[1])&&s.cu[1].length===4)o.cu=[T(s.cu[0]),s.cu[1].map(T)];return mend(o)}
 function readBackup(text){
@@ -750,7 +753,7 @@ async function saveBackup(){const day=new Date(),name=`5e-sheet-${dayName(day)}.
  if(w=await giveFile({app:'spell-tracker',v:st.v,saved:day.toISOString(),cur:st.cur,chars:st.chars,lib:st.lib,col:cleanCol(st.col)},name)){st.saved=day.toISOString();say('Backup made',`<p>${esc(name)}</p>${whereTo(w)||'<p>Check that it is where you chose to keep it.</p>'}`)}
  all()}
 // One character's file: the character, and every added spell it names or its classes can use. An older app refuses it, so it can never replace everything there.
-function libFor(c){const S=new Set(),walk=x=>{if(typeof x==='string')S.add(x);else if(x&&typeof x==='object')for(const k in x){S.add(k.split('|').pop());walk(x[k])}};walk({...c,imp:0});const ids=c.classes.flatMap(k=>[k.id,k.cl]);return st.lib.filter(s=>S.has(s.n)||s.c.some(x=>ids.includes(x)))}
+function libFor(c){const S=new Set(),walk=x=>{if(typeof x==='string')S.add(x);else if(x&&typeof x==='object')for(const k in x){S.add(k.split('|').pop());walk(x[k])}};walk({...c,imp:0});const ids=c.classes.flatMap(k=>[k.id,k.cl]);return st.lib.filter(s=>S.has(s.n)||s.c.some(x=>ids.includes(x))||c.classes.some(k=>ownList(k,s)))}
 async function exportPart(v){const day=new Date(),x=xpOf(v),c=st.chars[x],o={app:'spell-tracker',v:st.v,saved:day.toISOString()};
  const lib=c?libFor(c):st.lib,name=`5e-sheet-${c?(c.name||label(c)).normalize('NFKD').replace(/[^\w ]/g,'').trim().replace(/\s+/g,'-').slice(0,40)||'character':'spells'}-${dayName(day)}.json`;let w;
  if(w=await giveFile(c?{...o,kind:'character',char:c,lib}:{...o,kind:'rest',lib,conMax:conMax()},name))say(c?`${c.name||label(c)} exported`:'Everything else exported',`<p>${esc(name)}</p><p>${c?`The character, with ${lib.length} added spell${lib.length===1?'':'s'}.`:`${lib.length} added spell${lib.length===1?'':'s'}, and how many concentration spells you allow. No characters.`} On the other device, open Home and tap Import.</p>${whereTo(w)}`)}
@@ -759,10 +762,10 @@ function joinLib(L){const R={add:0,fill:0,diff:[]};for(const s of L){const i=st.
 // Spells whose text differs are settled one by one, or all that are left at once. Until then the one here stays.
 let pend=null;
 const libSaid=R=>`<p>${[R.add?`${R.add} added spell${R.add===1?'':'s'} came with it.`:'',R.fill?`${R.fill} spell${R.fill>1?'s':''} here had no description and got the incoming one.`:'',R.took?`${R.took} spell${R.took>1?'s':''} changed to the incoming version.`:'',R.kept?`${R.kept} spell${R.kept>1?'s':''} kept as ${R.kept>1?'they were':'it was'}.`:''].filter(Boolean).join(' ')||'No new spells in it.'}</p>`;
-const SPF=[['l','Level'],['s','School'],['c','Classes'],['t','Casting time'],['r','Range'],['k','Components'],['d','Duration'],['con','Concentration'],['rit','Ritual'],['a','Attack or save'],['cu','Amounts'],['u','Amounts by slot level']];
+const SPF=[['l','Level'],['s','School'],['c','Classes'],['oc','Other classes'],['t','Casting time'],['r','Range'],['k','Components'],['d','Duration'],['con','Concentration'],['rit','Ritual'],['a','Attack or save'],['cu','Amounts'],['u','Amounts by slot level']];
 function sayDone(){const p=pend;pend=null;say(p.h,libSaid(p.R)+p.end)}
 function sayDiff(){const p=pend,n=p.R.diff.length;if(p.i>=n)return sayDone();const a=p.R.diff[p.i],o=cleanSpell(st.lib.find(x=>x.n===a.n)),left=n-p.i,J=x=>JSON.stringify(x??''),F=SPF.filter(([k])=>J(o[k])!==J(a[k]));
- const show=(k,v)=>k==='con'||k==='rit'?v?'Yes':'No':k==='l'?v||'Cantrip':k==='c'?v.map(x=>CLASSES[x].nm||cap1(x)).join(', ')||'None':k==='u'||k==='cu'?(k==='cu'?(v?[v]:[]):v||[]).map(e=>e.map(y=>y&&typeof y==='object'?Object.values(y).join(', '):y).join(' ')).join('; ')||'None':v||'None';
+ const show=(k,v)=>k==='con'||k==='rit'?v?'Yes':'No':k==='l'?v||'Cantrip':k==='oc'?(v||[]).map(upper).join(', ')||'None':k==='c'?v.map(x=>CLASSES[x].nm||cap1(x)).join(', ')||'None':k==='u'||k==='cu'?(k==='cu'?(v?[v]:[]):v||[]).map(e=>e.map(y=>y&&typeof y==='object'?Object.values(y).join(', '):y).join(' ')).join('; ')||'None':v||'None';
  const side=(t,q)=>`<section aria-label="${t}"><h3>${t}</h3>${F.map(([k,l])=>`<p><b>${l}:</b> ${esc(show(k,q[k]))}</p>`).join('')}${J([o.x,o.up])!==J([a.x,a.up])?rich(q.x)+(q.up?`<p><b>Using a higher-level slot</b></p>${rich(q.up)}`:''):'<p>The description is the same.</p>'}</section>`;
  $('report').innerHTML=`<div role="alertdialog" aria-label="Spells that differ"><h2>${n===1?'1 spell is different':`${n} spells are different`}</h2><p>${n>1?`${p.i+1} of ${n}: `:''}<b>${esc(a.n)}</b>. Which one do you want to keep?</p><div class="dif" tabindex="0">${side('Current',o)}${side('Incoming',a)}</div><div class="difb"><button data-dif="cur">Current</button><button data-dif="in">Incoming</button>${left>1?`<button data-dif="cur" data-all="1">Current for all${p.i?' left':''}</button><button data-dif="in" data-all="1">Incoming for all${p.i?' left':''}</button>`:''}</div></div>`;$('report').hidden=false;$('report').scrollTop=0}
 function settle(w,every){const p=pend;do{const a=p.R.diff[p.i++],i=st.lib.findIndex(x=>x.n===a.n);if(w==='in'){if(i>=0)st.lib[i]=a;p.R.took=(p.R.took||0)+1}else p.R.kept=(p.R.kept||0)+1}while(every&&p.i<p.R.diff.length);sayDiff();all()}
@@ -1008,10 +1011,10 @@ const edit=(v,d)=>{v.ret=v.tab;if(v.tab!=='stat')v.from=v.tab;v.draft=d;v.err=''
 const slotOf=(c,d)=>d.t==='own'?[c.tk.own[d.k],'used']:d.t==='free'?[c.freeUsed,d.k]:[c.tk[d.t],d.k];
 // Puts a spell that was read into the form to check. Returns what is wrong, if anything.
 function takeRead(v,q){
- const d=q.draft,same=n=>findSpell(n,st.lib),was=v.pfor?spell(v.pfor):d.n&&same(d.n),no=r=>q.note=q.note.filter(x=>!r.test(x));
+ const d=q.draft,same=n=>findSpell(n,st.lib);d.oc=otherIn(q.tail);if(d.oc.length)q.note=q.note.filter(x=>!/^No class/.test(x));const was=v.pfor?spell(v.pfor):d.n&&same(d.n),no=r=>q.note=q.note.filter(x=>!r.test(x));
  if(!v.pfor&&d.n&&findSpell(d.n,SP))return`${findSpell(d.n,SP).n} is already in the free rules, with its full text.`;
  if(v.pfor&&d.n&&same(d.n)!==was)return`This text is for ${d.n}, not ${v.pfor}.`;
- if(was){d.old=was.n;d.n=was.n;d.c=[...new Set([...was.c,...d.c])];if(d.c.length)no(/^No class/);if(q.note.some(x=>/^The level was/.test(x))){d.l=was.l;no(/^The level was/)}for(const k of['t','r','d','k'])d[k]||=was[k];if(was.con&&!d.con){d.con=1;no(/^Check Conc/)}
+ if(was){d.old=was.n;d.n=was.n;d.c=[...new Set([...was.c,...d.c])];d.oc=[...new Set([...(was.oc||[]),...d.oc])];if(d.c.length)no(/^No class/);if(q.note.some(x=>/^The level was/.test(x))){d.l=was.l;no(/^The level was/)}for(const k of['t','r','d','k'])d[k]||=was[k];if(was.con&&!d.con){d.con=1;no(/^Check Conc/)}
   if(!isBlank(was))q.note.unshift(`This replaces the ${was.n} you already have.`)}
  if(!d.n)q.note.unshift('The name was not found, so type it in.');
  rowsIn(d,d.rows);v.draft=d;v.read=q.note;v.err='';v.pg.add=0;v.tab='add'}
@@ -1089,7 +1092,7 @@ async function readShots(v,files){
    const cut=/…$/.test(q.draft.n||''),stem=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');if(want&&(!q.draft.n||cut&&stem(want).startsWith(stem(q.draft.n))))q.draft.n=want;else if(cut)q.note.unshift('D&D Beyond cut the name off in this picture. Type the rest of it.');
    const f=q.draft.n&&findSpell(q.draft.n,SP);if(f&&v.scf){giveScroll(v,f.n);no.push(`${f.n} is on the scroll, with the text from the free rules.`);continue}if(f){no.push(`${f.n} is already in the app, with its full text.`);continue}
    const old=q.draft.n&&findSpell(q.draft.n,st.lib);
-   if(v.scf)q.note=q.note.filter(x=>!/^No class/.test(x));else if(!q.draft.c.length&&!old?.c.length&&c&&!c.ex){q.draft.c=listId(c)?[listId(c)]:[];q.note=q.note.map(x=>/^No class/.test(x)?`No class was found, so it is set to ${nameOf(c)}.`:x)}
+   q.draft.oc=otherIn(q.tail);if(v.scf||q.draft.oc.length)q.note=q.note.filter(x=>!/^No class/.test(x));else if(!q.draft.c.length&&!old?.c.length&&c&&!c.ex){q.draft.c=listId(c)?[listId(c)]:[];q.note=q.note.map(x=>/^No class/.test(x)?`No class was found, so it is set to ${nameOf(c)}.`:x)}
    good.push(q)}
   for(const i of lost)no.push(`${files.length>1?`Picture ${i+1} does`:'This picture does'} not look like a spell. The top of the spell, with its name and casting time, has to be in one of the pictures.`);
   const G=good.length;v.queue=good;if(G)nextRead(v);all();
@@ -1133,6 +1136,7 @@ const pass={upgo(){takeNew?.()},rnotes(v){v.rn=!v.rn;v.rna=0;v.rv=v.rn?[NOTES[0]
  meta(v){v.from=v.tab;v.pg.meta=0;v.tab='meta'},mmt(v,d){const L=mmOn(v,v.sel.n),i=L.indexOf(d.n),c=sorc(),more=n=>/^(Empowered|Seeking)/.test(n);if(i>=0)L.splice(i,1);else{const one=L.filter(n=>!more(n));if(!more(d.n)&&one.length>=(c.lv>=7?2:1))L.splice(L.indexOf(one[0]),1);L.push(d.n)}v.mm={n:v.sel.n,L}},
  cc(v,d){v.cc=d.v},cl(v,d){const{ls}=chooseState(v),l=+d.v;v.cls=ls.includes(l)?ls.filter(x=>x!==l):[...ls,l]},cls(v,d){v.cls=d.v?[...chooseState(v).lv]:[]},tf(v,d){v[d.k]=v[d.k]===d.v?'':d.v},
  add(v){viaMenu(v);v.queue=[];const{c,cl}=v.scf?{cl:v.scq.l??1}:chooseState(v);v.draft=rowsIn({n:v.scf?v.scq.s:'',l:cl??1,c:c&&!c.ex&&listId(c)?[listId(c)]:[],t:'Action',r:'60 feet',d:'Instantaneous',k:'V, S',con:0,rit:0,a:'',x:'',up:''},[]);v.err='';v.read=null;v.pg.add=0;v.tab='add'},
+ doc(v,d){const a=v.draft.oc??=[],i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
  dc(v,d){const a=v.draft.c,i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1)},
  paste(v){viaMenu(v);v.queue=[];v.draft={raw:''};v.pfor='';v.err='';v.pg.paste=0;v.tab='paste'},
  pasteFor(v){pass.paste(v);v.pfor=v.sel.n},
@@ -1289,7 +1293,7 @@ const act={...pass,...palAct,
  saveSpell(v){const d=v.draft,n=d.n.trim(),l=+d.l,bad=t=>{v.err=t;v.pg.add=0};undo=null;
   if(!n)return bad('Give the spell a name.');if(/(…|\.\.\.)$/.test(n))return bad('The name is cut off. Type the rest of it, then save.');
   if(n!==d.old&&[...st.lib,...SP].some(s=>s.n.toLowerCase()===n.toLowerCase()&&s.n!==d.old))return bad('There is already a spell with that name.');
-  const mine=!v.scf&&!d.old&&casters().length?chooseState(v).c:null,own=mine&&isOwn(mine)?mine:null;if(!d.c.length&&!v.scf&&!own&&!st.lib.some(x=>x.n===d.old&&!x.c.length))return bad('Pick at least one class that can use it.');
+  const mine=!v.scf&&!d.old&&casters().length?chooseState(v).c:null,own=mine&&isOwn(mine)?mine:null;if(!d.c.length&&!d.oc?.length&&!v.scf&&!own&&!st.lib.some(x=>x.n===d.old&&!x.c.length))return bad('Pick at least one class that can use it.');
   const E=[];let cu;
   for(let i=0;i<(l?3:1);i++){const lab=String(d['fl'+i]||'').trim(),b=!l&&/ or /i.test(d['fb'+i]||'')?d['fb'+i].split(/ or /i).every(x=>x.trim()&&amount(x)):amount(d['fb'+i]);if(!b)return bad('Write amounts like 3d6, 2d8 + mod or 5.');
    if(!l){const T=String(d.fi0||'').split(',').map(x=>x.trim()).filter(Boolean);if(T.length&&T.length!==3)return bad('Give three amounts, for levels 5, 11 and 17.');if(d.fb0)cu=[lab||'Effect',[d.fb0.trim(),...(T.length?T:Array(3).fill(d.fb0.trim()))]];break}
@@ -1298,18 +1302,18 @@ const act={...pass,...palAct,
    if(typeof b[0]==='number'&&typeof u[0]==='string'&&u[0]||typeof u[0]==='number'&&typeof b[0]==='string')return bad('Use dice for both amounts, or plain numbers for both.');
    E.push([lab||'Effect',b[0],u[0]||0,...b[1]])}
   const was=st.lib.find(s=>s.n===d.old),keep=was&&l===was.l?(was.u||[]).filter(e=>typeof e[1]==='object'):[];
-  const s={n,own:1,l,s:d.s||was?.s||'Your own',c:[...d.c],t:d.t||'Not entered',r:d.r||'Not entered',d:d.d||'Not entered',k:d.k||'Not entered',con:+d.con,rit:+d.rit,a:d.a,x:paras(d.x),up:paras(d.up)};
+  const s={n,own:1,l,s:d.s||was?.s||'Your own',c:[...d.c],t:d.t||'Not entered',r:d.r||'Not entered',d:d.d||'Not entered',k:d.k||'Not entered',con:+d.con,rit:+d.rit,a:d.a,x:paras(d.x),up:paras(d.up),...(d.oc?.length?{oc:[...d.oc]}:{})};
   if(cu)s.cu=cu;if(l&&E.length+keep.length)s.u=[...E,...(v.read?[]:keep)];
   st.lib=[...st.lib.filter(x=>x!==was),s];
   if(was&&was.n!==n)for(const c of st.chars){for(const k in c.prep)c.prep[k]=c.prep[k].map(x=>x===was.n?n:x);for(const x of c.con)if(x.n===was.n)x.n=n;for(const o of c.tk.own)for(const e of o.sp||[])if(e[0]===was.n)e[0]=n;for(const o of[...c.tk.items,...c.sh.eq])if(o.sc===was.n){o.sc=n;if(o.n.startsWith('Spell Scroll: '+was.n)){if(!o.o&&!o.of)o.of=o.n;o.n=o.n.replace(was.n,()=>n)}}for(const g of c.gear)g.spells=g.spells.map(x=>x===was.n?n:x);for(const k of c.classes)if(k.book)k.book=k.book.map(x=>x===was.n?n:x);for(const k of c.classes)for(const y of['alw','ml'])if(k[y])k[y]=k[y].map(x=>x===was.n?n:x);rekey(c,k=>k.endsWith('|'+was.n)?k.slice(0,-was.n.length)+n:k)}
-  if(own&&!d.c.some(x=>listsFor(own).includes(x))&&!(own.ml||[]).includes(n))(own.ml??=[]).push(n);
-  const c=ch(),at=readyAll().find(q=>q.s===s)?.c,k=at||own||casters().find(x=>d.c.includes(listId(x)));
+  if(own&&!d.c.some(x=>listsFor(own).includes(x))&&!ownList(own,s))(own.ml??=[]).push(n);
+  const c=ch(),at=readyAll().find(q=>q.s===s)?.c,k=at||own||casters().find(x=>d.c.includes(listId(x)))||casters().find(x=>ownList(x,s));
   if(k&&k.id==='wizard'&&l&&!was&&!v.scf)setBook(k,n,true);
   if(k&&!at&&!was&&!v.scf&&!(k.id==='wizard'&&v.bk1)&&can(k,s)){const[a,b]=count(k,kind(k,s));if(a<b)(c.prep[k.id]??=[]).push(n)}
   if(v.scf){giveScroll(v,n);if(v.queue?.length){nextRead(v);return}v.read=null;return}
   if(v.queue?.length){nextRead(v);return}
   v.read=null;v.tab='choose';// The levels, filters and class the player had picked stay as they were.
-  const cur=chooseState(v).c,to=cur&&(v.sel?.n===d.old&&d.old||!cur.ex&&d.c.includes(listId(cur)))?cur.id:k?.id;if(to){v.cc=to;if(!v.cls)v.cls=[l];v.sel={n,c:to};v.open=true}}};
+  const cur=chooseState(v).c,to=cur&&(v.sel?.n===d.old&&d.old||!cur.ex&&(d.c.includes(listId(cur))||ownList(cur,s)))?cur.id:k?.id;if(to){v.cc=to;if(!v.cls)v.cls=[l];v.sel={n,c:to};v.open=true}}};
 {const f=act.esave;act.esave=(v,d)=>{if(v.draft.kind==='pal')return palSave(v);const c=ch(),was=usedIds(c);tracked='';f(v,d);tracked=trackNew(c,was)}}
 // Anything called Delete asks first.
 let yes=null;

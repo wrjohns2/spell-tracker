@@ -33,7 +33,8 @@ function field(k,v,gap){v=v.replace(/\s+/g,' ').trim();let m;
 const INLINE=/^\W*(Casting Time|Range(?:\/Area)?|Components?|Duration|Attack\/Save|School|Level)\s*:\s*(.*)$/i;
 const RANK=new RegExp('(?:\\bLevel (\\d)\\b|\\b(\\d) ?(?:st|nd|rd|th)[ -]*Level\\b)','i'),SCH=new RegExp('\\b('+SCHOOLS+')\\b','i');
 const rank=t=>{if(t.length>90)return;const s=SCH.exec(t),l=RANK.exec(t);return s&&(l||/\bcantrip\b/i.test(t))?(l?`Level ${l[1]||l[2]} ${s[1]}`:`${s[1]} Cantrip`)+(/\([^)]*\)/.exec(t)?.[0]?' '+/\([^)]*\)/.exec(t)[0]:'')+(/ritual/i.test(t)&&!/\(.*ritual/i.test(t)?' (Ritual)':''):undefined};
-const END=/^\W*(view details|tags\s*:|available for|spell tags|player'?s handbook|basic rules|free rules)/i;
+// "Available For:" can wrap, which puts the first classes right after "Available".
+const END=/^\W*(view details|tags\s*:|available for|available\W*$|available\W+(?:artificer|bard|cleric|druid|monk|paladin|ranger|sorcerer|warlock|wizard)\b|spell tags|player'?s handbook|basic rules|free rules)/i;
 // One picture: its spell heading, when it has one, and the lines below it.
 function readPage(words,H){
  const L=linesOf(words,H).filter(l=>!phoneBar(l)),F={},used=new Set();let first=L.length,last=-1;
@@ -73,6 +74,7 @@ function bodyOf(L){
  const P=[];let end=L.findIndex(l=>END.test(l.t));if(end<0)end=L.length;const B=L.slice(0,end),step=(l,i)=>l.first?0:l.from?l.c-l.from.c:l.c-B[i-1].c,gaps=B.slice(1).map((l,i)=>step(l,i+1)).filter(g=>g>0),up=[...gaps].sort((a,b)=>a-b),mid=up[Math.floor(up.length*.3)]||0,pitch=up.length&&up.length<8&&up[0]*1.35<mid&&up[0]>med(B.map(l=>l.h))*1.2?up[0]:mid;
  B.forEach((l,i)=>{const dot=/^\s*(?:[«»•◦·]|[¢©e*-](?=\s+[A-Z][a-z]+ [a-z]))\s+(?=[A-Z])/,t=l.t.replace(dot,'• ').replace(/\s+/g,' ').trim();if(!/[A-Za-z0-9]{2}/.test(t))return;const p=B[i-1],b=/^\W{0,2}(Using a Higher|At Higher Level|Cantrip Upgrade)/i.test(t);
   if(!P.length||b||/^• /.test(t)||i&&step(l,i)>pitch*1.25)P.push(t);else P[P.length-1]+=(/[a-z]-$/.test(P.at(-1))?'':' ')+t});
+ while(end<L.length&&P.length>1&&lets(P.at(-1)).length<4)P.pop();
  return[...P.flatMap(p=>{const m=/^(.*\S)\s+(\*\s?-\s?\(.{3,200}\)\W*)$/.exec(p);return m?[m[1],m[2]]:[p]}).map(p=>{const m=/^\W{0,4}\((.{3,200})\)\W*$/.exec(p);return m?`* - (${m[1]})`:dice(p)}),...(end<L.length?['Tags: '+L.slice(end).map(l=>l.t.replace(/\s+/g,' ')).join(' ')]:[])]}
 // All the pictures: a heading starts a spell, and a picture with no heading carries one on. Known names repair a misread one.
 function shotSpells(pages,known=[],level=()=>undefined){
@@ -183,7 +185,9 @@ function bookMark(W,x,c){for(const a of W){if(!/^(?:action|reaction|minutes?|hou
   if(ink>h*h*.22){W.push({t:'®',x0:X,x1:X+Math.round(h),y0:a.y0,y1:a.y1});return}}}
 // One picture of a spell. What is missing at first is looked for again at other sizes, because the reader can skip a whole label.
 const NEED=['Level','Casting Time','Range/Area','Components','Duration'];
-async function spellPage(w,file){const r=await shotWords(w,file),P=readPage(r.words,r.H),grid=Object.keys(P.F).filter(k=>GRID.some(([g])=>g===k)).length>2,lack=()=>[...NEED.filter(k=>!P.F[k]&&!(k==='Level'&&P.F.rank)),...(lets(P.name[0]||'').length<4?['name']:[])];
+async function spellPage(w,file){const r=await shotWords(w,file),P=readPage(r.words,r.H),av=r.words.findLast(o=>/^available$/i.test(o.t)),grid=Object.keys(P.F).filter(k=>GRID.some(([g])=>g===k)).length>2,lack=()=>[...NEED.filter(k=>!P.F[k]&&!(k==='Level'&&P.F.rank)),...(lets(P.name[0]||'').length<4?['name']:[])];
+ // The boxes with the classes are read once more, enlarged: the reader often skips some. What both readings find counts.
+ if(av){const h=av.y1-av.y0,W=Math.max(...r.words.map(o=>o.x1)),q=await r.part(0,av.y0-h*1.5,W+h,Math.min(r.H,av.y1+h*7),h),l=P.L.at(-1)||{c:av.y0,h,top:1};P.L.push({w:[],p:[],x0:0,h,top:1,c:l.c+h*3,t:'Available for: '+q.words.map(o=>o.t).join(' ')})}
  if(!P.head||!grid)return P;
  for(const k of[1.3,.8,1.6]){if(!lack().length)break;const q=await r.again(k),Q=readPage(q.words,q.H);if(!Q.head)continue;for(const k of NEED)P.F[k]??=Q.F[k];if(lets(P.name[0]||'').length<4&&lets(Q.name[0]||'').length>3)P.name=[...Q.name,...P.name]}
  // The level stands left of the casting time, by itself. Else the row of the list above has it.

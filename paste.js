@@ -49,7 +49,7 @@ function readSpell(raw){
  if(l===0&&up&&rows.length&&!rows[0][2])note.push('Its figures at levels 5, 11 and 17 were not found. Add them if the dice change.');
  if(rows.guess)note.push('Check the upcast figures: this spell has more than one roll that grows.');
  if(!text)note.push('No description was found.');
- return{note,draft:{n:name,l:l??1,c,t:clean(ct.replace(/\s*(or|\()?\s*ritual\)?/i,'').replace(/^1 (?=(bonus )?action|reaction)/i,'')),r:clean(F.range),d,k,con:con?1:0,rit,a,s:upper((F.school||'').toLowerCase()),rows:[...rows],x:text,up}}}
+ return{note,tail:where,draft:{n:name,l:l??1,c,t:clean(ct.replace(/\s*(or|\()?\s*ritual\)?/i,'').replace(/^1 (?=(bonus )?action|reaction)/i,'')),r:clean(F.range),d,k,con:con?1:0,rit,a,s:upper((F.school||'').toLowerCase()),rows:[...rows],x:text,up}}}
 // Every dice roll in the description, with what it is for.
 // Older texts write damage types and hit points in small letters.
 const caps=t=>t.replace(/\b(acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)(?=(?:,? (?:or|and) \w+)? damage\b)/g,x=>upper(x)).replace(/\b(temporary )?hit points\b/g,x=>upper(x));

@@ -44,6 +44,8 @@ function alwaysPrepared(c){if(c.ex)return Object.keys(c.fixed);const k=CLASSES[c
  for(const t of[k.always,k.subs[c.sub]||{}])for(const l in t)if(c.lv>=l)out.push(...t[l]);
  // What the player lists for a subclass that is not in the free rules.
  for(const n of!c.sub&&c.alw||[])if(!out.includes(n))out.push(n);return out}
+// A spell that is on the list of a class of the player's own: added by hand on the class, or marked on the spell by the name of the class (oc), such as artificer.
+const ownList=(c,s)=>(c.ml||[]).includes(s.n)||isOwn(c)&&(s.oc||[]).some(x=>x===String(c.nm||'').trim().toLowerCase()||x===String(c.src||'').trim().toLowerCase());
 const listsFor=c=>c.id==='bard'&&c.lv>=10?['bard','cleric','druid','wizard']:[listId(c)];
 // Species, feats and features that give spells. Free casts come back on a long rest.
 const INT_WIS_CHA=['Intelligence','Wisdom','Charisma'];
@@ -166,4 +168,4 @@ function usesOf(text,ch){
  const v=Math.floor(sum());return i>=T.length&&Number.isFinite(v)?v:null}
 const cantripTier=ch=>{const t=totalLevel(ch);return t>=17?3:t>=11?2:t>=5?1:0};
 const needsConc=(s,k)=>!!s.con&&!(s.n==='Bestow Curse'&&k>=5)&&!(s.n==='Major Image'&&k>=4);
-if(typeof module!=='undefined')module.exports={INT_WIS_CHA,listsFor,SPECIES,FEATS,extraSources,freeCasts,groupFor,CLASSES,castAs,isThird,isOwn,ownCasts,OWNPREP,canCast,listId,spellSlots,pact,maxSpell,arcana,alwaysPrepared,castOptions,defaultOption,effect,cantripTier,needsConc,profBonus,totalLevel,hitDice,guessHp,features,hurt,usesOf,freeBack};
+if(typeof module!=='undefined')module.exports={INT_WIS_CHA,ownList,listsFor,SPECIES,FEATS,extraSources,freeCasts,groupFor,CLASSES,castAs,isThird,isOwn,ownCasts,OWNPREP,canCast,listId,spellSlots,pact,maxSpell,arcana,alwaysPrepared,castOptions,defaultOption,effect,cantripTier,needsConc,profBonus,totalLevel,hitDice,guessHp,features,hurt,usesOf,freeBack};
