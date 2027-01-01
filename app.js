@@ -746,6 +746,10 @@ function cleanChar(x){if(x&&typeof x==='object')upgrade(x);
    ovr:Object.fromEntries(Object.entries(t.ovr&&typeof t.ovr==='object'?t.ovr:{}).slice(0,100).map(([k,o])=>[k,o?.hide?{hide:1}:{max:N(o?.max,1,999,1),back:o?.back==='all'?'all':N(o?.back,0,1)}])),...(t.dn?{dn:t.dn===2?2:1}:{}),own:L(t.own).map(o=>({...mine5(o),n:T(o?.n),max:N(o?.max,1,9999,1),...(o?.f?{f:T(o.f,60)}:{}),back:BACKS.includes(o?.back)?o.back:'',...(o?.rc&&regainOf(T(o.rc,20))?{rc:T(o.rc,20)}:{}),...(Array.isArray(o?.sp)?{sp:L(o.sp).filter(e=>Array.isArray(e)&&typeof e[0]==='string').map(e=>{const a=N(e[1],0,99),l=N(e[3],0,9);return[T(e[0]),a,N(e[2],a,Math.min(99,a+8),a),...(l?[l]:[])]})}:{}),...(typeof o?.g==='string'?{g:T(o.g)}:{}),...(typeof o?.it==='string'?{it:T(o.it)}:{}),...(o?.due?{due:1}:{}),used:N(o?.used,0,9999)})),items:L(t.items).map(o=>({...mine5(o),n:T(o?.n),q:N(o?.q,0,9999),...(o?.x?{x:T(o.x,30000)}:{})})),mh:L(t.mh).filter(o=>typeof o?.n==='string').slice(0,30).map(o=>({n:T(o.n),v:N(o.v,-999,999),...(o.off?{off:1}:{}),...(o.stay?{stay:1}:{}),...(o.sp?{sp:1}:{}),...(o.roll&&rollOfText(T(o.roll,20))?{roll:T(o.roll,20)}:{})})),on:L(t.on).map(o=>({n:T(o?.n),d:T(o?.d),...(o?.off?{off:1}:{})}))}};
  if(typeof x.imp==='string'&&x.imp.length<1e6)c.imp=x.imp;return tidy(c)}
 // Puts right what the picture reader once got wrong in spells that are already saved: the ritual symbol, a lone V, a stray letter in a roll, the material at the end of the text, tags and the class list of a web page, and a save that was only a bonus to saves.
+// Once, for spells saved before the reader knew better: how many targets there are, and figures it used to leave out.
+function refig(s){if(!s.l||s.cu||srdOf(s.n))return;for(const r of s.u||[])if(r[0]==='Hit Points'&&s.x?.includes(r[1]+' Temporary Hit Points'))r[0]='Temporary Hit Points';
+ if(!s.up&&(s.u||!/\d Temporary Hit Points/.test(s.x)))return;const T=x=>String(x||'').replace(/<\/p>/g,' ').replace(/<[^>]*>/g,'').trim(),U=s.u||[],one=U.length===1&&U[0][0]==='Targets'&&U[0][1]===1;if(U.length&&!one)return;const R=upcastRows(T(s.x),T(s.up),s.l).filter(r=>r[1]!=='');if(!R.length||one&&R[0][0]!=='Targets')return;
+ const L=R.map(r=>{const b=amount(r[1]),u=amount(r[2]);return b&&u&&!u[1].length&&b[0]!==''?[r[0],b[0],u[0]||0,...b[1]]:null});if(L.every(Boolean))s.u=L}
 function mend(s){if(!s||typeof s.x!=='string')return s;let m;
  if(m=/^((?:bonus )?action|reaction|\d+ (?:minute|hour)s?)(?: [A-Z]| ?[@®©])$/i.exec(s.t||'')){s.t=m[1];s.rit=1}
  else if(s.rit&&(m=/^(\d+) (Minute|Hour)$/.exec(s.t||''))&&+m[1]>1){s.t+='s';s.rit=0}
@@ -754,6 +758,9 @@ function mend(s){if(!s||typeof s.x!=='string')return s;let m;
  if((m=/\s*\*\s?-\s?\(([^()<]{3,200})\)\s*<\/p>$/.exec(s.x))&&/M$/.test(s.k||'')){s.k+=` (${m[1]})`;s.x=s.x.slice(0,m.index)+'</p>'}
  if((m=/<p>([a-z]+(?: [a-z]+){2,9})<\/p>$/.exec(s.x))&&/\b(abjuration|conjuration|divination|enchantment|evocation|illusion|necromancy|transmutation)\b/.test(m[1])&&/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|cantrip)\b/.test(m[1])&&m.index)s.x=s.x.slice(0,m.index);
  if((m=/<p>\W*Available(?: For:?)? ((?:artificer|bard|cleric|druid|monk|paladin|ranger|sorcerer|warlock|wizard)\b[^<]*)<\/p>$/i.exec(s.x))&&m.index){const w=m[1].toLowerCase();if(/\bartificer\b/.test(w))s.oc=[...new Set([...(s.oc||[]),'artificer'])];s.x=s.x.slice(0,m.index);s.c=[...new Set([...(s.c||[]),...Object.keys(CLASSES).filter(k=>CLASSES[k].prep&&!isOwn({id:k})&&new RegExp('\\b'+k+'\\b').test(w))])]}
+ for(const k of['x','up'])if(s[k]){const P=s[k].match(/<p>[^]*?<\/p>/g)||[];if(P.join('')===s[k]){const T=P.map(p=>p.slice(3,-4)),Q=k==='up'||T.length>3?unquote(T):T;if(Q.length<T.length)s[k]=P.slice(0,Q.length).join('')}s[k]=footed(s[k])}
+ if(/^Reaction$/i.test(s.t||'')&&(m=/<p>\s*\*\s?-\s?(which you take [^<]+?)\.?\s*<\/p>/.exec(s.x))){s.t+=', '+m[1];s.x=s.x.replace(m[0],'')}
+ if(s.sb)s.sb=s.sb.replace(/\bspells level\b/g,"spell's level");
  if(/^(STR|DEX|CON|INT|WIS|CHA) save$/.test(s.a||'')&&/Advantage on [^.]*saving throws/i.test(s.x)&&!/saving throw\b/i.test(s.x))s.a='';
  return s}
 function cleanSpell(s){
@@ -1503,6 +1510,6 @@ if(APP){
 }
 fetch('beasts.json').then(r=>r.json()).then(j=>{BEASTS=j;if(SP.length)all()}).catch(()=>{});
 fetch('items.json').then(r=>r.json()).then(j=>{ITEMS=j;if(SP.length)all()}).catch(()=>{});
-fetch('spells.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(async j=>{SRDS=j;all();await document.fonts?.ready;all()})
+fetch('spells.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(async j=>{SRDS=j;if(!st.fig){st.fig=1;(st.lib||[]).forEach(refig)}all();await document.fonts?.ready;all()})
  .catch(()=>document.querySelectorAll('.scr').forEach(e=>e.innerHTML='<p style="padding:20px">The spell list did not load. Reload the page to try again.</p>'));
 }

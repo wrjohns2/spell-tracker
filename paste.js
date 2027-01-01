@@ -4,6 +4,11 @@ const SCHOOLS='Abjuration|Conjuration|Divination|Enchantment|Evocation|Illusion|
 const HIGHER=/(?:Using a Higher-Level Spell Slot|At Higher Levels|Cantrip Upgrade)\s*[.:]*\s*/i;
 const WORDS={one:1,a:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12};
 const upper=t=>t.replace(/(^|\s)([a-z])/g,(m,a,b)=>a+b.toUpperCase());
+// "20-footwide" and "20- foot" are slips of the page or of the reader.
+const footed=t=>String(t||'').replace(/(\d+)-\s+foot\b/g,'$1-foot').replace(/(\d+-foot)(?=(?:long|high|wide|tall|deep|thick)\b)/g,'$1-');
+// Some books end a spell with a remark by a character, and the name under it. It is not part of the rules.
+function unquote(P){const a=P.at(-1),b=P.at(-2);return P.length>2&&/^[-~]?\s*[A-Z][\w'.-]+(?: [A-Z][\w'.-]+){0,3}$/.test(a)&&/^(?:\W|I\b)|\b(?:I'm|I've|I|my|me)\b/.test(b)&&!/\b(?:spell slot|saving throw|damage|Hit Points?)\b/i.test(b)?P.slice(0,-2):P}
+const TRIGGER=/^\s*\*?\s?-?\s?(which you take [^\n<]+?)\.?\s*$/;
 function readSpell(raw){
  const note=[],F={};
  let t=raw.replace(/\r/g,'').replace(/[’‘]/g,"'").replace(/[\u00a0\t]/g,' ').replace(/[−–]/g,'-').replace(/[*_]{2,}/g,'');
@@ -31,7 +36,7 @@ function readSpell(raw){
  // The description runs until the page furniture.
  let body=L.slice(last+1);const end=body.findIndex(x=>/^(view details( page)?|tags:?|available for:?|spell tags:?|spell lists?\.?|source:?|(player's handbook|basic rules|free rules)\b.*)$/i.test(x)||/^(tags|available for|spell tags):/i.test(x));
  const tail=body.slice(end<0?body.length:end).join(' ');if(end>=0)body=body.slice(0,end);
- let mat='';body=body.filter(x=>{const m=/^\*\s*-?\s*\((.+)\)$/.exec(x);if(m)mat=m[1];return!m});
+ let mat='';body=body.filter(x=>{const m=/^\*\s*-?\s*\((.+)\)$/.exec(x),w=TRIGGER.exec(x);if(m)mat=m[1];if(w&&/^\W*(?:1 )?reaction/i.test(F['casting time']||''))F.trig=w[1];return!m&&!F.trig||!m&&!w});body=unquote(body.filter(x=>x)).map(footed);
  const parts=body.join('\n').split(HIGHER),text=parts[0].trim(),up=parts.slice(1).join(' ').trim();
  const clean=v=>(v||'').replace(/\s*\*+/g,'').trim(),flat=text.replace(/\n+/g,' '),hi=up.replace(/\n+/g,' ');
  const l=F.level;if(l===undefined)note.push('The level was not found.');
@@ -49,12 +54,12 @@ function readSpell(raw){
  if(l===0&&up&&rows.length&&!rows[0][2])note.push('Its figures at levels 5, 11 and 17 were not found. Add them if the dice change.');
  if(rows.guess)note.push('Check the upcast figures: this spell has more than one roll that grows.');
  if(!text)note.push('No description was found.');
- return{note,tail:where,draft:{n:name,l:l??1,c,t:clean(ct.replace(/\s*(or|\()?\s*ritual\)?/i,'').replace(/^1 (?=(bonus )?action|reaction)/i,'')),r:clean(F.range),d,k,con:con?1:0,rit,a,s:upper((F.school||'').toLowerCase()),rows:[...rows],x:text,up}}}
+ return{note,tail:where,draft:{n:name,l:l??1,c,t:clean(ct.replace(/\s*(or|\()?\s*ritual\)?/i,'').replace(/^1 (?=(bonus )?action|reaction)/i,''))+(F.trig&&!/,/.test(ct)?', '+F.trig:''),r:clean(F.range),d,k,con:con?1:0,rit,a,s:upper((F.school||'').toLowerCase()),rows:[...rows],x:text,up}}}
 // Every dice roll in the description, with what it is for.
 // Older texts write damage types and hit points in small letters.
 const caps=t=>t.replace(/\b(acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)(?=(?:,? (?:or|and) \w+)? damage\b)/g,x=>upper(x)).replace(/\b(temporary )?hit points\b/g,x=>upper(x));
 function rolls(t){const out=[];t=caps(t);
- for(const m of t.matchAll(/(\d+d\d+)(\s*\+\s*\d+)?(?:\s+(?:extra\s+)?([A-Z][a-z]+(?:,? (?:or|and) [A-Z][a-z]+)?))?\s+(damage|Temporary Hit Points|Hit Points)/g))out.push({i:m.index,b:m[1]+(m[2]||'').replace(/\s*\+\s*/,' + '),lab:m[3]&&m[4]==='damage'?m[3]:m[4]==='damage'?'Damage':m[4]});
+ for(const m of t.matchAll(/(\d+d\d+)(\s*\+\s*\d+)?(?:\s+(?:extra\s+)?([A-Z][a-z]+(?:,? (?:or|and) [A-Z][a-z]+)?))?\s+(damage|Temporary Hit Points|Hit Points)/g))out.push({i:m.index,b:m[1]+(m[2]||'').replace(/\s*\+\s*/,' + '),lab:m[3]&&m[4]==='damage'?m[3]:m[4]==='damage'?'Damage':m[3]==='Temporary'?'Temporary Hit Points':m[4]});
  for(const m of t.matchAll(/([A-Z][a-z]+)? ?(damage|Hit Points) equal to (\d+d\d+)( plus your spellcasting ability modifier)?/g))out.push({i:m.index,b:m[3]+(m[4]?' + mod':''),lab:m[2]==='damage'?m[1]||'Damage':/Temporary/.test(m[1]||'')?'Temporary Hit Points':'Healing'});
  // In the order of the text: the first is the spell's own damage, which is the one that grows.
  out.sort((a,b)=>a.i-b.i);const seen=new Set();return out.filter(r=>{const k=r.b+r.lab;return!seen.has(k)&&seen.add(k)})}
@@ -68,10 +73,14 @@ function upcastRows(t,h,l){t=caps(t);h=caps(h);
    out=rs.map(r=>[r.lab,r.b,hit.includes(r)?m[1]:'']);if(!rs.length)out=[['Extra dice','',m[1]]];out.guess=rs.length>1&&!all&&!named.length||(h.match(/\d+d\d+/g)||[]).length>1}}
  else if(m=/increases? by (\d+) (?:feet )?for (?:each|every) (?:spell )?slot level above/i.exec(h)){
   for(const x of t.matchAll(/\b(\d+) (Temporary Hit Points|Hit Points|(?:[A-Z][a-z]+ )?damage)/g))if(new RegExp(x[2].split(' ')[0],'i').test(h)&&!out.some(o=>o[0]===upper(x[2])))out.push([upper(x[2]),x[1],m[1]])}
- else if(m=/(?:target|affect|choose) (?:up to )?(\w+) additional \w+ for (?:each|every) (?:spell )?slot level above/i.exec(h)){const n=/up to (\w+) (?:\w+ )?(?:creatures|targets|humanoids|beasts)/i.exec(t);out=[['Targets',String(n&&WORDS[n[1].toLowerCase()]||1),String(WORDS[m[1].toLowerCase()]||1)]]}
- else if(rs.length&&!h)out=rs.map(r=>[r.lab,r.b,'']);
+ else if(m=/(?:target|affect|choose) (?:up to )?(\w+) additional \w+ for (?:each|every) (?:spell )?slot level above/i.exec(h)){const n=/up to (\w+) (?:\w+ )?(?:creatures|targets|humanoids|beasts)/i.exec(t)||/\b(?:choose|target) up to (two|three|four|five|six|seven|eight|nine|ten)\b/i.exec(t);out=[['Targets',String(n&&WORDS[n[1].toLowerCase()]||1),String(WORDS[m[1].toLowerCase()]||1)]]}
+ // Two amounts that grow side by side in one sentence, each by its own step.
+ else if(/^for (?:each|every) (?:spell )?slot level above/i.test(h)){for(const g of h.matchAll(/increases? by (\d+)(d\d+)?/gi)){if(g[2]){const r=rs.find(r=>r.b.includes(g[2])&&!out.some(o=>o[0]===r.lab));if(r)out.push([r.lab,r.b,g[1]+g[2]])}else if(m=/\b(\d+) (Temporary Hit Points|Hit Points)/.exec(t))out.push([m[2],m[1],g[1]])}}
+ // More uses, not bigger dice.
+ else if(rs.length&&(!h||/\bone additional time\b/i.test(h)&&!/\d+d\d+/.test(h)))out=rs.map(r=>[r.lab,r.b,'']);
+ else if(!h&&(m=/\b(\d+) (Temporary Hit Points)/.exec(t)))out=[[m[2],m[1],'']];
  const g=out.guess;out=out.slice(0,3);out.guess=g;return out}
 // Some cantrips have two dice that grow side by side: "levels 5 (2d8 or 2d12)".
 function cantripRows(t,h){const m=/5(?:th level)?,? \(([^(),]+)\),? 11(?:th level)?,? \(([^(),]+)\),? and 17(?:th level)?,? \(([^(),]+)\)/i.exec(h),R=rolls(t),r=R[0],two=m&&/^\w+ or (\d+)(d\d+)$/.exec(m[1].trim()),o=two&&R.find(x=>x!==r&&x.b==='1'+two[2]);
  return r?[[r.lab,o?r.b+' or '+o.b:r.b,m?m.slice(1).map(x=>x.trim()).join(', '):'']]:[]}
-if(typeof module!=='undefined')module.exports={readSpell};
+if(typeof module!=='undefined')module.exports={readSpell,upcastRows,unquote,footed};
