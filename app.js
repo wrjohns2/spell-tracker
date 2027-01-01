@@ -1291,7 +1291,8 @@ const act={...pass,...palAct,
   if(k&&!at&&!was&&!v.scf&&!(k.id==='wizard'&&v.bk1)&&can(k,s)){const[a,b]=count(k,kind(k,s));if(a<b)(c.prep[k.id]??=[]).push(n)}
   if(v.scf){giveScroll(v,n);if(v.queue?.length){nextRead(v);return}v.read=null;return}
   if(v.queue?.length){nextRead(v);return}
-  v.read=null;v.tab='choose';if(k){v.cc=k.id;v.cls=[l];v.sel={n,c:k.id};v.open=true}}};
+  v.read=null;v.tab='choose';// The levels, filters and class the player had picked stay as they were.
+  const cur=chooseState(v).c,to=cur&&(v.sel?.n===d.old&&d.old||!cur.ex&&d.c.includes(listId(cur)))?cur.id:k?.id;if(to){v.cc=to;if(!v.cls)v.cls=[l];v.sel={n,c:to};v.open=true}}};
 {const f=act.esave;act.esave=(v,d)=>{if(v.draft.kind==='pal')return palSave(v);const c=ch(),was=usedIds(c);tracked='';f(v,d);tracked=trackNew(c,was)}}
 // Anything called Delete asks first.
 let yes=null;
