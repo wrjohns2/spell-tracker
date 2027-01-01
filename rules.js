@@ -61,6 +61,7 @@ const has=(id,lv)=>ch=>ch.classes.some(c=>c.id===id&&c.lv>=lv),lvl=n=>ch=>totalL
 const caster=ch=>ch.classes.some(c=>['full','half','third'].includes(castAs(c).type));
 const initiate=l=>({need:()=>true,groups:[{lv:[0],n:2,ok:inList(l)},{lv:[1],n:1,ok:inList(l),free:1}]});
 // groups: spells the player chooses. fixed: spells it always gives. free: casts without a slot.
+const FEATS_ANY={groups:[{lv:[0,1,2,3,4,5,6,7,8,9],n:9,ok:()=>true,free:1}]};
 const FEATS={
  'Magic Initiate (Cleric)':initiate('cleric'),'Magic Initiate (Druid)':initiate('druid'),'Magic Initiate (Wizard)':initiate('wizard'),
  'Fey-Touched':{req:'Level 4',need:lvl(4),fixed:{'Misty Step':1},groups:[{lv:[1],n:1,ok:school('Divination','Enchantment'),free:1}]},
@@ -76,18 +77,20 @@ const FEATS={
  'Druidic Warrior':{req:'Ranger 2',need:has('ranger',2),ab:'Wisdom',groups:[{lv:[0],n:2,ok:inList('druid')}]},
  'Pact of the Tome':{req:'Warlock',need:has('warlock',1),ab:'Charisma',groups:[{lv:[0],n:3,ok:()=>true},{lv:[1],n:2,ok:s=>!!s.rit}]},
  'Other feat or trait':{need:()=>true,groups:[{lv:[0,1,2,3,4,5,6,7,8,9],n:9,ok:()=>true,free:1}],note:'For anything not listed. Each leveled spell gets one use a day without a slot.'}};
+// A feat or species the player added carries what its text gives: own, fx [[spell, character level, uses a day]], any when there are spells to choose.
+const featDef=(f,t=20)=>f.own?{need:()=>true,own:1,fixed:Object.fromEntries((f.fx||[]).filter(e=>t>=e[1]).map(e=>[e[0],e[2]])),...(f.any?FEATS_ANY:{}),note:f.any?'Pick its spells on Prepare. Each leveled spell gets one use a day without a slot.':''}:FEATS[f.id];
 // Each source of spells beyond a class, shaped like a class entry so the screens treat them alike.
 function extraSources(ch){
  const out=[],t=totalLevel(ch),pb=profBonus(ch),sp=ch.species,S=sp&&SPECIES[sp.id];
  if(S&&(S.all||S.lins)){const fixed={};
   for(const T of[S.all||{},S.lins?.[sp.lin]||{}])for(const l in T)if(t>=l)for(const n of T[l])fixed[n]=n==='Speak with Animals'?pb:1;
   out.push({id:'species',ex:1,name:S.lins?sp.lin.includes(sp.id)?sp.lin:sp.lin+(sp.id==='Elf'?'':' '+sp.id):sp.id,ab:S.ab||sp.ab,fixed,groups:sp.lin==='High Elf'?[{lv:[0],n:1,ok:inList('wizard')}]:[]})}
- for(const f of ch.feats||[]){const F=FEATS[f.id];if(F&&!F.none&&F.need(ch))out.push({id:'feat:'+f.id,ex:1,name:f.id,ab:F.ab||f.ab,fixed:F.fixed||{},groups:(F.groups||[]).map(g=>({...g,n:g.n==='pb'?pb:g.n}))})}
+ for(const f of ch.feats||[]){const F=featDef(f,t);if(F&&!F.none&&F.need(ch))out.push({id:'feat:'+f.id,ex:1,name:f.id,ab:F.ab||f.ab,fixed:F.fixed||{},groups:(F.groups||[]).map(g=>({...g,n:g.n==='pb'?pb:g.n}))})}
  // Magic items that hold spells: the player keeps the ones the item really has, and each is cast from the item once a day.
  for(const g of ch.gear||[])out.push({id:'gear:'+g.k,ex:1,gear:g.slots?0:1,own:1,...(g.will?{will:1}:{}),name:g.n,ab:g.ab,...(g.dc?{dc:g.dc}:{}),fixed:{},groups:[{lv:[0,1,2,3,4,5,6,7,8,9],n:g.spells.length,ok:s=>g.spells.includes(s.n),free:g.will?0:g.uses}]});
  return out}
 const groupFor=(c,s)=>(c.groups||[]).find(g=>g.lv.includes(s.l)&&g.ok(s));
-const hasFeat=(ch,id)=>(ch.feats||[]).some(f=>f.id===id&&FEATS[id].need(ch));
+const hasFeat=(ch,id)=>(ch.feats||[]).some(f=>!f.own&&f.id===id&&FEATS[id].need(ch));
 // An item whose spells share its charges. A counter on Track holds them: sp lists [spell, least charges, most, fixed level], g the spell source.
 const charged=(ch,c,s)=>{const o=(ch.tk?.own||[]).find(o=>o.g&&o.sp&&'gear:'+o.g===c.id),e=o&&o.sp.find(e=>e[0]===s.n);return e?{o,e}:null};
 const chargesOf=(ch,o)=>Math.max(0,(o.f?usesOf(o.f,ch):null)??o.max),chargesLeft=(ch,o)=>Math.max(0,chargesOf(ch,o)-(o.used||0));
@@ -168,4 +171,4 @@ function usesOf(text,ch){
  const v=Math.floor(sum());return i>=T.length&&Number.isFinite(v)?v:null}
 const cantripTier=ch=>{const t=totalLevel(ch);return t>=17?3:t>=11?2:t>=5?1:0};
 const needsConc=(s,k)=>!!s.con&&!(s.n==='Bestow Curse'&&k>=5)&&!(s.n==='Major Image'&&k>=4);
-if(typeof module!=='undefined')module.exports={INT_WIS_CHA,ownList,listsFor,SPECIES,FEATS,extraSources,freeCasts,groupFor,CLASSES,castAs,isThird,isOwn,ownCasts,OWNPREP,canCast,listId,spellSlots,pact,maxSpell,arcana,alwaysPrepared,castOptions,defaultOption,effect,cantripTier,needsConc,profBonus,totalLevel,hitDice,guessHp,features,hurt,usesOf,freeBack};
+if(typeof module!=='undefined')module.exports={INT_WIS_CHA,ownList,listsFor,SPECIES,FEATS,featDef,extraSources,freeCasts,groupFor,CLASSES,castAs,isThird,isOwn,ownCasts,OWNPREP,canCast,listId,spellSlots,pact,maxSpell,arcana,alwaysPrepared,castOptions,defaultOption,effect,cantripTier,needsConc,profBonus,totalLevel,hitDice,guessHp,features,hurt,usesOf,freeBack};
