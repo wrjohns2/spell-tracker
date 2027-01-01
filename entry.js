@@ -68,5 +68,5 @@ function list(kind,raw){let L=lines(raw).flatMap(t=>t.split('\t')).map(t=>t.repl
    else{const g=C.join(', '),k=['Epic Boon','Fighting Style','Origin','General'].find(k=>new RegExp('(?:^|, )'+k+'(?:,|$)','i').test(g))||'General',q=C.map(t=>/^prerequisites?\s*:\s*(.*)$/i.exec(t)?.[1]).find(Boolean);put(r.n,r.s,old,{k,...(q?{req:q}:{})})}})}
  // One that stands there twice, in its old and its new version, is one entry: the new one.
  const B=new Map();for(const o of O){const k=o.n.toLowerCase().replace(/[^a-z0-9+]/g,''),w=B.get(k);if(!w||w.old&&!o.old)B.set(k,o)}return[...B.values()]}
-return{read,list}})();
+return{read,list,gear}})();
 if(typeof module!=='undefined')module.exports=ENTRY;
