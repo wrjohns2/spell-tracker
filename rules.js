@@ -85,7 +85,7 @@ function extraSources(ch){
  if(S&&(S.all||S.lins)){const fixed={};
   for(const T of[S.all||{},S.lins?.[sp.lin]||{}])for(const l in T)if(t>=l)for(const n of T[l])fixed[n]=n==='Speak with Animals'?pb:1;
   out.push({id:'species',ex:1,name:S.lins?sp.lin.includes(sp.id)?sp.lin:sp.lin+(sp.id==='Elf'?'':' '+sp.id):sp.id,ab:S.ab||sp.ab,fixed,groups:sp.lin==='High Elf'?[{lv:[0],n:1,ok:inList('wizard')}]:[]})}
- for(const f of ch.feats||[]){const F=featDef(f,t);if(F&&!F.none&&F.need(ch))out.push({id:'feat:'+f.id,ex:1,name:f.id,ab:F.ab||f.ab,fixed:F.fixed||{},groups:(F.groups||[]).map(g=>({...g,n:g.n==='pb'?pb:g.n}))})}
+ for(const f of ch.feats||[]){const F=featDef(f,t);if(F&&!F.none&&F.need(ch))out.push({id:'feat:'+f.id,ex:1,...(f.own&&f.will?{will:1}:{}),name:f.id,ab:F.ab||f.ab,fixed:F.fixed||{},groups:(F.groups||[]).map(g=>({...g,n:g.n==='pb'?pb:g.n}))})}
  // Magic items that hold spells: the player keeps the ones the item really has, and each is cast from the item once a day.
  for(const g of ch.gear||[])out.push({id:'gear:'+g.k,ex:1,gear:g.slots?0:1,own:1,...(g.will?{will:1}:{}),name:g.n,ab:g.ab,...(g.dc?{dc:g.dc}:{}),fixed:{},groups:[{lv:[0,1,2,3,4,5,6,7,8,9],n:g.spells.length,ok:s=>g.spells.includes(s.n),free:g.will?0:g.uses}]});
  return out}
