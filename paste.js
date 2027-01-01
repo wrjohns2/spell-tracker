@@ -42,8 +42,8 @@ function readSpell(raw){
  const known=Object.keys(CLASSES).filter(c=>CLASSES[c].prep),where=(F.classes||'')+' '+tail,c=known.filter(x=>new RegExp('\\b'+x+'\\b','i').test(where));
  if(!c.length)note.push('No class was found, so pick who can use it.');
  const AB={strength:'STR',dexterity:'DEX',constitution:'CON',intelligence:'INT',wisdom:'WIS',charisma:'CHA'};
- const sv=/\b(STR|DEX|CON|INT|WIS|CHA)\b/i.exec(F['attack/save']||''),st=/\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw/i.exec(flat),at=/\b(ranged|melee) spell attack/i.exec(flat);
- const a=[at?upper(at[1].toLowerCase())+' attack':'',sv?sv[1].toUpperCase()+' save':st?AB[st[1].toLowerCase()]+' save':''].filter(Boolean).join(' / ');
+ const sv=/\b(STR|DEX|CON|INT|WIS|CHA)\b/i.exec(F['attack/save']||''),st=/\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw\b/i.exec(flat),at=/\b(ranged|melee) spell attack/i.exec(flat);
+ const a=[at?upper(at[1].toLowerCase())+' attack':'',sv?sv[1].toUpperCase()+' save':st&&!/^\W*none\b/i.test(F['attack/save']||'')?AB[st[1].toLowerCase()]+' save':''].filter(Boolean).join(' / ');
  const rows=l===0?cantripRows(flat,hi):l?upcastRows(flat,hi,l):[];
  if(up&&!rows.length)note.push('The higher-level text was kept, but no figures could be worked out from it.');
  if(l===0&&up&&rows.length&&!rows[0][2])note.push('Its figures at levels 5, 11 and 17 were not found. Add them if the dice change.');

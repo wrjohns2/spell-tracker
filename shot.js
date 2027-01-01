@@ -17,16 +17,16 @@ function linesOf(words,H){
   l.t=l.p.map(p=>p.map(w=>w.t).join(' ')).join('   ');return l})}
 // The clock at the top of the phone and the address bar at the bottom.
 const phoneBar=l=>l.top<.07&&/^\W*\d{1,2}[:.]\d\d\b/.test(l.t)||/^\W*(?:www\.)?(?:dndbeyond\.com|D&D ?BEYOND)\W*$/i.test(l.t);
-const dice=t=>t.replace(/\bdé(?![A-Za-z])/g,'d6').replace(/\b([\dlI|]{1,2})d([\dOoéSslI|]{1,3})(?![A-Za-z])/g,(m,a,b)=>{const f=x=>x.replace(/[lI|]/g,'1').replace(/[Oo]/g,'0').replace(/é/g,'6').replace(/[Ss]/g,'8');const n=f(a),s=f(b);return/^(4|6|8|10|12|20|100)$/.test(s)?n+'d'+s:m});
+const dice=t=>t.replace(/\bdé(?![A-Za-z])/g,'d6').replace(/\b(\d+d\d+)é/g,'$1').replace(/\b([\dlI|]{1,2})d([\dOoéSslI|]{1,3})(?![A-Za-z])/g,(m,a,b)=>{const f=x=>x.replace(/[lI|]/g,'1').replace(/[Oo]/g,'0').replace(/é/g,'6').replace(/[Ss]/g,'8');const n=f(a),s=f(b);return/^(4|6|8|10|12|20|100)$/.test(s)?n+'d'+s:m});
 const DUR=/\b(\d+ ?(?:minute|hour|round|day)s?|instant\w*|until dispelled.*|special)\b.*/i;
 // A picked-out field, without the symbols that the reader turns into stray characters.
 function field(k,v,gap){v=v.replace(/\s+/g,' ').trim();let m;
  if(k==='Duration'){if(m=DUR.exec(v)){const con=/conc/i.test(v)||m.index>0||gap;return(con?'Concentration, up to ':'')+m[0].replace(/^up to /i,'')}return v}
- // The ritual symbol is a small R on a book, which comes out as a stray letter.
- if(k==='Casting Time')return(m=/^(.*\b(?:action|reaction|minutes?|hours?)) ?\W{0,2}[A-Za-z0-9®]{1,2}\W?$/i.exec(v))&&!/ritual/i.test(v)?m[1]+' (Ritual)':v;
+ // The ritual symbol is a small R on a book, which comes out as a stray letter or an @.
+ if(k==='Casting Time')return(m=/^(.*\b(?:action|reaction|minutes?|hours?)\b)[\s([]*(?:[A-Za-z0-9]{1,2}|[@®©&])\W*$/i.exec(v))&&!/ritual/i.test(v)?m[1]+' (Ritual)':v;
  if(k==='Level')return(m=/\b(\d)\s?(?:st|nd|rd|th)/i.exec(v))?m[0].replace(' ',''):/cantrip/i.test(v)?'Cantrip':v;
  if(k==='Range/Area'){m=/^\W*(self|touch|sight|unlimited|special|[\d,]+ ?(?:ft|feet|miles?)\.?)/i.exec(v);if(!m)return v;const a=/\(([\d,]+)[ -]?(ft|feet|foot|miles?)/i.exec(v);return m[1]+(a?` (${a[1]} ${/^mile/i.test(a[2])?a[2]:'ft.'} area)`:'')}
- if(k==='Components')return(m=/^\W*(?:[^\WVSM]{1,2}\W+)?([VSM](?:\s*[,.]?\s*[VSM]\b)*)(.*)$/.exec(v))?m[1].match(/[VSM]/g).join(', ')+(/\(.*\)/.exec(m[2])?' '+/\(.*\)/.exec(m[2])[0]:''):/^\W{1,3}$/.test(v)?'V':v;
+ if(k==='Components')return(m=/^\W*(?:[^\WVSM]{1,2}\W+)?([VSM](?:\s*[,.]?\s*[VSM]\b)*)(.*)$/.exec(v))?m[1].match(/[VSM]/g).join(', ')+(/\(.*\)/.exec(m[2])?' '+/\(.*\)/.exec(m[2])[0]:''):/^\W{1,3}$/.test(v)?'V':/[VSM]/.test(v)?v:'';
  if(k==='Attack/Save')return(m=/\b(STR|DEX|CON|INT|WIS|CHA)\b.*/i.exec(v))?m[0]:v;
  if(k==='School')return SCHOOLS.split('|').find(x=>v.split(' ').some(w=>alike(w,x)))||v;
  return v}
@@ -66,10 +66,10 @@ function nameAt(L,first){const out=[];
 // Where the second picture carries on from the first: the longest run of lines that both show.
 function overlap(A,B){let best=null;for(let i=0;i<A.length;i++)for(let j=0;j<B.length;j++){let n=0,s=0;while(A[i+n]&&B[j+n]&&alike(A[i+n].t,B[j+n].t)){s+=lets(A[i+n].t).length;n++}if(s>=14&&(!best||s>best.s))best={i:i+n,j:j+n,s,n}}return best}
 function bodyOf(L){
- const P=[];let end=L.findIndex(l=>END.test(l.t));if(end<0)end=L.length;const B=L.slice(0,end),step=(l,i)=>l.first?0:l.from?l.c-l.from.c:l.c-B[i-1].c,gaps=B.slice(1).map((l,i)=>step(l,i+1)).filter(g=>g>0),pitch=gaps.length?[...gaps].sort((a,b)=>a-b)[Math.floor(gaps.length*.3)]:0;
+ const P=[];let end=L.findIndex(l=>END.test(l.t));if(end<0)end=L.length;const B=L.slice(0,end),step=(l,i)=>l.first?0:l.from?l.c-l.from.c:l.c-B[i-1].c,gaps=B.slice(1).map((l,i)=>step(l,i+1)).filter(g=>g>0),up=[...gaps].sort((a,b)=>a-b),mid=up[Math.floor(up.length*.3)]||0,pitch=up.length&&up.length<8&&up[0]*1.35<mid&&up[0]>med(B.map(l=>l.h))*1.2?up[0]:mid;
  B.forEach((l,i)=>{const t=l.t.replace(/\s+/g,' ').trim();if(!/[A-Za-z0-9]{2}/.test(t))return;const p=B[i-1],b=/^\W{0,2}(Using a Higher|At Higher Level|Cantrip Upgrade)/i.test(t);
   if(!P.length||b||i&&step(l,i)>pitch*1.25)P.push(t);else P[P.length-1]+=(/[a-z]-$/.test(P.at(-1))?'':' ')+t});
- return[...P.map(p=>{const m=/^\W{0,4}\((.{3,200})\)\W*$/.exec(p);return m?`* - (${m[1]})`:dice(p)}),...(end<L.length?['Tags: '+L.slice(end).map(l=>l.t.replace(/\s+/g,' ')).join(' ')]:[])]}
+ return[...P.flatMap(p=>{const m=/^(.*\S)\s+(\*\s?-\s?\(.{3,200}\)\W*)$/.exec(p);return m?[m[1],m[2]]:[p]}).map(p=>{const m=/^\W{0,4}\((.{3,200})\)\W*$/.exec(p);return m?`* - (${m[1]})`:dice(p)}),...(end<L.length?['Tags: '+L.slice(end).map(l=>l.t.replace(/\s+/g,' ')).join(' ')]:[])]}
 // All the pictures: a heading starts a spell, and a picture with no heading carries one on. Known names repair a misread one.
 function shotSpells(pages,known=[],level=()=>undefined){
  const G=[],lost=[],nameFor=p=>p.name.map(n=>/…$/.test(n)?whole(n,p):known.find(k=>alike(k,n))).find(Boolean)||p.name[0]||'';
@@ -91,7 +91,7 @@ function shotSpells(pages,known=[],level=()=>undefined){
   else if(!p.head&&g&&p.L.length&&!g.L.some(l=>END.test(l.t))){g.L=[...g.L,...p.L.map((l,i)=>i?l:{...l,first:1})];g.note.push('Two pictures did not share a line of text, so check for a gap in the description.')}
   else lost.push(at)}
  return{lost,spells:G.map(g=>{const F=g.F,has=g.L.some(l=>END.test(l.t)),t=[g.name,...(F.rank?[F.rank]:[]),...GRID.filter(([k])=>F[k]&&!(F.rank&&(k==='Level'||k==='School'))).map(([k])=>k+': '+F[k]),...bodyOf(g.L)].join('\n');
-  const q=readSpell(t);if(!q.err){q.note=q.note.filter(x=>!/^Check Conc/.test(x));q.note.unshift('Read from a picture. Check the numbers against the original.',...g.note);if(!has&&!/[.!)*]\s*$/.test(q.draft.up||q.draft.x))q.note.push('The text stops in the middle of a sentence. Add a picture of the rest, or type it in.')}
+  const q=readSpell(t);if(!q.err){q.note=q.note.filter(x=>!/^Check Conc/.test(x));q.note.unshift('Read from a picture. Check the numbers against the original.',...g.note);if(!q.draft.k)q.note.push('The components could not be read, so type them in.');if(!has&&!/[.!)*]\s*$/.test(q.draft.up||q.draft.x))q.note.push('The text stops in the middle of a sentence. Add a picture of the rest, or type it in.')}
   return{name:g.name,q,t}})}}
 // The text of one item from its pictures, without the buttons and figures around it.
 const META=/^\W*(weight|cost|source|properties|damage(?: type)?|attack type|reach|range|proficient|armor class|ac|stealth|strength|quantity|mastery)\s*:/i,SMALL=/^\W*(in equipment|equipped|unequipped|attuned|unattuned|customize|in backpack|carried)\W*$/i,KIND=/^\W*(wondrous item|weapon|armor|potion|ring|rod|staff|wand|scroll|adventuring gear|tool)\b/i;

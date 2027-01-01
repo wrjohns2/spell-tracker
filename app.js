@@ -46,8 +46,7 @@ const noText=s=>!!s.own&&(isBlank(s)||!/[a-z0-9]/i.test(((s.x||'')+(s.up||'')).r
 const isBlank=s=>!!s.blank||/^<p>The PDF does not include/.test(s.x);
 if(!st.lib){st.lib=[];for(const c of st.chars)for(const s of c.own||[]){const i=st.lib.findIndex(o=>o.n===s.n);if(i<0)st.lib.push(s);else if(isBlank(st.lib[i])&&!isBlank(s))st.lib[i]=s}}
 for(const c of st.chars){delete c.own;if(c.imp){const o=JSON.parse(c.imp);delete o.own;c.imp=JSON.stringify(o)}}
-// Rituals that were read before the app knew their symbol.
-for(const s of st.lib||[]){const m=/^((?:bonus )?action|reaction|\d+ (?:minute|hour)s?) [A-Z]$/i.exec(s.t||'');if(m){s.t=m[1];s.rit=1}}
+for(const s of st.lib||[])mend(s);
 for(const c of st.chars)if(c.classes.some(k=>k.id==='artificer')){upgrade(c);const k=c.classes.find(k=>k.src==='Artificer');if(k)k.ml=[...new Set([...k.ml,...st.lib.filter(s=>s.c?.includes('artificer')).map(s=>s.n)])]}
 for(const s of st.lib)if(s.c?.includes('artificer'))s.c=s.c.filter(x=>x!=='artificer');
 st.chars.forEach(tidy);if(!(st.v>=5)){if(st.chars.length<5)st.chars.push(samples()[5]);st.chars.unshift(samples()[0]);st.cur=0}
@@ -720,11 +719,20 @@ function cleanChar(x){if(x&&typeof x==='object')upgrade(x);
   tk:{max:N(t.max,0,999),cur:t.cur===null||t.cur===undefined?null:N(t.cur,0,999),tmp:N(t.tmp,0,999),ok:N(t.ok,0,3),bad:N(t.bad,0,3),hd:nums(t.hd,20),use:nums(t.use,999),insp:N(t.insp,0,1),...(t.lvl?{lvl:N(t.lvl,1,20,1)}:{}),notes:T(t.notes,20000),rl:Object.fromEntries(Object.entries(t.rl&&typeof t.rl==='object'?t.rl:{}).slice(0,100).map(([k,e])=>[T(k),e?.off?{off:1}:{...([4,6,8,10,12,20].includes(e?.d)?{d:e.d}:Array.isArray(e?.c)?{c:L(e.c).filter(x=>typeof x==='string').map(x=>T(x,30)).slice(0,20)}:{}),...(e?.one?{one:1}:{}),...(Array.isArray(e?.v)?{v:L(e.v).slice(0,20).map(x=>typeof x==='number'?N(x,1,20,1):typeof x==='string'?T(x,30):null),s:L(e.s).slice(0,20).map(x=>x?1:0)}:{})}])),
    ovr:Object.fromEntries(Object.entries(t.ovr&&typeof t.ovr==='object'?t.ovr:{}).slice(0,100).map(([k,o])=>[k,o?.hide?{hide:1}:{max:N(o?.max,1,999,1),back:o?.back==='all'?'all':N(o?.back,0,1)}])),...(t.dn?{dn:t.dn===2?2:1}:{}),own:L(t.own).map(o=>({...mine5(o),n:T(o?.n),max:N(o?.max,1,9999,1),...(o?.f?{f:T(o.f,60)}:{}),back:BACKS.includes(o?.back)?o.back:'',...(o?.rc&&regainOf(T(o.rc,20))?{rc:T(o.rc,20)}:{}),...(Array.isArray(o?.sp)?{sp:L(o.sp).filter(e=>Array.isArray(e)&&typeof e[0]==='string').map(e=>{const a=N(e[1],0,99),l=N(e[3],0,9);return[T(e[0]),a,N(e[2],a,Math.min(99,a+8),a),...(l?[l]:[])]})}:{}),...(typeof o?.g==='string'?{g:T(o.g)}:{}),...(typeof o?.it==='string'?{it:T(o.it)}:{}),...(o?.due?{due:1}:{}),used:N(o?.used,0,9999)})),items:L(t.items).map(o=>({...mine5(o),n:T(o?.n),q:N(o?.q,0,9999),...(o?.x?{x:T(o.x,30000)}:{})})),mh:L(t.mh).filter(o=>typeof o?.n==='string').slice(0,30).map(o=>({n:T(o.n),v:N(o.v,-999,999),...(o.off?{off:1}:{}),...(o.stay?{stay:1}:{}),...(o.sp?{sp:1}:{}),...(o.roll&&rollOfText(T(o.roll,20))?{roll:T(o.roll,20)}:{})})),on:L(t.on).map(o=>({n:T(o?.n),d:T(o?.d),...(o?.off?{off:1}:{})}))}};
  if(typeof x.imp==='string'&&x.imp.length<1e6)c.imp=x.imp;return tidy(c)}
+// Puts right what the picture reader once got wrong in spells that are already saved: the ritual symbol, a stray letter in a roll, the material at the end of the text, tags of a web page, and a save that was only a bonus to saves.
+function mend(s){if(!s||typeof s.x!=='string')return s;let m;
+ if(m=/^((?:bonus )?action|reaction|\d+ (?:minute|hour)s?)(?: [A-Z]| ?[@®©])$/i.exec(s.t||'')){s.t=m[1];s.rit=1}
+ else if(s.rit&&(m=/^(\d+) (Minute|Hour)$/.exec(s.t||''))&&+m[1]>1){s.t+='s';s.rit=0}
+ for(const k of['x','up'])if(typeof s[k]==='string')s[k]=s[k].replace(/\b(\d+d\d+)é/g,'$1');
+ if((m=/\s*\*\s?-\s?\(([^()<]{3,200})\)\s*<\/p>$/.exec(s.x))&&/M$/.test(s.k||'')){s.k+=` (${m[1]})`;s.x=s.x.slice(0,m.index)+'</p>'}
+ if((m=/<p>([a-z]+(?: [a-z]+){2,9})<\/p>$/.exec(s.x))&&/\b(abjuration|conjuration|divination|enchantment|evocation|illusion|necromancy|transmutation)\b/.test(m[1])&&/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|cantrip)\b/.test(m[1])&&m.index)s.x=s.x.slice(0,m.index);
+ if(/^(STR|DEX|CON|INT|WIS|CHA) save$/.test(s.a||'')&&/Advantage on [^.]*saving throws/i.test(s.x)&&!/saving throw\b/i.test(s.x))s.a='';
+ return s}
 function cleanSpell(s){
  if(!s||typeof s.n!=='string'||!s.n)return null;const T=v=>typeof v==='string'?v.slice(0,30000):'',A=v=>typeof v==='number'?v:T(v),l=Math.max(0,Math.min(9,Math.trunc(+s.l)||0));
  const o={n:s.n.slice(0,200),own:1,l,s:T(s.s)||'Your own',c:(Array.isArray(s.c)?s.c:[]).filter(x=>Object.hasOwn(CLASSES,x)),con:s.con?1:0,rit:s.rit?1:0};for(const k of['t','r','d','k','a','x','up'])o[k]=T(s[k]);if(s.blank)o.blank=1;
  if(Array.isArray(s.u))o.u=s.u.filter(Array.isArray).slice(0,12).map(e=>[T(e[0]),e[1]&&typeof e[1]==='object'?Object.fromEntries(Object.entries(e[1]).map(([k,v])=>[+k||0,T(String(v))])):A(e[1]),...e.slice(2,8).map(A)]);
- if(Array.isArray(s.cu)&&Array.isArray(s.cu[1])&&s.cu[1].length===4)o.cu=[T(s.cu[0]),s.cu[1].map(T)];return o}
+ if(Array.isArray(s.cu)&&Array.isArray(s.cu[1])&&s.cu[1].length===4)o.cu=[T(s.cu[0]),s.cu[1].map(T)];return mend(o)}
 function readBackup(text){
  let j;try{j=JSON.parse(text)}catch{}
  if(j?.app!=='spell-tracker'||!Array.isArray(j.chars))throw oops('This is not a 5e Sheet backup.');
