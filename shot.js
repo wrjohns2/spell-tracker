@@ -77,10 +77,20 @@ function nameAt(L,first){const out=[];
  const top=Math.max(0,...out.map(o=>o.h));for(const o of out)if(/…$/.test(o.t))o.on=o.h>top*.82&&lets(o.t).length>4?1:0;return out.sort((a,b)=>(b.on||0)-(a.on||0)||(b.h>top*.82)-(a.h>top*.82)||b.h-a.h>top*.18&&1||b.y-a.y>top&&1||a.x-b.x).map(o=>o.t)}
 // Where the second picture carries on from the first: the longest run of lines that both show.
 function overlap(A,B){let best=null;for(let i=0;i<A.length;i++)for(let j=0;j<B.length;j++){let n=0,s=0;while(A[i+n]&&B[j+n]&&alike(A[i+n].t,B[j+n].t)){s+=lets(A[i+n].t).length;n++}if(s>=14&&(!best||s>best.s))best={i:i+n,j:j+n,s,n}}return best}
-function bodyOf(L){
- const P=[];let end=L.findIndex(l=>END.test(l.t));if(end<0)end=L.length;const B=L.slice(0,end),step=(l,i)=>l.first?0:l.from?l.c-l.from.c:l.c-B[i-1].c,gaps=B.slice(1).map((l,i)=>step(l,i+1)).filter(g=>g>0),up=[...gaps].sort((a,b)=>a-b),mid=up[Math.floor(up.length*.3)]||0,pitch=up.length&&up.length<8&&up[0]*1.35<mid&&up[0]>med(B.map(l=>l.h))*1.2?up[0]:mid;
- B.forEach((l,i)=>{const dot=/^\s*(?:[«»•◦·]|[¢©e*-](?=\s+[A-Z][a-z]+ [a-z]))\s+(?=[A-Z])/,t=l.t.replace(dot,'• ').replace(/\s+/g,' ').trim();if(!/[A-Za-z0-9]{2}/.test(t))return;const p=B[i-1],b=/^\W{0,2}(Using a Higher|At Higher Level|Cantrip Upgrade)/i.test(t);
-  if(!P.length||b||/^• /.test(t)||i&&step(l,i)>pitch*1.25)P.push(t);else P[P.length-1]+=(/[a-z]-$/.test(P.at(-1))?'':' ')+t});
+// Three or more lines with the same wide gaps are a table. Each row becomes one line, with " | " between its cells.
+function tables(L){for(let i=0;i<L.length-2;i++){const k=L[i].p?.length,R=L[i+1];if(L[i].row||!(k>1)||R.p?.length!==k||END.test(L[i].t))continue;
+  const X=R.p.map(p=>p[0].x0),near=(x,c)=>Math.abs(x-X[c])<R.h*1.5,txt=p=>p.map(w=>w.t).join(' ').replace(/\|/g,'I').trim(),rows=[[L[i],L[i].p.map(txt)]],more=[];let j=i+1;
+  for(;j<L.length;j++){const l=L[j];if(END.test(l.t))break;if(l.p.length===k&&l.p.every((p,c)=>!c||near(p[0].x0,c)))rows.push([l,l.p.map(txt)]);
+   else{const C=l.p.map(p=>X.findIndex((x,c)=>c&&near(p[0].x0,c)));if(l.p.length<k&&j>i+1&&C.every(c=>c>0)){const q=rows.at(-1)[1];l.p.forEach((p,n)=>q[C[n]]+=' '+txt(p));more.push(l)}else break}}
+  if(rows.length<3)continue;
+  // The die above its numbers can lose its figure, as in "ds" for d8.
+  {const N=+rows.at(-1)[1][0];if([4,6,8,10,12,20,100].includes(N)&&/^\d?d\S{1,2}$/i.test(rows[0][1][0])&&rows.length===N+1)rows[0][1][0]='d'+N}
+  // A thin 1 in a column of numbers is easily taken for a letter.
+  rows.forEach(([l,C],n)=>{if(/^[lI]$/.test(C[0])&&rows[n+1]?.[1][0]==='2')C[0]='1';l.row=dice(C.join(' | '))});for(const l of more)l.row='';if(L[j])L[j].past=1;i=j-1}return L}
+function bodyOf(L){tables(L);
+ const P=[];let end=L.findIndex(l=>END.test(l.t));if(end<0)end=L.length;const B=L.slice(0,end),step=(l,i)=>l.first?0:l.from?l.c-l.from.c:l.c-B[i-1].c,gaps=B.slice(1).map((l,i)=>l.row===undefined&&!l.past?step(l,i+1):0).filter(g=>g>0),up=[...gaps].sort((a,b)=>a-b),mid=up[Math.floor(up.length*.3)]||0,pitch=up.length&&up.length<8&&up[0]*1.35<mid&&up[0]>med(B.map(l=>l.h))*1.2?up[0]:mid;
+ B.forEach((l,i)=>{if(l.row!==undefined){if(l.row)P.push(l.row);return}const dot=/^\s*(?:[«»•◦·]|[¢©e*-](?=\s+[A-Z][a-z]+ [a-z]))\s+(?=[A-Z])/,t=l.t.replace(dot,'• ').replace(/\s+/g,' ').trim();if(!/[A-Za-z0-9]{2}/.test(t))return;const p=B[i-1],b=/^\W{0,2}(Using a Higher|At Higher Level|Cantrip Upgrade)/i.test(t);
+  if(!P.length||b||l.past||/^• /.test(t)||i&&step(l,i)>pitch*1.25)P.push(t);else P[P.length-1]+=(/[a-z]-$/.test(P.at(-1))?'':' ')+t});
  while(end<L.length&&P.length>1&&lets(P.at(-1)).length<4)P.pop();
  return[...P.flatMap(p=>{const m=/^(.*\S)\s+(\*\s?-\s?\(.{3,200}\)\W*)$/.exec(p);return m?[m[1],m[2]]:[p]}).map(p=>{const m=/^\W{0,4}\((.{3,200})\)\W*$/.exec(p);return m?`* - (${m[1]})`:dice(p)}),...(end<L.length?['Tags: '+L.slice(end).map(l=>l.t.replace(/\s+/g,' ')).join(' ')]:[])]}
 // All the pictures: a heading starts a spell, and a picture with no heading carries one on. Known names repair a misread one.
@@ -140,7 +150,7 @@ function pageText(pages){
  const T=big>body*1.25||top.length===1?top.filter(l=>l.h>big*.85):[],i=T.length?L.indexOf(T[0]):-1,name=T.slice(0,T[1]&&T[1].c-T[0].c<T[0].h*2.2?2:1).map(l=>l.p[0].map(w=>w.t).filter(w=>/[A-Za-z]{2}|^[aA&]$|^\+\d/.test(w)).join(' ')).join(' ');
  // Facts, headings and the words that start a trait each begin a paragraph of their own.
  const edge=Math.max(...L.map(l=>l.w.at(-1).x1)),G=L.slice(1).map((l,j)=>l.first||l.from||L[j].w.at(-1).x1<edge*.8?0:l.c-L[j].c).filter(g=>g>0&&g<body*3.2),pitch=G.length?[...G].sort((a,b)=>a-b)[Math.floor(G.length*.4)]:body*2.05;
- const S=[];let cur=null,was=0;L.slice(i+1).forEach((l,j,A)=>{const t=l.t.trim(),hd=l.h>body*1.12&&t.length<60||/^\W*(?:comments|tags)\b/i.test(t),p=A[j-1],end=p&&/[.!?:)]["”’]?\s*$/.test(p.t),run=end&&/^\W{0,2}[A-Z][\w'’]*(?: (?:[A-Z(][\w'’)-]*|of|the|and|to|with)){0,4}\. [A-Z]/.test(t);if(!cur||hd||was||run||p&&!l.first&&!l.from&&l.c-p.c>pitch*1.24||FACT.test(t)||KIND.test(t)&&t.length<60)S.push(cur=[]);cur.push(l);was=hd||cur.length<4&&/^\W*(?:origin|general|fighting style|epic boon) feat\b/i.test(cur[0].t)&&!/\([^)]*$/.test(cur.map(l=>l.t).join(' '))});
+ tables(L.slice(i+1));const S=[];let cur=null,was=0;L.slice(i+1).forEach((l,j,A)=>{const t=l.t.trim(),hd=l.h>body*1.12&&t.length<60||/^\W*(?:comments|tags)\b/i.test(t),p=A[j-1],end=p&&/[.!?:)]["”’]?\s*$/.test(p.t),run=end&&/^\W{0,2}[A-Z][\w'’]*(?: (?:[A-Z(][\w'’)-]*|of|the|and|to|with)){0,4}\. [A-Z]/.test(t);if(!cur||hd||was||l.row!==undefined||l.past||run||p&&!l.first&&!l.from&&l.c-p.c>pitch*1.24||FACT.test(t)||KIND.test(t)&&t.length<60)S.push(cur=[]);cur.push(l);was=hd||cur.length<4&&/^\W*(?:origin|general|fighting style|epic boon) feat\b/i.test(cur[0].t)&&!/\([^)]*$/.test(cur.map(l=>l.t).join(' '))});
  return{title:titled(name.replace(/^\W+|[^\w)+!?]+$/g,'')),gap,L:S.flatMap(A=>bodyOf(A.map((l,i)=>i?l:{...l,first:1})))}}
 // A subclass from the pages of a book: its name, its features under "Level 3: Name" headings, and the spells it always prepares.
 function subText(pages){

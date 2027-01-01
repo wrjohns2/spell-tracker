@@ -50,7 +50,7 @@ const READ={
  sub(L,T){const h=L.findLastIndex(t=>/^(?:[\w' ]+ )?subclass(?:es)?$/i.test(t)&&!LVL.test(t)),A=L.slice(h+1),at=A.findIndex(t=>LVL.test(t)),q=levels(cut(['',...A.slice(Math.max(0,at))]).filter(Boolean)),d={n:T||(at>0?A.slice(0,at).find(short)||'':'')};
   if(at>=0)d.f=q.F;if(q.S.length)d.alw=q.S.join('\n');const c=Object.keys(CLASSES).find(k=>new RegExp('\\b'+k+'\\b(?: subclass| level)','i').test(L.join('\n')));if(c)d.cls=c;return d}};
 // What the text says about an entry of that kind. Only what was found is given.
-function read(kind,raw,title=''){const L=(Array.isArray(raw)?raw:lines(raw)).map(t=>t.replace(/[ \t]+/g,' ').trim()).filter(Boolean),d=READ[kind](L,title);d.n=String(d.n||'').replace(/\s*\(?legacy\)?$/i,'').trim().slice(0,60);
+function read(kind,raw,title=''){const L=(Array.isArray(raw)?raw:lines(tabbed(String(raw||'').replace(/\r/g,'')))).map(t=>t.replace(/[ \t]+/g,' ').trim()).filter(Boolean),d=READ[kind](L,title);d.n=String(d.n||'').replace(/\s*\(?legacy\)?$/i,'').trim().slice(0,60);
  for(const k of Object.keys(d))if(d[k]===''||d[k]===undefined||Array.isArray(d[k])&&!d[k].length)delete d[k];return d}
 // ---- a list of names, copied from a web page ----
 function list(kind,raw){let L=lines(raw).flatMap(t=>t.split('\t')).map(t=>t.replace(/\s+/g,' ').trim()).filter(Boolean);const O=[],put=(n,s,old,d)=>{n=n.replace(/\s*\(?legacy\)?$/i,'').trim();if(n&&n.length<=60&&!UA.test(s)&&!UA.test(n))O.push({n,s,old:old?1:0,d})};

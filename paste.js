@@ -10,9 +10,11 @@ const footed=t=>String(t||'').replace(/(\d+)-\s+foot\b/g,'$1-foot').replace(/(\d
 function unquote(P){const a=P.at(-1),b=P.at(-2);return P.length>2&&/^[-~]?\s*[A-Z][\w'.-]+(?: [A-Z][\w'.-]+){0,3}$/.test(a)&&/^(?:\W|I\b)|\b(?:I'm|I've|I|my|me)\b/.test(b)&&!/\b(?:spell slot|saving throw|damage|Hit Points?)\b/i.test(b)?P.slice(0,-2):P}
 const GROWS=/^(?:this|the) (?:spell|cantrip)(?:'s)?\b.*\b(?:5th level|level 5|levels 5)\b/i;
 const TRIGGER=/^\s*\*?\s?-?\s?(which you take [^\n<]+?)\.?\s*$/;
+// A table copied from a web page has tabs between its cells.
+const tabbed=t=>String(t||'').replace(/(?:^[^\t\n]{0,80}(?:\t[^\t\n]+)+(?:\n|$)){3,}/gm,m=>m.replace(/ *\t */g,' | '));
 function readSpell(raw){
  const note=[],F={};
- let t=raw.replace(/\r/g,'').replace(/[’‘]/g,"'").replace(/[\u00a0\t]/g,' ').replace(/[−–]/g,'-').replace(/[*_]{2,}/g,'');
+ let t=tabbed(raw.replace(/\r/g,'')).replace(/[’‘]/g,"'").replace(/[\u00a0\t]/g,' ').replace(/[−–]/g,'-').replace(/[*_]{2,}/g,'');
  t=t.replace(new RegExp('([^\\n])\\s+(?=(?:Casting Time|Range|Components?|Duration):)','g'),'$1\n');
  const L=t.split('\n').map(x=>x.replace(/^#+\s*/,'').trim()),lab=new RegExp('^('+LABELS+')\\s*:?\\s*(.*)$','i');
  const ord=/^(\d)(?:st|nd|rd|th)?$|^cantrip$/i;
