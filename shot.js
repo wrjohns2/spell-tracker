@@ -24,7 +24,7 @@ function field(k,v,gap){v=v.replace(/\s+/g,' ').trim();let m;
  if(k==='Duration'){if(m=DUR.exec(v)){const con=/conc/i.test(v)||m.index>0||gap;return(con?'Concentration, up to ':'')+m[0].replace(/^up to /i,'')}return v}
  if(k==='Level')return(m=/\b(\d)\s?(?:st|nd|rd|th)/i.exec(v))?m[0].replace(' ',''):/cantrip/i.test(v)?'Cantrip':v;
  if(k==='Range/Area'){m=/^\W*(self|touch|sight|unlimited|special|[\d,]+ ?(?:ft|feet|miles?)\.?)/i.exec(v);if(!m)return v;const a=/\(([\d,]+)[ -]?(ft|feet|foot|miles?)/i.exec(v);return m[1]+(a?` (${a[1]} ${/^mile/i.test(a[2])?a[2]:'ft.'} area)`:'')}
- if(k==='Components')return(m=/^\W*([VSM](?:\s*[,.]?\s*[VSM]\b)*)(.*)$/.exec(v))?m[1].match(/[VSM]/g).join(', ')+(/\(.*\)/.exec(m[2])?' '+/\(.*\)/.exec(m[2])[0]:''):/^\W{1,3}$/.test(v)?'V':v;
+ if(k==='Components')return(m=/^\W*(?:[^\WVSM]{1,2}\W+)?([VSM](?:\s*[,.]?\s*[VSM]\b)*)(.*)$/.exec(v))?m[1].match(/[VSM]/g).join(', ')+(/\(.*\)/.exec(m[2])?' '+/\(.*\)/.exec(m[2])[0]:''):/^\W{1,3}$/.test(v)?'V':v;
  if(k==='Attack/Save')return(m=/\b(STR|DEX|CON|INT|WIS|CHA)\b.*/i.exec(v))?m[0]:v;
  if(k==='School')return SCHOOLS.split('|').find(x=>v.split(' ').some(w=>alike(w,x)))||v;
  return v}

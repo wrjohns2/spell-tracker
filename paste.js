@@ -70,6 +70,7 @@ function upcastRows(t,h,l){t=caps(t);h=caps(h);
  else if(m=/(?:target|affect|choose) (?:up to )?(\w+) additional \w+ for (?:each|every) (?:spell )?slot level above/i.exec(h)){const n=/up to (\w+) (?:\w+ )?(?:creatures|targets|humanoids|beasts)/i.exec(t);out=[['Targets',String(n&&WORDS[n[1].toLowerCase()]||1),String(WORDS[m[1].toLowerCase()]||1)]]}
  else if(rs.length&&!h)out=rs.map(r=>[r.lab,r.b,'']);
  const g=out.guess;out=out.slice(0,3);out.guess=g;return out}
-function cantripRows(t,h){const m=/5(?:th level)?,? \((\w+)\),? 11(?:th level)?,? \((\w+)\),? and 17(?:th level)?,? \((\w+)\)/i.exec(h),r=rolls(t)[0];
- return r?[[r.lab,r.b,m?m.slice(1).join(', '):'']]:[]}
+// Some cantrips have two dice that grow side by side: "levels 5 (2d8 or 2d12)".
+function cantripRows(t,h){const m=/5(?:th level)?,? \(([^(),]+)\),? 11(?:th level)?,? \(([^(),]+)\),? and 17(?:th level)?,? \(([^(),]+)\)/i.exec(h),R=rolls(t),r=R[0],two=m&&/^\w+ or (\d+)(d\d+)$/.exec(m[1].trim()),o=two&&R.find(x=>x!==r&&x.b==='1'+two[2]);
+ return r?[[r.lab,o?r.b+' or '+o.b:r.b,m?m.slice(1).map(x=>x.trim()).join(', '):'']]:[]}
 if(typeof module!=='undefined')module.exports={readSpell};

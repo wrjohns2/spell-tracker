@@ -470,7 +470,7 @@ const palGo=(c,id)=>{const i=palsOf(c).findIndex(p=>p.id===+id);if(i>=0)c.pals.s
 const palEdit=p=>({kind:'pal',k:p.id,n:p.n,m:p.m,ac:String(p.ac),hp:String(p.hp),sp:p.sp,ini:p.ini,q:String(p.M.length),x:p.x});
 const palFor=n=>{const o=PALS.find(o=>o.s===n);return o?`data-n="${o.n}"`:{'Find Familiar':'data-t="Beast"','Animate Dead':'data-t="Undead"','Create Undead':'data-t="Undead"'}[n]||''};
 const palPass={
- async pclip(v){try{const F=[];for(const o of await navigator.clipboard.read()){const t=o.types.find(t=>t.startsWith('image/'));if(t)F.push(await o.getType(t))}if(F.length)addPics(F);else say('There is no picture on the clipboard','<p>Copy a screenshot first. On Windows, Win+Shift+S takes one and copies it.</p>')}catch{say(`Press ${KEYV} instead`,'<p>The browser did not let the app look at the clipboard. The keys work without that permission.</p>')}},
+ async pclip(v){const me=++clipN,R=$('report'),on=()=>me===clipN,t0=setTimeout(()=>{if(on()&&R.hidden)R.innerHTML=`<h2>Waiting for the clipboard</h2><p>If the browser asks whether this app may see the clipboard, choose Allow. The question is usually at the top left of the window.</p><p>${KEYV} works without that permission.</p><button id="rep-x" data-clip="1">Cancel</button>`,R.hidden=false},350),end=()=>{clearTimeout(t0);if(!on())return false;if(R.querySelector('[data-clip]'))R.hidden=true;return true};try{const F=[];for(const o of await navigator.clipboard.read()){const t=o.types.find(t=>t.startsWith('image/'));if(t)F.push(await o.getType(t))}if(!end())return;if(F.length)addPics(F);else say('There is no picture on the clipboard','<p>Copy a screenshot first. On Windows, Win+Shift+S takes one and copies it.</p>')}catch{if(end())say(`Press ${KEYV} instead`,'<p>The browser did not let the app look at the clipboard. The keys work without that permission.</p>')}},
  pal(v,d){v.pi=+d.i;v.pg['pal'+d.i]=0;v.tab='pal'},
  padd(v,d){v.pfrom=v.tab==='spells'||v.tab==='choose'?v.tab:'track';v.pal={f:'',t:'',q:1,...(d?.n?{n:d.n,f:d.n,l:+d.l||0}:d?.t?{t:d.t}:{})};v.pg.padd=0;v.tab='padd'},
  prule(v,d){const o=palRule(d.n);if(o)say(o[0],o[1])},
@@ -1274,7 +1274,7 @@ const act={...pass,...palAct,
   if(n!==d.old&&[...st.lib,...SP].some(s=>s.n.toLowerCase()===n.toLowerCase()&&s.n!==d.old))return bad('There is already a spell with that name.');
   const mine=!v.scf&&!d.old&&casters().length?chooseState(v).c:null,own=mine&&isOwn(mine)?mine:null;if(!d.c.length&&!v.scf&&!own&&!st.lib.some(x=>x.n===d.old&&!x.c.length))return bad('Pick at least one class that can use it.');
   const E=[];let cu;
-  for(let i=0;i<(l?3:1);i++){const lab=String(d['fl'+i]||'').trim(),b=amount(d['fb'+i]);if(!b)return bad('Write amounts like 3d6, 2d8 + mod or 5.');
+  for(let i=0;i<(l?3:1);i++){const lab=String(d['fl'+i]||'').trim(),b=!l&&/ or /i.test(d['fb'+i]||'')?d['fb'+i].split(/ or /i).every(x=>x.trim()&&amount(x)):amount(d['fb'+i]);if(!b)return bad('Write amounts like 3d6, 2d8 + mod or 5.');
    if(!l){const T=String(d.fi0||'').split(',').map(x=>x.trim()).filter(Boolean);if(T.length&&T.length!==3)return bad('Give three amounts, for levels 5, 11 and 17.');if(d.fb0)cu=[lab||'Effect',[d.fb0.trim(),...(T.length?T:Array(3).fill(d.fb0.trim()))]];break}
    const u=amount(d['fi'+i]);if(!u||u[1].length)return bad('Write the amount per slot level like 1d6 or 5.');
    if(b[0]===''&&u[0]==='')continue;
@@ -1324,7 +1324,7 @@ document.addEventListener('click',e=>{
  if(d.pic)return void picGo(d.pic);
  if(b.dataset.dif){if(pend)settle(b.dataset.dif,!!b.dataset.all);return}
  if(b.id==='rep-y'){const f=yes;yes=null;$('report').hidden=true;f?.();return}
- if(b.id==='rep-x'){yes=null;if($('rep-t')){shots++;SHOT.stop()}$('report').hidden=true;return}
+ if(b.id==='rep-x'){yes=null;clipN++;if($('rep-t')){shots++;SHOT.stop()}$('report').hidden=true;return}
  if(b.id==='drop'){if(b.dataset.sure){st.chars.splice(st.cur,1);st.cur=0;undo=null;fresh1();$('report').hidden=true;delete b.dataset.sure;b.textContent='Remove imported character';all()}else{b.dataset.sure=1;b.textContent='Tap again to remove'}return}
  if(d.size){st.size=d.size;if(/[ai]/.test(d.size))st.look='lcd';return all()}
  if(d.look){st.look=d.look;return all()}
@@ -1404,9 +1404,9 @@ if(APP){const turn=()=>{if((relayout()||flatOf()!==flat)&&SP.length)draw('m')};a
 // Two tabs of the app share one storage. A change in one is taken over by the other, so that neither writes back old numbers.
 if(APP)addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue||!SP.length)return;try{const n=JSON.parse(e.newValue);if(!Array.isArray(n.chars))return;for(const k in st)delete st[k];Object.assign(st,n);undo=null;for(const v of Object.values(V)){v.pad=v.pp=v.pc=null;if(v.tab==='edit'&&v.draft){v.tab='track';v.draft=null}}draw('m')}catch{}});
 // Pictures pasted or dropped on the page wait in a tray, so that a long spell can be given in parts. What is open decides what they are read as.
-let pics=[];
+let pics=[],clipN=0;
 const picKind=v=>{const d=v.tab==='edit'&&v.draft;if(d)return{item:'item',eq:'item',feat:'item',sub:'sub',pal:'pal'}[d.kind]||'no';return/^(pal|padd)$/.test(v.tab)?'pal':/^(menu|spells|choose|add|paste|scp|scroll)$/.test(v.tab)?'spell':''};
-function addPics(F){if(!SP.length||$('rep-t'))return;if(!$('pics')&&!$('report').hidden)return;if(!st.chars.length)return say('Add a character first','<p>Import your sheet or make a new character. After that, pictures can be pasted on any tab.</p>');
+function addPics(F){if(!SP.length||!$('pics')&&!$('report').hidden)return;if(!st.chars.length)return say('Add a character first','<p>Import your sheet or make a new character. After that, pictures can be pasted on any tab.</p>');
  if($('report').hidden){for(const o of pics)URL.revokeObjectURL(o.u);pics=[]}for(const f of F)if(pics.length<12)pics.push({f,u:URL.createObjectURL(f)});picTray()}
 function picTray(){const v=V.m,k=picKind(v),n=pics.length,it=n>1?'them':'it';if(!n){$('report').hidden=true;return}
  if(k==='no')return say('Pictures cannot be read on this page','<p>Save or cancel what you are editing, then paste again.</p>');
@@ -1417,7 +1417,7 @@ function picGo(k){const v=V.m,F=pics.map(o=>o.f);if(k[0]==='-'){const[o]=pics.sp
  if(v.tab!=='edit'){v.tab=baseOf(v);if(k==='gear'){v.tab='sheet';v.sub='gear';pass.enew(v)}else if(k==='feat'){v.tab='sheet';v.sub='feat';pass.fnew(v)}else palPass.pnew(v);draw(v.id)}
  return(k==='pal'?readPal:k==='sub'?readSub:readItem)(v,F)}
 if(APP){
- document.addEventListener('paste',e=>{const D=e.clipboardData,F=[...(D?.files||[])].filter(f=>f.type.startsWith('image/'));if(!F.length||e.target.closest?.('input,textarea')&&D.getData('text/plain').trim())return;e.preventDefault();addPics(F)});
+ document.addEventListener('paste',e=>{const D=e.clipboardData,F=[...(D?.files||[])].filter(f=>f.type.startsWith('image/'));if(!F.length||e.target.closest?.('input,textarea')&&D.getData('text/plain').trim())return;e.preventDefault();if($('report').querySelector('[data-clip]')){clipN++;$('report').hidden=true}addPics(F)});
  document.addEventListener('dragover',e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
  document.addEventListener('drop',e=>{const A=[...(e.dataTransfer?.files||[])];if(!A.length)return;e.preventDefault();const F=A.filter(f=>f.type.startsWith('image/')),pdf=A.find(f=>f.type==='application/pdf');if(F.length)return addPics(F);if(pdf&&$('report').hidden){const t=new DataTransfer();t.items.add(pdf);$('pdf').files=t.files;$('pdf').dispatchEvent(new Event('change',{bubbles:true}))}});
  // A number pad that is open takes typed digits.
