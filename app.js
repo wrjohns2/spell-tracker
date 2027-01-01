@@ -1374,9 +1374,9 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset,v=V.m;if(d.bt
  if(d.q){v.dq=t.value;v.dmax=0;if(!v.dk){const p=t.selectionStart;draw('m');const n=document.querySelector('[data-q]');n.focus({preventScroll:true});n.setSelectionRange(p,p)}else{document.querySelector('[data-dbl]').innerHTML=dbList(v);document.querySelector('[data-sy]').scrollTop=0}}});
 // Back in the database after a spell was added or edited from there. One that was saved is shown.
 const toDb=(v,n,more)=>{v.open=false;v.am=0;
- // While working through the entries that need text, the list and its filters stay, one step back.
- if(n&&v.dflt==='nd'){Object.assign(v,{tab:'db',dk:'spell',de:n,hist:[{tab:'menu'},{tab:'db',dk:''},{tab:'db',dk:'spell',de:null}],top:1});return}
- Object.assign(v,{tab:'db',dk:'spell',de:n||null,hist:[{tab:'menu'},{tab:'db',dk:''}],dflt:n?v.dflt||'':'me',dcl:'',dlv:'',dq:'',top:1});if(more)go('dbadd')};
+ // The list keeps its filters and search, one step back, after a save and after Cancel. Only many new ones at once show what was added.
+ if(n){Object.assign(v,{tab:'db',dk:'spell',de:n,hist:[{tab:'menu'},{tab:'db',dk:''},{tab:'db',dk:'spell',de:null}],top:1});return}
+ Object.assign(v,{tab:'db',dk:'spell',de:null,hist:[{tab:'menu'},{tab:'db',dk:''}],top:1},more?{}:{dflt:'me',dcl:'',dlv:'',dbk:'',dq:''});if(more)go('dbadd')};
 // A backup is a file, so the list of levels and the database in it are checked before they are used.
 const LS=(v,n=40,m=200)=>(Array.isArray(v)?v:[]).slice(0,n).map(x=>typeof x==='string'?x.slice(0,m):''),TX=(v,n=200)=>typeof v==='string'?v.slice(0,n):'',NN=(v,a,b,z=0)=>v!==null&&v!==''&&Number.isFinite(+v)?Math.max(a,Math.min(b,Math.trunc(+v))):z;
 const numsOf=(o,a,b)=>Object.fromEntries(ABIL.filter(k=>o&&Number.isFinite(o[k])&&o[k]).map(k=>[k,NN(o[k],a,b)]));
