@@ -57,12 +57,12 @@ function readPage(words,H){
    while(L[j+1]&&/\([^)]*$/.test(v)&&j<i+4&&!INLINE.test(L[j+1].t))v+=' '+L[++j].t,mark(j);
    F[k]??=field(k,v);i=j;continue}
   const r=rank(t);if(r&&!F.rank){F.rank=r;mark(i)}}
- const head=Object.keys(F).length>1,name=head?nameAt(L,first):[];
+ const head=Object.keys(F).length>1,name=head?nameAt(L,first,F['Damage/Effect']):[];
  return{F,head,name,L:L.filter((l,i)=>head?i>last:true)}}
 // What else stands in the row of a list: the range, the kind of attack and the damage or effect, perhaps with a stray letter for its symbol.
 const NOTNAME=/^(?:\S{1,2} )?(touch|self|sight|special|unlimited|melee|ranged|round|acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder|healing|buff|debuff|control|utility|summoning|warding|detection|movement|damage|combat|social|deception|communication|exploration|foreknowledge|teleportation|shapechanging|environment|charmed|frightened|temporary hit points)$/i;
 // Every phrase above the heading that could be the name, likeliest first.
-function nameAt(L,first){const out=[];
+function nameAt(L,first,eff=''){const out=[];
  L.slice(0,first).forEach((l,i,A)=>{l.p.forEach((p,pi)=>{
    // "Psychic (...)" is the damage in the row of a list, not a name that was cut off.
    if(/\([^A-Za-z)]*(?:\.|…)[^A-Za-z]*$/.test(p.map(q=>q.t).join(' ')))return;
@@ -74,6 +74,8 @@ function nameAt(L,first){const out=[];
    const b=A[i+1],on=b&&pi<2&&b.c-l.c<h*2.6&&!labelOf(b.t)&&SCH.test(b.t)?1:0;out.push({t,h,y:l.c,x:p[0].x0,on});
    const n=A[i+1];if(n&&pi===0&&n.c-l.c<h*2.4&&Math.abs(n.p[0][0].x0-p[0].x0)<h&&Math.abs(med(n.p[0].map(q=>q.y1-q.y0))-h)<h*.3){w=[...p,...n.p[0]];t=clean();if(t.length<60&&!SCH.test(t))out.push({t,h:h*1.01,y:n.c,x:p[0].x0})}})});
  for(let i=out.length;i--;)if(NOTNAME.test(out[i].t)||lets(out[i].t).length<4&&out.some(o=>lets(o.t).length>3&&!NOTNAME.test(o.t)))out.splice(i,1);
+ // The effect at the right end of a row can be a word that is also the name of a spell. The name stands left of it.
+ for(let i=out.length;i--;){const o=out[i];if((/^(creation|foresight)$/i.test(o.t)||alike(o.t,eff.replace(/^(?:\W|\S{1,2} )+|\(.*/g,'')))&&out.some(n=>n!==o&&n.x<o.x-o.h*3&&Math.abs(n.y-o.y)<o.h*3&&lets(n.t).length>3&&!NOTNAME.test(n.t)))out.splice(i,1)}
  const top=Math.max(0,...out.map(o=>o.h));for(const o of out)if(/…$/.test(o.t))o.on=o.h>top*.82&&lets(o.t).length>4?1:0;return out.sort((a,b)=>(b.on||0)-(a.on||0)||(b.h>top*.82)-(a.h>top*.82)||b.h-a.h>top*.18&&1||b.y-a.y>top&&1||a.x-b.x).map(o=>o.t)}
 // Where the second picture carries on from the first: the longest run of lines that both show.
 function overlap(A,B){let best=null;for(let i=0;i<A.length;i++)for(let j=0;j<B.length;j++){let n=0,s=0;while(A[i+n]&&B[j+n]&&alike(A[i+n].t,B[j+n].t)){s+=lets(A[i+n].t).length;n++}if(s>=14&&(!best||s>best.s))best={i:i+n,j:j+n,s,n}}return best}

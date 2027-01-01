@@ -1534,6 +1534,8 @@ function putFeat(c,f){const F=c.sh.feat,was=featOf(c,f.n),y=countOf(c,was,f.n);
  if(y){const o=y.o||y.n;Object.assign(y,v,{used:Math.min(m,y.used||0)});if(o!==f.n)y.o=o;else delete y.o}else c.tk.own.push({...v,used:0})}
 // What a subclass gives at a higher level waits on the class until then.
 function grow(c){for(const k of c.classes){const L=(k.later||[]).filter(e=>e.lv<=k.lv);if(!L.length)continue;k.later=k.later.filter(e=>e.lv>k.lv);if(!k.later.length)delete k.later;for(const e of L)if(e.s){if(!(k.alw??=[]).includes(e.s))k.alw.push(e.s)}else putFeat(c,e)}}
+// The end of a name that was cut off, when the description has the same words: "Insect Plag…" and "the insect plague".
+function restOf(n,x){const m=/^(.*?)([A-Za-z']{5,}) (?:[a-z] )?([A-Za-z']*)\W*$/.exec(n);if(!m||!m[3])return'';const A=new Set([...String(x||'').matchAll(new RegExp('\\b'+m[2]+' ('+m[3]+"[a-z']*)",'gi'))].map(a=>a[1].toLowerCase()));return A.size===1?m[1]+m[2]+' '+up1([...A][0]):''}
 async function readShots(v,files){
  const R=$('report'),me=++shots,on=()=>me===shots,say1=t=>{if(on()){$('rep-t').textContent=t}},no=[],pages=[];
  R.innerHTML='<p id="rep-t" style="font-weight:700">Getting the text reader. The first time, this is a 7 MB download.</p><p>Your pictures are read on this device. They are not sent anywhere.</p><button id="rep-x">Cancel</button>';R.hidden=false;
@@ -1544,7 +1546,7 @@ async function readShots(v,files){
   const want=v.pfor,known=[...st.lib,...SP].map(s=>s.n),{lost,spells}=SHOT.shotSpells(pages,known,n=>(findSpell(n,st.lib)||findSpell(n,SP))?.l),good=[],c=chooseState(v).c;v.pfor='';
   for(const s of spells){const q=s.q,name=s.name||'A spell';
    if(q.err){no.push(`${name} could not be read. Try a picture that shows its name, level and casting time.`);continue}
-   const cut=/…$/.test(q.draft.n||''),stem=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');if(want&&(!q.draft.n||cut&&stem(want).startsWith(stem(q.draft.n))))q.draft.n=want;else if(cut)q.note.unshift('D&D Beyond cut the name off in this picture. Type the rest of it.');
+   const cut=/…$/.test(q.draft.n||''),stem=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');if(want&&(!q.draft.n||cut&&stem(want).startsWith(stem(q.draft.n))))q.draft.n=want;else if(cut){const e=restOf(q.draft.n,q.draft.x);if(e)q.draft.n=e;q.note.unshift(e?'D&D Beyond cut the name off in this picture. Its end was taken from the description, so check it.':'D&D Beyond cut the name off in this picture. Type the rest of it.')}
    const f=q.draft.n&&findSpell(q.draft.n,SP);if(f&&v.scf){giveScroll(v,f.n);no.push(`${f.n} is on the scroll, with the text from the free rules.`);continue}if(f){no.push(`${f.n} is already in the app, with its full text. To change it, open it and tap “Edit this spell”.`);continue}
    const old=q.draft.n&&findSpell(q.draft.n,st.lib);
    q.draft.oc=otherIn(q.tail);if(v.scf||q.draft.oc.length)q.note=q.note.filter(x=>!/^No class/.test(x));else if(!q.draft.c.length&&!old?.c.length&&c&&!c.ex){q.draft.c=listId(c)?[listId(c)]:[];q.note=q.note.map(x=>/^No class/.test(x)?`No class was found, so it is set to ${nameOf(c)}.`:x)}
