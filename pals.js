@@ -1,6 +1,6 @@
 // Companions: pets and summons. The stat block is plain text, so one from the SRD, a picture or typing is all read the same way.
 let BEASTS=[];
-const PSEC=/^(traits|actions|bonus actions|reactions|legendary actions)\s*:?$/i,PROW=/^(Skills|Vulnerabilities|Resistances|Immunities|Gear|Senses|Languages|CR|Challenge)\b:?\s+(.+)$/,
+const PSEC=/^(traits|actions|bonus actions|reactions|legendary actions)\s*:?$/i,PROW=/^(Skills|Saving Throws|(?:Damage |Condition )?(?:Vulnerabilities|Resistances|Immunities)|Gear|Senses|Languages|CR|Challenge)\b:?\s+(.+)$/,
  PSMALL=/^(a|an|and|at|by|for|from|in|into|of|on|or|the|to|with|without|as|per|if)$/;
 // "Lightning Breath (Recharge 5–6). Dexterity Saving Throw…": the name is a few words in capitals, up to the first full stop.
 function palEntry(l){const m=/^([A-Z0-9][^.:!?;]{1,70}?)(\s*\([^)]*\))?[.](?=\s|$)\s*/.exec(l);if(!m)return null;const W=m[1].trim().split(/\s+/);
@@ -45,10 +45,10 @@ function sbForms(t,say=''){const F=[],add=x=>{if(!F.some(y=>y.toLowerCase()===x.
  const m=/\bchoose(?: [a-z' ]+:?)? ((?:[A-Z]\w*(?: [A-Z]\w*)*(?:, or |, | or )){1,6}[A-Z]\w*(?: [A-Z]\w*)*)/.exec(String(say).replace(/<[^>]*>/g,' '));if(m)m[1].split(/, or |, | or /).forEach(add);
  const G=[...String(t).matchAll(/\(([^()]*?)\s+only\b[^()]*\)/gi)].flatMap(m=>onlyIn(m[1]));if(!G.every(x=>F.some(y=>y.toLowerCase()===x.toLowerCase())))F.length=0;G.forEach(add);return F.length>1?F:[]}
 // One form at one level, with the caster's own numbers in it.
-function sbAt(t,F,{q,atk,dc,l=1,va}){const o=sbRead(t),ONLY=/\s*\(([^()]*?)\s+only\)/i,has=w=>onlyIn(w).some(x=>x.toLowerCase()===String(va).toLowerCase());
+function sbAt(t,F,{q,atk,dc,l=1,va}){const o=sbRead(String(t).replace(/the level of the spell/gi,"the spell's level")),ONLY=/\s*\(([^()]*?)\s+only\)/i,has=w=>onlyIn(w).some(x=>x.toLowerCase()===String(va).toLowerCase());
  const one=x=>{const m=ONLY.exec(x);if(!m||!onlyIn(m[1]).length)return x;if(!has(m[1]))return null;const r=m[1].includes(';')?m[1].split(';').slice(0,-1).join(';').trim():'';return x.replace(ONLY,r?` (${r})`:'')};
  const num=x=>{x=x.replace(/(\d+)\s*\(([^()]*?)\s+only\)/gi,(m,n,w)=>has(w)||!onlyIn(w).length?n:'').replace(/\((?![^)]*spell)[^)]*\)/g,'').replace(/(\d+) (?:for each|per) (?:spell )?(?:slot )?level(?: above (\d+))?/gi,(m,n,a)=>n*Math.max(0,q-(a||0))).replace(/(?:the )?spell'?s level/gi,q);return(x.match(/\d+/g)||[]).reduce((a,b)=>a+ +b,0)};
- const sum=x=>x.replace(/((?:\d+d\d+|\d+)(?:\s*\+\s*\d+)*)\s*\+\s*the spell'?s level/gi,(m,a)=>{const P=a.split('+').map(y=>y.trim()),D=P.filter(y=>/d/.test(y)),n=P.filter(y=>!/d/.test(y)).reduce((a,b)=>a+ +b,0)+q;return[...D,n].join(' + ')})
+ const sum=x=>x.replace(/((?:\d+d\d+|\d+)(?:\s*\+\s*\d+)*)\s*(?:\+|plus)\s*the spell'?s level/gi,(m,a)=>{const P=a.split('+').map(y=>y.trim()),D=P.filter(y=>/d/.test(y)),n=P.filter(y=>!/d/.test(y)).reduce((a,b)=>a+ +b,0)+q;return[...D,n].join(' + ')})
   .replace(/Bonus equals your spell attack modifier/gi,PS(atk)).replace(/\+?\s*your spell attack modifier/gi,' '+PS(atk)).replace(/(?:DC equals |DC |equal to )?your spell save DC/gi,'DC '+dc)
   .replace(/a number of ((?:[\w'-]+ ){0,4}\w+?)s equal to half (?:this|the) spell'?s level(?: \(round(?:ed)? down\))?/gi,(m,w)=>{const n=Math.max(1,q>>1);return`${n} ${w}${n>1?'s':''}`}).replace(/half (?:this|the) spell'?s level(?: \(round(?:ed)? down\))?/gi,q>>1).replace(/(?:this|the) spell'?s level/gi,q);
  const X=[];for(let x of o.x.split('\n')){if(PROW.test(x)){const m=PROW.exec(x),P=m[2].split(SBCUT).map(one).filter(Boolean);if(P.length)X.push(m[1]+' '+(ONLY.test(x)?P.join(', '):m[2]));continue}

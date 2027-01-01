@@ -441,8 +441,9 @@ const vSummon=(v,s,lv)=>{const o=palsOfSpell(s.n);if(!o)return'';const va=o.v?.i
 // Casting one puts it on Track. Only a choice of form is asked; a kind with a count or a long list opens the page to add one.
 let summon=null;
 const PICKS={'Animate Objects':1,'Find Familiar':1,'Animate Dead':1,'Create Undead':1};
+const lasts=n=>{const s=spell(n);return!!s?.d&&!/^inst|dispelled/i.test(s.d)};
 function palSummon(n,l,va){const c=ch(),o=palsOfSpell(n),r=o.b({...palCaster(n),q:Math.max(o.l,l),va}),nm=r.nm||o.n,was=palsOf(c).filter(p=>p.s===n||p.n===nm||p.k===nm),own=was.find(p=>p.k===nm)?.n;for(const p of was)palGo(c,p.id);
- if(!undo)mark('');palNew(c,{hd:'',...r,n:own||nm,k:own?nm:r.k||'',s:o.con?n:''},1);undo.t=`${undo.t} ${own||nm}${va&&!r.nm?` (${va})`:''} is on Track.`.trim()}
+ if(!undo)mark('');palNew(c,{hd:'',...r,n:own||nm,k:own?nm:r.k||'',s:o.con||lasts(n)?n:''},1);undo.t=`${undo.t} ${own||nm}${va&&!r.nm?` (${va})`:''} is on Track.`.trim()}
 function palAsk(){if(!summon||!$('report').hidden||yes)return;const{n,l}=summon,o=palsOfSpell(n);if(PICKS[n]||o?.v){const pick=PICKS[n],nm=o?.n||'';$('report').innerHTML=`<div role="alertdialog" aria-label="${esc(n)}"><h2>${pick?esc(n):'Which '+esc(nm)+'?'}</h2><p>${pick?'Add what it brings to Track?':'It goes on Track, with its own hit points.'}</p>${pick?'<button class="sgo" data-sum="">Pick it</button>':o.v.map(x=>`<button class="sgo" data-sum="${esc(x)}">${esc(x)}</button>`).join('')}<button id="rep-x">Don’t add it</button></div>`;$('report').hidden=false;$('report').querySelector('[data-sum]').focus({preventScroll:true});return}
  summon=null}
 function palChosen(va){const{n,l}=summon,v=V.m||Object.values(V)[0];summon=null;$('report').hidden=true;if(PICKS[n]){const o=PALS.find(o=>o.s===n);palPass.padd(v,o?{n:o.n,l}:{t:n==='Find Familiar'?'Beast':'Undead'})}else palSummon(n,l,va);all()}
@@ -473,7 +474,7 @@ const palLine=p=>[p.k&&p.k!==p.n?p.k:p.m.split(',')[0],'AC '+p.ac,palBoth(p)?`${
 const vPals=(v,c=ch())=>palsOf(c).length?head('Companions','padd','Add')+palsOf(c).map(p=>`<div class="pal"><div class="slots" ${APP?`data-h="pal" data-hn="${esc(p.n)}" data-l="${p.s?'pbye':'pdel'}" data-li="${p.id}" data-ll="${p.s?'Dismiss':'Remove'}"`:''}><button class="nmb" data-a="pal" data-i="${p.id}"><b>${esc(p.n)}</b><small>${esc(palLine(p))}</small></button></div>${palBody(v,p)}</div>`).join(''):'';
 const palAdd=c=>palsOf(c).length?'':'<div class="act"><button data-a="padd">Add a companion</button></div><p><small>A pet, a familiar, a mount or something you summon.</small></p>';
 // Its own page. On a tablet the card stays in view beside it, so it is not repeated.
-function vPal(v){const p=palBy(v.pi);return`<h2>${esc(p.n)}</h2><p>${p.k&&p.k!==p.n?esc(p.k)+'. ':''}${esc(p.m)}</p>${p.s?`<p><small>Leaves when your concentration on ${esc(p.s)} ends.</small></p>`:''}${wide?'':`<div class="pal">${palBody(v,p)}</div>`}${palBlock(p)}<div class="act"><button data-a="pedit" data-i="${p.id}">Edit this companion</button><button data-a="${p.s?'pbye':'pdel'}" data-i="${p.id}">${p.s?'Dismiss':'Remove'}</button></div>`}
+function vPal(v){const p=palBy(v.pi);return`<h2>${esc(p.n)}</h2><p>${p.k&&p.k!==p.n?esc(p.k)+'. ':''}${esc(p.m)}</p>${p.s?`<p><small>Leaves when ${spell(p.s)?.con===0?'':'your concentration on '}${esc(p.s)} ends.</small></p>`:''}${wide?'':`<div class="pal">${palBody(v,p)}</div>`}${palBlock(p)}<div class="act"><button data-a="pedit" data-i="${p.id}">Edit this companion</button><button data-a="${p.s?'pbye':'pdel'}" data-i="${p.id}">${p.s?'Dismiss':'Remove'}</button></div>`}
 // Adding one: from the free rules, from pictures, or typed in.
 const PKIND=[['','All'],['spell','From a spell'],['Beast','Beasts'],['Undead','Undead'],['Construct','Constructs'],['Celestial','Celestials'],['Fey','Fey'],['Fiend','Fiends'],['Elemental','Elementals'],['Dragon','Dragons'],['x','Others']];
 const palFind=(s,t)=>{const W=s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),ok=n=>{const N=n.toLowerCase().split(/[^a-z0-9]+/);return W.every(w=>N.some(x=>x.startsWith(w)))},ty=m=>t==='x'?!/Beast|Undead|Construct|Celestial|Fey|Fiend|Elemental|Dragon/.test(m):m.includes(t);
@@ -524,9 +525,9 @@ function palSave(v){const c=ch(),d=v.draft,bad=x=>{v.err=x;v.pg.edit=0},num=(t,a
 // A long rest fills living companions up. Either rest brings back what recharges.
 function palRest(c,when){const L=[];for(const p of palsOf(c)){const U=palUses(p.x);for(const o of p.M){for(const u of U)if(when==='long'||u.b==='short')delete o.u[u.n];if(when==='long'&&o.h&&o.h<p.hp){o.h=p.hp;if(!L.includes(p.n))L.push(p.n)}}}return L.length?` ${L.join(' and ')} ${L.length>1?'are':'is'} healed too.`:''}
 // When concentration on the spell that brought a companion ends, the app offers to take it off.
-function palWatch(){const c=ch();if(!c)return;const G=[];for(const p of palsOf(c))if(p.s){if(c.con.some(x=>x.n===p.s))p.w=1;else if(p.w)G.push(p)}
+function palWatch(){const c=ch();if(!c)return;const G=[];for(const p of palsOf(c))if(p.s){if(c.con.some(x=>x.n===p.s)||c.tk.on.some(x=>x.n===p.s))p.w=1;else if(p.w)G.push(p)}
  if(!G.length||!$('report').hidden||yes)return;const s=G[0].s,L=G.filter(p=>p.s===s),N=L.map(p=>p.n).join(' and ');for(const p of L){delete p.s;delete p.w}
- ask(`Concentration on ${s} ended`,`${N} came with that spell. Keep ${N===L[0].n&&!palBoth(L[0])?'it':'them'} if the spell is still going.`,()=>{const v=V.m||Object.values(V)[0];mark(`${N} dismissed.`);for(const p of L)palGo(c,p.id);if(v.tab==='pal'&&!palBy(v.pi))v.tab='track';all()},`Remove ${N}`);$('rep-x').textContent='Keep'}
+ ask(spell(s)?.con?`Concentration on ${s} ended`:`${s} ended`,`${N} came with that spell. Keep ${N===L[0].n&&!palBoth(L[0])?'it':'them'} if the spell is still going.`,()=>{const v=V.m||Object.values(V)[0];mark(`${N} dismissed.`);for(const p of L)palGo(c,p.id);if(v.tab==='pal'&&!palBy(v.pi))v.tab='track';all()},`Remove ${N}`);$('rep-x').textContent='Keep'}
 /* the Sheet tab */
 const SUBS=[['stats','Stats'],['atk','Attacks'],['skills','Skills'],['cond','Reference'],['bonus','Bonuses'],['gear','Gear'],['feat','Features'],['about','About']];
 // The app's two rows: what is used in play, then the rest of the sheet. A name in SUBS is a page of the sheet.
@@ -1021,7 +1022,7 @@ $('pdf').addEventListener('change',async e=>{const f=e.target.files[0],R=$('repo
 // Reaching a new highest level refills what comes back on a level up.
 function levelUp(){const c=ch(),n=c&&totalLevel(c);if(c&&n>c.tk.lvl){c.tk.lvl=n;rlClear(c,'level');for(const o of c.tk.own)if(o.back==='level')o.used=0;for(const k in c.freeUsed)if(freeBack(c,k)==='level')delete c.freeUsed[k]}}
 function all(){fixBooks();for(const c of st.chars){byHand(c);grow(c)}
- levelUp();palWatch();palAsk();
+ levelUp();palWatch();palAsk();tempAsk();
  if(APP){draw('m');save();return}
  $('chars').innerHTML=st.chars.map((c,i)=>`<button id="ch-${i}" data-char="${i}" aria-pressed="${i===st.cur}">${esc(c.name?c.name+', '+label(c):label(c))}</button>`).join('');$('drop').hidden=!ch().imp;
  document.querySelectorAll('[data-size]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.size===st.size));
@@ -1066,7 +1067,18 @@ const conMax=()=>st.conMax||3;
 // Casting the same spell again replaces it. With no room left, the one picked on the spell's page ends.
 // Says the new AC when an action changed it.
 const acSay=a=>{const n=statOf(ch(),'ac');if(undo&&n!==a)undo.t+=` AC is now ${n}.`};
-const running=(s,k,drop)=>{const a=statOf(ch(),'ac');run1(s,k,drop);acSay(a);const o=palsOfSpell(s.n);if(!APP)return;if(PICKS[s.n]||o?.v)summon={n:s.n,l:k};else if(o)palSummon(s.n,k)};
+// Temporary HP that a spell gives: how much at this level, and whether it is for the caster. Spells that share it out, copy it from a beast or give it only sometimes are left to the player.
+function tempOf(s,k){const T=String(s.x||'').replace(/<[^>]*>/g,' '),S=(T.match(/[^.]*\btemporary hit points\b[^.]*/gi)||[]).find(t=>/\b(?:gains?|have|has|grants?|gives?)\b/i.test(t));if(!S||/divide|equal to the/i.test(S)||/^\s*(?:if|when a|whenever|each time)\b/i.test(S))return;
+ const m=palCaster(s.n).m,r=lines(s,k,m).find(l=>/^temporary/i.test(l[0])),by=/equal to your spellcasting ability modifier/i.test(S)&&!r,n=r?r[1]:by?String(Math.max(0,m)):(/\b(\d+) temporary hit points/i.exec(S)||[])[1];if(!n||!/^\d+(?:d\d+(?: [+\u2212-] \d+)?)?$/.test(n))return;
+ return{n:s.n,a:n,me:/\byou gain\b/i.test(S)||/^self\b/i.test(s.r),each:/start of each of (?:its|their|your) turns/i.test(S)}}
+let temp=null;
+const giveTemp=n=>{const t=ch().tk,a=t.tmp;t.tmp=Math.max(a,n);return a>n?` You keep the higher ${a} temporary HP.`:` ${n} temporary HP.`};
+function tempAsk(){if(!temp||!$('report').hidden||yes)return;const o=temp,R=/d/.test(o.a)?rollOfText(o.a):null,wide=R&&R.hi-R.lo>29;
+ $('report').innerHTML=`<div role="alertdialog" aria-label="${esc(o.n)}"><h2>${R?`Roll ${esc(o.a)}`:`Is ${esc(o.n)} on you?`}</h2><p>${R?wide?`For the temporary HP. Then enter the result with “Temp HP”.`:`Tap the result to add that many temporary HP${o.me?'':', if the spell is on you'}.`:`It gives ${o.a} temporary HP${o.each?' at the start of each turn. This adds them once':''}.`}</p>${R?wide?'':`<div class="tmpr">${Array.from({length:R.hi-R.lo+1},(_,i)=>`<button data-tmp="${R.lo+i}">${R.lo+i}</button>`).join('')}</div>`:`<button class="sgo" data-tmp="${o.a}">Yes, add ${o.a}</button>`}<button id="rep-x">${R&&!wide&&o.me?'Not now':wide?'Close':'No, on someone else'}</button></div>`;$('report').hidden=false;$('report').querySelector('button').focus({preventScroll:true})}
+function tempIn(n){temp=null;$('report').hidden=true;if(undo)undo.t+=giveTemp(n);else giveTemp(n);all()}
+// A spell that lasts only as long as its temporary HP ends with them.
+function tempGone(c){const E=x=>/ends (?:early )?if you have no temporary hit points/i.test(String(spell(x.n)?.x||'').replace(/<[^>]*>/g,'')),G=[...c.con,...c.tk.on].filter(E).map(x=>x.n);if(!G.length)return'';c.con=c.con.filter(x=>!E(x));c.tk.on=c.tk.on.filter(x=>!E(x));return` No temporary HP left, so ${G.join(' and ')} ended.`}
+const running=(s,k,drop)=>{const a=statOf(ch(),'ac');run1(s,k,drop);acSay(a);if(!APP)return;temp=null;const h=tempOf(s,k);if(h){if(h.me&&!/d/.test(h.a))undo.t+=giveTemp(+h.a);else temp=h}const o=palsOfSpell(s.n);if(PICKS[s.n]||o?.v)summon={n:s.n,l:k};else if(o)palSummon(s.n,k)};
 const run1=(s,k,drop)=>{const c=ch(),on=c.tk.on;if(hpSpell(s.n,k))return;if(needsConc(s,k)){c.con=c.con.filter(x=>x.n!==s.n);while(c.con.length>=conMax()){const i=c.con.findIndex(x=>x.n===drop);c.con.splice(Math.max(0,i),1)}c.con.push({n:s.n,lv:k})}else if(!/^inst/i.test(s.d)&&!on.some(o=>o.n===s.n))on.push({n:s.n,d:s.d})};
 const edit=(v,d)=>{v.ret=v.tab;if(v.tab!=='stat')v.from=v.tab;v.draft=d;v.err='';v.pg.edit=0;v.tab='edit'};
 const slotOf=(c,d)=>d.t==='own'?[c.tk.own[d.k],'used']:d.t==='free'?[c.freeUsed,d.k]:[c.tk[d.t],d.k];
@@ -1277,7 +1289,7 @@ const act={...pass,...palAct,
   t.cur=curHp(c);
   if(k==='heal'){mark(`Healed ${n}.`);t.cur=Math.min(maxHp(c),t.cur+n);t.ok=t.bad=0}
   else if(k==='temp'){mark(t.tmp>n?`Kept the higher ${t.tmp} temporary HP.`:`${n} temporary HP.`);t.tmp=Math.max(t.tmp,n)}
-  else{mark('');const dc=hurt(t,n);undo.t=`Took ${n}.`;
+  else{mark('');const had=t.tmp,dc=hurt(t,n);undo.t=`Took ${n}.`;if(had&&!t.tmp)undo.t+=tempGone(c);
    if(c.con.length){const L=c.con.map(x=>x.n).join(', ');if(t.cur)undo.t+=` CON save DC ${dc}${{1:' with advantage','-1':' with disadvantage'}[rollOf(ch(),'conc')]||''} to keep ${L}.`;else{undo.t+=` Concentration ended: ${L}.`;c.con=[]}}}},
  mdel(v,d){const L=ch().mods;mark(`${L[d.i].n} deleted.`);L.splice(d.i,1)},
  ddel(v,d){const L=ch().defs;mark(`${L[d.i].to.join(', ')} deleted.`);L.splice(d.i,1)},
@@ -1422,7 +1434,8 @@ document.addEventListener('click',e=>{
  if(d.pic)return void picGo(d.pic);
  if(b.dataset.dif){if(pend)settle(b.dataset.dif,!!b.dataset.all);return}
  if(b.id==='rep-y'){const f=yes;yes=null;$('report').hidden=true;f?.();return}
- if(b.id==='rep-x'){yes=null;clipN++;if($('rep-t')){last=null;shots++;SHOT.stop()}$('report').hidden=true;if(b.closest('[role=alertdialog]')?.querySelector('[data-sum]'))summon=null;else palAsk();return}
+ if(b.id==='rep-x'){yes=null;clipN++;if($('rep-t')){last=null;shots++;SHOT.stop()}$('report').hidden=true;if(b.closest('[role=alertdialog]')?.querySelector('[data-sum]'))summon=null;else if(b.closest('[role=alertdialog]')&&temp&&!summon)temp=null;else palAsk();tempAsk();return}
+ if(b.dataset.tmp!==undefined&&temp)return tempIn(+b.dataset.tmp);
  if(b.dataset.sum!==undefined&&summon)return palChosen(b.dataset.sum);
  if(b.id==='drop'){if(b.dataset.sure){st.chars.splice(st.cur,1);st.cur=0;undo=null;fresh1();$('report').hidden=true;delete b.dataset.sure;b.textContent='Remove imported character';all()}else{b.dataset.sure=1;b.textContent='Tap again to remove'}return}
  if(d.size){st.size=d.size;if(/[ai]/.test(d.size))st.look='lcd';return all()}

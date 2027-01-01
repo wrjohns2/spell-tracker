@@ -28,6 +28,7 @@ function field(k,v,gap){v=v.replace(/\s+/g,' ').trim();let m;
  if(k==='Casting Time')return(m=/^(.*\b(?:action|reaction|minutes?|hours?)\b)[\s([]*(?:[A-Za-z0-9]{1,2}|[@®©&])\W*$/i.exec(v))&&!/ritual/i.test(v)?m[1]+' (Ritual)':v;
  if(k==='Level')return(m=/^\W*\D? ?(st|sl|nd|rd)\b/i.exec(v))?{s:'1st',n:'2nd',r:'3rd'}[m[1][0].toLowerCase()]:(m=/\b(\d)\s?(?:st|nd|rd|th)/i.exec(v))?m[0].replace(' ',''):/cantrip/i.test(v)?'Cantrip':v;
  if(k==='Range/Area'){m=/^\W*(self|touch|sight|unlimited|special|[\d,]+ ?(?:ft|feet|miles?)\.?)/i.exec(v);if(!m)return v;const a=/\(([\d,]+)[ -]?(ft|feet|foot|miles?)/i.exec(v);return m[1]+(a?` (${a[1]} ${/^mile/i.test(a[2])?a[2]:'ft.'} area)`:'')}
+ if(k==='Components')v=v.replace(/(^|[\s,.])[§$](?=[\s,.])/g,'$1S');
  if(k==='Components')return(m=/^\W*(?:[^\WVSM]{1,2}\W+)?([VSM](?:[\s,.]*[VSM])*)(?![A-Za-z])(.*)$/.exec(v))?[...new Set(m[1].match(/[VSM]/g))].join(', ')+(/\(.*\)/.exec(m[2])?' '+/\(.*\)/.exec(m[2])[0]:''):/^(?:\W{1,3}|[\\|/\W]*[VvYy]{1,2}[\W%]{0,3}|\\\S{0,3})$/.test(v)?'V':/[VSM]/.test(v)?v:'';
  if(k==='Attack/Save')return(m=/\b(STR|DEX|CON|INT|WIS|CHA)\b.*/i.exec(v))?m[0]:v;
  if(k==='School')return SCHOOLS.split('|').find(x=>v.split(' ').some(w=>alike(w,x)))||v;
@@ -58,6 +59,8 @@ function readPage(words,H){
   const r=rank(t);if(r&&!F.rank){F.rank=r;mark(i)}}
  const head=Object.keys(F).length>1,name=head?nameAt(L,first):[];
  return{F,head,name,L:L.filter((l,i)=>head?i>last:true)}}
+// What else stands in the row of a list: the range, the kind of attack and the damage or effect, perhaps with a stray letter for its symbol.
+const NOTNAME=/^(?:\S{1,2} )?(touch|self|sight|special|unlimited|melee|ranged|round|acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder|healing|buff|debuff|control|utility|summoning|warding|detection|movement|damage|combat|social|deception|communication|exploration|foreknowledge|teleportation|shapechanging|environment|charmed|frightened|temporary hit points)$/i;
 // Every phrase above the heading that could be the name, likeliest first.
 function nameAt(L,first){const out=[];
  L.slice(0,first).forEach((l,i,A)=>{l.p.forEach((p,pi)=>{
@@ -70,7 +73,7 @@ function nameAt(L,first){const out=[];
    if(!/[A-Za-z]{3}/.test(t)||t.length>60||/[VSM]\W{0,2}, ?[VSM]\b/.test(t)||/^\W*\d|\b(ft|save|attack|action|minute|hour)\b\.?|\(\W*\)?$|\.\.\.|[,:]\s*$|^\W*(?:d ?& ?d\W*)?beyond\W*…?$/i.test(t)||SCH.test(t)||labelOf(t))return;
    const b=A[i+1],on=b&&pi<2&&b.c-l.c<h*2.6&&!labelOf(b.t)&&SCH.test(b.t)?1:0;out.push({t,h,y:l.c,x:p[0].x0,on});
    const n=A[i+1];if(n&&pi===0&&n.c-l.c<h*2.4&&Math.abs(n.p[0][0].x0-p[0].x0)<h&&Math.abs(med(n.p[0].map(q=>q.y1-q.y0))-h)<h*.3){w=[...p,...n.p[0]];t=clean();if(t.length<60&&!SCH.test(t))out.push({t,h:h*1.01,y:n.c,x:p[0].x0})}})});
- for(let i=out.length;i--;)if(/^(touch|self|sight|special|unlimited)$/i.test(out[i].t)||lets(out[i].t).length<4&&out.some(o=>lets(o.t).length>3&&!/^(touch|self|sight|special|unlimited)$/i.test(o.t)))out.splice(i,1);
+ for(let i=out.length;i--;)if(NOTNAME.test(out[i].t)||lets(out[i].t).length<4&&out.some(o=>lets(o.t).length>3&&!NOTNAME.test(o.t)))out.splice(i,1);
  const top=Math.max(0,...out.map(o=>o.h));for(const o of out)if(/…$/.test(o.t))o.on=o.h>top*.82&&lets(o.t).length>4?1:0;return out.sort((a,b)=>(b.on||0)-(a.on||0)||(b.h>top*.82)-(a.h>top*.82)||b.h-a.h>top*.18&&1||b.y-a.y>top&&1||a.x-b.x).map(o=>o.t)}
 // Where the second picture carries on from the first: the longest run of lines that both show.
 function overlap(A,B){let best=null;for(let i=0;i<A.length;i++)for(let j=0;j<B.length;j++){let n=0,s=0;while(A[i+n]&&B[j+n]&&alike(A[i+n].t,B[j+n].t)){s+=lets(A[i+n].t).length;n++}if(s>=14&&(!best||s>best.s))best={i:i+n,j:j+n,s,n}}return best}
@@ -98,10 +101,10 @@ function shotSpells(pages,known=[],level=()=>undefined){
  for(let moved=true;moved&&left.length;){moved=false;for(const at of left){const b=best(pages[at]);if(b){join(b.g,pages[at],b.o);left=left.filter(x=>x!==at);moved=true;break}}}
  for(const at of left){const p=pages[at],g=G.filter(g=>g.at<at).sort((a,b)=>b.at-a.at)[0]||(p.sb&&G.length===1?G[0]:undefined);
   if(p.head&&nameFor(p)&&Object.keys(p.F).length>2)start(p,at);
-  else if(!p.head&&g&&p.sb){const tail=p.L.findIndex(l=>/^\W*\*?\s?[-~]\s?\(/.test(l.t)||END.test(l.t)),had=g.L.some(l=>END.test(l.t));g.sb=p.sb;if(!had&&tail>=0)g.L=[...g.L,...p.L.slice(tail).map((l,i)=>i?l:{...l,first:1})]}
+  else if(!p.head&&g&&p.sb){const tail=p.L.findIndex(l=>l.c>p.low||/^\W*\*?\s?[-~]\s?\(/.test(l.t)||END.test(l.t)),had=g.L.some(l=>END.test(l.t));g.sb=p.sb;if(!had&&tail>=0)g.L=[...g.L,...p.L.slice(tail).map((l,i)=>i?l:{...l,first:1})]}
   else if(!p.head&&g&&p.L.length&&!g.L.some(l=>END.test(l.t))){g.L=[...g.L,...p.L.map((l,i)=>i?l:{...l,first:1})];g.note.push('Two pictures did not share a line of text, so check for a gap in the description.')}
   else lost.push(at)}
- return{lost,spells:G.map(g=>{const F=g.F,has=g.L.some(l=>END.test(l.t)),t=[g.name,...(F.rank?[F.rank]:[]),...GRID.filter(([k])=>F[k]&&!(F.rank&&(k==='Level'||k==='School'))).map(([k])=>k+': '+F[k]),...bodyOf(g.L)].join('\n');
+ return{lost,spells:G.map(g=>{blockIn(g);const F=g.F,has=g.L.some(l=>END.test(l.t)),t=[g.name,...(F.rank?[F.rank]:[]),...GRID.filter(([k])=>F[k]&&!(F.rank&&(k==='Level'||k==='School'))).map(([k])=>k+': '+F[k]),...bodyOf(g.L)].join('\n');
   const q=readSpell(t);if(!q.err){if(g.sb){q.draft.sb=g.sb;q.note.unshift(`The stat block of ${g.sb.split('\n')[0]} was read too. Check its numbers at the bottom of this page.`)}q.note=q.note.filter(x=>!/^Check Conc/.test(x));q.note.unshift('Read from a picture. Check the numbers against the original.',...g.note);if(!q.draft.k)q.note.push('The components could not be read, so type them in.');if(!has&&!/[.!)*]\s*$/.test(q.draft.up||q.draft.x))q.note.push('The text stops in the middle of a sentence. Add a picture of the rest, or type it in.')}
   return{name:g.name,q,t}})}}
 // The text of one item from its pictures, without the buttons and figures around it.
@@ -146,19 +149,24 @@ function subText(pages){
   prev=l}
  tail(f);
  return{n:nm?titled(nm.t.replace(/^\W+|\W+$/g,'')):'',cls:ci>=0?ONLYCLASS.exec(top[ci].t)[1].toLowerCase():'',spells:S.map(([lv,t])=>[lv,t.split(/[,;]/).map(x=>x.replace(/^\W+|[^A-Za-z)]+$/g,'').trim()).filter(x=>x.length>2)]),feats:F.map(f=>({lv:f.lv,n:f.n,x:f.P.join('\n\n')}))}}
+// Ability scores: "STR 21 +5 +5", with the score, and the save when it is believable.
+const ABIL=['STR','DEX','CON','INT','WIS','CHA'];
+function scores(all,ab={}){const num=t=>+t.replace(/[−–—]/,'-');for(const x of all.matchAll(/\b(STR|DEX|CON|INT|WIS|CHA)[a-z]*\W{0,3}(\d{1,2})\b(?:[ (|]*([+−–—-]\d{1,2})[ )|]*([+−–—-]\d{1,2})?)?/gi)){const k=x[1].toUpperCase();if(!ab[k])ab[k]=[+x[2],x[4]&&Math.abs(num(x[4])-Math.floor((x[2]-10)/2))<13?num(x[4]):null]}return ab}
+const scoreRow=(k,[n,save])=>{const sg=n=>(n<0?'-':'+')+Math.abs(n),mo=Math.floor((n-10)/2);return`${k} ${n} ${sg(mo)} ${sg(save??mo)}`};
 // A stat block, from a screen or a page with two columns. The lines of one entry are joined, and each new entry starts a line.
-function palText(pages){
- const L=pages.flatMap(({words,H})=>columns(words).flatMap(W=>linesOf(W,H).filter(l=>/[A-Za-z0-9]/.test(l.t)&&!phoneBar(l)))).map(l=>({h:l.h,t:dice(l.t.replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/^[\s|*•·~_-]+(?=[A-Za-z])/,'').replace(/\s+/g,' ').trim()).replace(/^([A-Z][A-Za-z' ]{2,40}),(?= (?:[A-Z][a-z]+ Saving Throw|Melee|Ranged)\b)/,'$1.')})).filter(l=>l.t);
+function palText(pages){return palLines(pages.flatMap(({words,H})=>columns(words).flatMap(W=>linesOf(W,H).filter(l=>/[A-Za-z0-9]/.test(l.t)&&!phoneBar(l)))))}
+function palLines(G){
+ // A drawn rule can come out as a row of dashes with a stray letter.
+ const L=G.filter(l=>/[A-Za-z]{3}|\d/.test(l.t)||!/[—–_=~]/.test(l.t)).map(l=>({h:l.h,t:dice(l.t.replace(/[’‘]/g,"'").replace(/''/g,"'").replace(/[“”]/g,'"').replace(/^[\s|*•·~_-]+(?=[A-Za-z])/,'').replace(/\s+/g,' ').trim()).replace(/^([A-Z][A-Za-z' ]{2,40}),(?= (?:[A-Z][a-z]+ Saving Throw|Melee|Ranged)\b)/,'$1.')})).filter(l=>l.t);
  const R={n:'',m:'',ac:'',hp:'',sp:'',ini:'',x:'',acx:'',hpx:''},all=L.map(l=>l.t).join('\n'),SIZE=/^(?:tiny|small|medium|large|huge|gargantuan)\b.*\b(?:aberration|beast|celestial|construct|dragon|elemental|fey|fiend|giant|humanoid|monstrosity|ooze|plant|undead)/i;let m;
  if(m=/\b(?:AC|Armor Class)\W{0,3}(\d{1,2})\b/i.exec(all))R.ac=m[1];if(m=/\b(?:HP|Hit Points)\W{0,3}(\d{1,4})\b/.exec(all))R.hp=m[1];if(m=/\bInitiative\W{0,2}([+-]?\d+(?: ?\(\d+\))?)/i.exec(all))R.ini=m[1].replace(/^(?=\d)/,'+');
  const s=L.findIndex(l=>SIZE.test(l.t));if(s>=0)R.m=L[s].t;
  const nm=L.slice(0,s>=0?s:4).filter(l=>/[A-Za-z]{3}/.test(l.t)&&l.t.length<60&&!/^(AC|HP|Speed|Armor|Hit)\b/.test(l.t)).sort((a,b)=>b.h-a.h)[0];if(nm)R.n=titled(nm.t.replace(/^\W+|[^A-Za-z)]+$/g,''));
  // Ability scores: "STR 21 +5 +5", or six names with six scores under them.
- const A=['STR','DEX','CON','INT','WIS','CHA'],ab={},num=t=>+t.replace(/[−–—]/,'-');
- for(const x of all.matchAll(/\b(STR|DEX|CON|INT|WIS|CHA)[a-z]*\W{0,3}(\d{1,2})\b(?:[ (|]*([+−–—-]\d{1,2})[ )|]*([+−–—-]\d{1,2})?)?/gi)){const k=x[1].toUpperCase();if(!ab[k])ab[k]=[+x[2],x[4]&&Math.abs(num(x[4])-Math.floor((x[2]-10)/2))<13?num(x[4]):null]}
+ const A=ABIL,ab=scores(all);
  if(Object.keys(ab).length<4&&(m=/STR\W+DEX\W+CON\W+INT\W+WIS\W+CHA\W*\n([^\n]*)/i.exec(all))){const N=[...m[1].matchAll(/(\d{1,2})\s*\(/g)].map(x=>+x[1]);if(N.length===6)A.forEach((k,i)=>{ab[k]=[N[i],null]})}
- const sg=n=>(n<0?'-':'+')+Math.abs(n),X=A.filter(k=>ab[k]).map(k=>{const mo=Math.floor((ab[k][0]-10)/2);return`${k} ${ab[k][0]} ${sg(mo)} ${sg(ab[k][1]??mo)}`});
- const SEC=/^(traits|actions|bonus actions|reactions|legendary actions)\W*$/i,ROW=/^(Skills|Vulnerabilities|Resistances|Immunities|Gear|Senses|Languages|CR|Challenge|Saving Throws|Damage \w+|Condition \w+)\b/,DROP=/^(?:(?:AC|Armor Class|HP|Hit Points|Initiative)\b|(?:MOD\W*|SAVE\W*)+$|(?:(?:STR|DEX|CON|INT|WIS|CHA)\W*\d))/i;
+ const X=A.filter(k=>ab[k]).map(k=>scoreRow(k,ab[k]));
+ const SEC=/^(traits|actions|bonus actions|reactions|legendary actions)\W*$/i,ROW=/^(Skills|Vulnerabilities|Resistances|Immunities|Gear|Senses|Languages|CR|Challenge|Saving Throws|Damage \w+|Condition \w+)\b/,DROP=/^(?:\(?\d{1,2} ?\([+−–-]?\d+\)?\W*$|(?:(?:STR|DEX|CON|INT|WIS|CHA)\b\W*)+$|(?:AC|Armor Class|HP|Hit Points|Initiative)\b|(?:MOD\W*|SAVE\W*)+$|(?:(?:STR|DEX|CON|INT|WIS|CHA)\W*\d))/i;
  let on='';const O=[];for(const{t}of L.slice(s>=0?s+1:0)){
   if(/^Speed\b/i.test(t)){R.sp=t.replace(/^Speed\W*/i,'');on='sp';continue}
   {const a=/^(AC|Armor Class|HP|Hit Points)\b\W*(.*?)(?:\s+Initiative\b.*)?$/i.exec(t);if(a&&/\d/.test(a[2])){on=/^a/i.test(a[1])?'acx':'hpx';if(!R[on]){R[on]=a[2];continue}}}
@@ -166,11 +174,11 @@ function palText(pages){
   if(DROP.test(t)||/^STR\W+DEX/i.test(t)||/^(?:\W*\d+\W*\([+−–-]?\d+\)){3,}/.test(t)){on='';continue}
   if(SEC.test(t)){O.push(titled(t.replace(/\W+$/,'')));on='';continue}
   if(ROW.test(t)){O.push(t);on='x';continue}
-  const e=palEntry(t);if(e&&(on!=='x'||/[.!?:)"]$/.test(O.at(-1)))){O.push(t);on='x';continue}
+  const e=palEntry(t);if(e&&(on!=='x'||/[.!?:)"]$/.test(O.at(-1))||/^(?:CR|Challenge|Languages)\b/.test(O.at(-1)))){O.push(t);on='x';continue}
   if(on==='sp'){R.sp+=' '+t;continue}
   if(on==='x'){O[O.length-1]=/\b(foot|mile|\d+)-$/.test(O.at(-1))?O.at(-1)+t:/[a-z]-$/.test(O.at(-1))?O.at(-1).slice(0,-1)+t:O.at(-1)+' '+t;continue}
   if(O.length){O.push(t);on='x'}}
- R.x=[...X,...O].join('\n');return R}
+ R.sp=R.sp.replace(/(\bft\.(?:\s*\([^)]*\))?)\s+[a-z]{1,4}$/,'$1').replace(/^(?!fly|swim|climb|burrow|walk)[A-Za-z]{1,4}\W+(?=\d)/i,'').replace(/\bft(?=,)/g,'ft.');R.x=[...X,...O].join('\n');return R}
 // How often a feature can be used, when its text says so.
 function usesIn(x){const t=String(x).replace(/\s+/g,' ').replace(/’/g,"'");let m,q='';
  if(m=/number of times equal to (?:your |half your )?(proficiency bonus|(?:strength|dexterity|constitution|intelligence|wisdom|charisma) modifier)/i.exec(t))q=m[1].toLowerCase().replace(' modifier','');
@@ -193,12 +201,34 @@ function bookMark(W,x,c){for(const a of W){if(!/^(?:action|reaction|minutes?|hou
 // One picture of a spell. What is missing at first is looked for again at other sizes, because the reader can skip a whole label.
 const NEED=['Level','Casting Time','Range/Area','Components','Duration'];
 // The stat block of what a spell summons stands in a frame below the description. It is taken out and read by itself.
-function blockOf(r){const L=linesOf(r.words,r.H),z=/^\W*(?:tiny|small|medium|large|huge|gargantuan)\b.*\b(?:aberration|beast|celestial|construct|dragon|elemental|fey|fiend|giant|humanoid|monstrosity|ooze|plant|undead)/i;
+function blockOf(r){const L=linesOf(r.words,r.H),z=BLOCK;
  const s=L.findIndex((l,i)=>i&&z.test(l.t)&&L.slice(i+1,i+7).some(x=>/^\W*(AC|Armor Class)\b/.test(x.t)));if(s<0)return;
- let e=L.findIndex((l,i)=>i>s&&(END.test(l.t)||/^\W*\*?\s?[-~]\s?\(/.test(l.t)||/^\W*(?:Using a Higher|At Higher Level)/i.test(l.t)));if(e<0)e=L.length;
- const B=new Set(L.slice(s-1,e).flatMap(l=>l.w)),q=palText([{words:[...B],H:r.H}]);if(!q.hp||!q.n)return;
- r.words=r.words.filter(w=>!B.has(w));return[q.n,q.m,'AC '+(q.acx||q.ac),'HP '+(q.hpx||q.hp),...(q.sp?['Speed '+q.sp]:[]),...(q.ini?['Initiative '+q.ini]:[]),q.x].filter(Boolean).join('\n')}
-async function spellPage(w,file){const r=await shotWords(w,file),sb=blockOf(r),P=Object.assign(readPage(r.words,r.H),sb?{sb}:{}),av=r.words.findLast(o=>/^available$/i.test(o.t)),grid=Object.keys(P.F).filter(k=>GRID.some(([g])=>g===k)).length>2,lack=()=>[...NEED.filter(k=>!P.F[k]&&!(k==='Level'&&P.F.rank)),...(lets(P.name[0]||'').length<4?['name']:[])];
+ let e=L.findIndex((l,i)=>i>s&&(END.test(l.t)||AFTER.test(l.t)));if(e<0)e=L.length;
+ // The text of the spell can go on below the frame. It starts further left than the block, or runs across the gap between the block's two columns.
+ const w0=l=>l.w.find(w=>/[A-Za-z0-9]{2}/.test(w.t))?.x0??1e9,near=(a,b,k)=>Math.abs(a.c-b.c)<(a.h||20)*k;
+ // The name stands right above the size, unless a line of the right column falls between them.
+ let a=[1,2,3].map(k=>s-k).find(i=>i>=0&&Math.abs(w0(L[i])-w0(L[s]))<L[s].h*.7&&near(L[i],L[s],4))??s-1;const left=Math.min(w0(L[s]),w0(L[a]));while(a&&w0(L[a-1])>left+L[s].h*8&&w0(L[a-1])<1e9&&near(L[a-1],L[a],1.3))a--;
+ const h=med(L.slice(s,e).flatMap(l=>l.w.map(w=>w.y1-w.y0)))||20,sec=L.slice(s,e).flatMap(l=>l.w.filter((w,i)=>i&&/^(?:CR|Traits|Actions)$/.test(w.t)&&w.x0-l.w[i-1].x1>h*1.5)).map(w=>w.x0),gut=sec.length?Math.min(...sec):0;
+ {const k=L.findIndex((l,i)=>i>s+3&&i<e&&(w0(l)<left-h*.4||gut&&l.w.some(w=>w.x0<gut-h*.9&&w.x1>gut-h*.4)));if(k>0)e=k}
+ const B=new Set(L.slice(a,e).flatMap(l=>l.w));
+ // A plain block that runs to the edge of the picture goes on in the next one. It is taken out once the pictures are joined.
+ if(e===L.length&&columns([...B]).length===1)return;
+ const q=palText([{words:[...B],H:r.H}]);if(!q.hp||!q.n)return;
+ r.words=r.words.filter(w=>!B.has(w));r.low=L[e-1].c;
+ // Where the table of ability scores stands, in case some of it was skipped.
+ {const T=[...B].filter(w=>/^(STR|DEX|CON|INT|WIS|CHA)$/.test(w.t)),R=T.filter(w=>/^(INT|WIS|CHA)$/.test(w.t)),x0=left-h;if(T.length){const right=gut?gut-h*.5:Math.max(...[...B].map(w=>w.x1))+h,first=Math.min(...T.map(w=>w.x0)),two=R.length&&Math.min(...R.map(w=>w.x0))-first>h*4?Math.min(...R.map(w=>w.x0)):0;r.table={h,y0:Math.min(...T.map(w=>w.y0))-h*3.2,y1:Math.max(...T.map(w=>w.y1))+h*3.2,X:two?[[x0,two-h],[two-h,right]]:[[x0,(x0+right)/2],[(x0+right)/2,right],[x0,right]]}}}
+ return blockText(q)}
+const BLOCK=/^\W*(?:tiny|small|medium|large|huge|gargantuan)\b.*\b(?:aberration|beast|celestial|construct|dragon|elemental|fey|fiend|giant|humanoid|monstrosity|ooze|plant|undead)/i,AFTER=/^\W*\*?\s?[-~]\s?\(|^\W*(?:Using a Higher|At Higher Level)/i;
+const blockText=q=>[q.n,q.m,'AC '+(q.acx||q.ac),'HP '+(q.hpx||q.hp),...(q.sp?['Speed '+q.sp]:[]),...(q.ini?['Initiative '+q.ini]:[]),q.x].filter(Boolean).join('\n');
+// The same from the joined lines of several pictures, for a block printed as plain text.
+function blockIn(g){const L=g.L,s=L.findIndex((l,i)=>i&&BLOCK.test(l.t)&&L.slice(i+1,i+7).some(x=>/^\W*(AC|Armor Class)\b/.test(x.t)));if(g.sb||s<0)return;let e=L.findIndex((l,i)=>i>s&&(END.test(l.t)||AFTER.test(l.t)));if(e<0)e=L.length;
+ const q=palLines(L.slice(s-1,e));if(!q.hp||!q.n)return;g.sb=blockText(q);g.L=[...L.slice(0,s-1),...L.slice(e).map((l,i)=>i?l:{...l,first:1})]}
+// The reader can skip rows of the small table with the scores, so what is missing is looked for again, enlarged.
+async function fillScores(r,sb){const has=()=>ABIL.filter(k=>new RegExp('^'+k+' \\d','m').test(sb));if(!sb||!r.table||has().length===6)return sb;const t=r.table,ab={};
+ for(const k of[1,1.4,.75])for(const[a,b]of t.X){if(new Set([...has(),...Object.keys(ab)]).size===6)break;const q=await r.part(Math.max(0,a),t.y0,b,t.y1,t.h*k,1);scores(linesOf(q.words,q.H).map(l=>l.t.replace(/\s+/g,' ')).join('\n'),ab)}
+ const L=sb.split('\n'),old=Object.fromEntries(L.filter(l=>/^(STR|DEX|CON|INT|WIS|CHA) \d/.test(l)).map(l=>[l.slice(0,3),l])),rest=L.filter(l=>!Object.values(old).includes(l)),at=rest.findLastIndex((l,i)=>i<7&&/^(AC|HP|Speed|Initiative) /.test(l))+1;
+ rest.splice(at,0,...ABIL.filter(k=>old[k]||ab[k]).map(k=>old[k]||scoreRow(k,ab[k])));return rest.join('\n')}
+async function spellPage(w,file){const r=await shotWords(w,file),sb=await fillScores(r,blockOf(r)),P=Object.assign(readPage(r.words,r.H),sb?{sb,low:r.low}:{}),av=r.words.findLast(o=>/^available$/i.test(o.t)),grid=Object.keys(P.F).filter(k=>GRID.some(([g])=>g===k)).length>2,lack=()=>[...NEED.filter(k=>!P.F[k]&&!(k==='Level'&&P.F.rank)),...(lets(P.name[0]||'').length<4?['name']:[])];
  // The boxes with the classes are read once more, enlarged: the reader often skips some. What both readings find counts.
  if(av){const h=av.y1-av.y0,W=Math.max(...r.words.map(o=>o.x1)),q=await r.part(0,av.y0-h*1.5,W+h,Math.min(r.H,av.y1+h*7),h),l=P.L.at(-1)||{c:av.y0,h,top:1};P.L.push({w:[],p:[],x0:0,h,top:1,c:l.c+h*3,t:'Available for: '+q.words.map(o=>o.t).join(' ')})}
  if(!P.head||!grid)return P;
@@ -217,11 +247,13 @@ async function spellPage(w,file){const r=await shotWords(w,file),sb=blockOf(r),P
 async function shotWords(w,file){
  const url=URL.createObjectURL(file),im=new Image();
  try{im.src=url;await im.decode()}catch{throw Object.assign(Error(),{friendly:'One of these files could not be opened as a picture.'})}finally{URL.revokeObjectURL(url)}
- const go=async(z,B={x:0,y:0,w:im.naturalWidth,h:im.naturalHeight})=>{const c=document.createElement('canvas');c.width=Math.round(B.w*z);c.height=Math.round(B.h*z);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,B.x,B.y,B.w,B.h,0,0,c.width,c.height);
-  const d=(await w.recognize(c,{},{text:false,blocks:true})).data,H=c.height,words=(d.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines.flatMap(l=>l.words))).map(o=>({t:o.text,x0:o.bbox.x0,y0:o.bbox.y0,x1:o.bbox.x1,y1:o.bbox.y1}));
+ const go=async(z,B={x:0,y:0,w:im.naturalWidth,h:im.naturalHeight},plain)=>{const c=document.createElement('canvas');c.width=Math.round(B.w*z);c.height=Math.round(B.h*z);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,B.x,B.y,B.w,B.h,0,0,c.width,c.height);
+  // A small table on colored stripes is taken for a drawing. In black and white, and read as one block, it is text.
+  if(plain){const I=x.getImageData(0,0,c.width,c.height),d=I.data,Y=i=>d[i]*.3+d[i+1]*.59+d[i+2]*.11,S=[];for(let i=0;i<d.length;i+=400)S.push(Y(i));const bg=med(S);for(let i=0;i<d.length;i+=4)d[i]=d[i+1]=d[i+2]=Math.abs(Y(i)-bg)>95?0:255;x.putImageData(I,0,0);await w.setParameters({tessedit_pageseg_mode:'6'})}
+  let d;try{d=(await w.recognize(c,{},{text:false,blocks:true})).data}finally{if(plain)await w.setParameters({tessedit_pageseg_mode:'3'})}const H=c.height,words=(d.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines.flatMap(l=>l.words))).map(o=>({t:o.text,x0:o.bbox.x0,y0:o.bbox.y0,x1:o.bbox.x1,y1:o.bbox.y1}));
   bookMark(words,x,c);c.width=c.height=0;return{H,words}};
  const area=im.naturalWidth*im.naturalHeight,fit=Math.min(1,Math.sqrt(12e6/area));let used=fit,r=await go(fit);
  // Small text reads better enlarged.
  const h=med(r.words.map(o=>o.y1-o.y0));if(h&&h<17){const z=Math.min(3,28/h,Math.sqrt(12e6/area));if(z>1.2)r=await go(used=z)}
- r.again=k=>go(Math.min(used*k,Math.sqrt(12e6/area)));r.part=async(x0,y0,x1,y1,h)=>{const z=Math.min(4,used*34/h);return Object.assign(await go(z,{x:x0/used,y:Math.max(0,y0)/used,w:(x1-x0)/used,h:(y1-Math.max(0,y0))/used}),{z:z/used})};return r}
+ r.again=k=>go(Math.min(used*k,Math.sqrt(12e6/area)));r.part=async(x0,y0,x1,y1,h,plain)=>{const z=Math.min(4,used*34/h);return Object.assign(await go(z,{x:x0/used,y:Math.max(0,y0)/used,w:(x1-x0)/used,h:(y1-Math.max(0,y0))/used},plain),{z:z/used})};return r}
 return{alike,itemText,subText,palText,usesIn,lines:(w,H)=>linesOf(w,H).filter(l=>!phoneBar(l)),readPage,spellPage,shotSpells,shotWords,reader,tell,stop,dice}})();
