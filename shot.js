@@ -107,15 +107,17 @@ function shotSpells(pages,known=[],level=()=>undefined){
  return{lost,spells:G.map(g=>{blockIn(g);const F=g.F,has=g.L.some(l=>END.test(l.t)),t=[g.name,...(F.rank?[F.rank]:[]),...GRID.filter(([k])=>F[k]&&!(F.rank&&(k==='Level'||k==='School'))).map(([k])=>k+': '+F[k]),...bodyOf(g.L)].join('\n');
   const q=readSpell(t);if(!q.err){if(g.sb){q.draft.sb=g.sb;q.note.unshift(`The stat block of ${g.sb.split('\n')[0]} was read too. Check its numbers at the bottom of this page.`)}q.note=q.note.filter(x=>!/^Check Conc/.test(x));q.note.unshift('Read from a picture. Check the numbers against the original.',...g.note);if(!q.draft.k)q.note.push('The components could not be read, so type them in.');if(!has&&!/[.!)*]\s*$/.test(q.draft.up||q.draft.x))q.note.push('The text stops in the middle of a sentence. Add a picture of the rest, or type it in.')}
   return{name:g.name,q,t}})}}
+// Pictures that go on from one another: each is joined where its text carries on, whichever came first.
+function joined(P){let gap=0;let L=P.shift();while(P.length){let k=P.findIndex(p=>overlap(L,p));const o=k>=0&&overlap(L,P[k]);if(!o){k=0;gap=1}const p=P.splice(k,1)[0];
+  if(!o)L=[...L,...p.map((l,i)=>i?l:{...l,first:1})];
+  else if(o.i>=o.j)L=[...L.slice(0,o.i),...p.slice(o.j).map((l,i)=>i?l:{...l,first:0,from:p[o.j-1]})];
+  else L=[...p.slice(0,o.j),...L.slice(o.i).map((l,i)=>i?l:{...l,first:0,from:L[o.i-1]})]}return{L,gap}}
 // The text of one item from its pictures, without the buttons and figures around it.
 const META=/^\W*(weight|cost|source|properties|damage(?: type)?|attack type|reach|range|proficient|armor class|ac|stealth|strength|quantity|mastery)\s*:/i,SMALL=/^\W*(in equipment|equipped|unequipped|attuned|unattuned|customize|in backpack|carried)\W*$/i,KIND=/^\W*(wondrous item|weapon|armor|potion|ring|rod|staff|wand|scroll|adventuring gear|tool)\b/i;
 function itemText(pages){
  let P=pages.filter(L=>L.length),gap=0;if(!P.length)return{n:'',x:''};
  const first=P.findIndex(L=>L.slice(0,25).some(l=>META.test(l.t)||SMALL.test(l.t)||KIND.test(l.t)));if(first>0)P.unshift(...P.splice(first,1));
- let L=P.shift();while(P.length){let k=P.findIndex(p=>overlap(L,p));const o=k>=0&&overlap(L,P[k]);if(!o){k=0;gap=1}const p=P.splice(k,1)[0];
-  if(!o)L=[...L,...p.map((l,i)=>i?l:{...l,first:1})];
-  else if(o.i>=o.j)L=[...L.slice(0,o.i),...p.slice(o.j).map((l,i)=>i?l:{...l,first:0,from:p[o.j-1]})];
-  else L=[...p.slice(0,o.j),...L.slice(o.i).map((l,i)=>i?l:{...l,first:0,from:L[o.i-1]})]}
+ let L;({L,gap}=joined(P));
  let last=-1;L.forEach((l,i)=>{if(META.test(l.t)||SMALL.test(l.t))last=i});
  const k=L.findIndex((l,i)=>i<12&&KIND.test(l.t)),kind=[];if(k>=0){let j=k;kind.push(L[j].t);while(/\([^)]*$/.test(kind.join(' '))&&j<k+3&&L[j+1])kind.push(L[++j].t);last=Math.max(last,j)}
  const top=L.slice(0,k>=0?k:last>=0?Math.min(last,2):1).filter(l=>/[A-Za-z]{3}/.test(l.t)&&!SMALL.test(l.t)&&!META.test(l.t)),name=(k>=0||last>=0?top:[]).map(l=>l.p[0].map(w=>w.t).filter(w=>/[A-Za-z]{2}/.test(w)).join(' ')).join(' ').replace(/^(?:[a-z]\S*\s+)+(?=[A-Z])/,'').trim();
@@ -129,6 +131,17 @@ function columns(W){
 const SMALLW=/^(of|the|a|an|and|or|in|on|to|for|with|from|by|at)$/i;
 const titled=t=>/[a-z]{3}/.test(t.replace(/\b[a-z]+\b/g,m=>SMALLW.test(m)?'':m))?t:t.toLowerCase().split(' ').map((w,i)=>i&&SMALLW.test(w)?w:w.replace(/[a-z]/,c=>c.toUpperCase())).join(' ');
 const HEAD=/^(?:\W|[a-z]{1,2} )*level\s+(\d{1,2})\s*[:.;]\s*([A-Za-z].{2,60})$/i,ONLYCLASS=/^\W*(artificer|barbarian|bard|cleric|druid|fighter|monk|paladin|ranger|rogue|sorcerer|warlock|wizard)\W*$/i,KINDS=/\b(patron|domain|circle|college|oath|path|way|warrior|school|order|sorcery|bloodline|soul|knight|trickster|conclave)\b/i;
+// A page about anything else: its name, which is the largest line above the facts, and its text with one paragraph to a line.
+const FACT=/^\W*(?:ability scores?\s*:|feat\s*:|(?:skill|tool|weapon|armor|saving throw) (?:proficienc|training)|equipment\s*:|languages?\s*:|creature type|size\s*[:.]|(?:walking )?speed\s*[:.]|primary abilit|hit (?:point )?di|starting equipment|prerequisites?\s*:|(?:origin|general|fighting style|epic boon) feat\b|core .* traits|level \d+\s*:)/i,CRUMB=/[>›»|]|^\W*(?:home|image|comments)\b|\brules$|^(?:create|browse|make) /i;
+function pageText(pages){
+ const P=pages.map(({words,H})=>columns(words).flatMap((W,i)=>linesOf(W,H).filter(l=>/[A-Za-z0-9]/.test(l.t)&&!phoneBar(l)).map((l,j)=>i&&!j?{...l,first:1}:l))).filter(L=>L.length);if(!P.length)return{title:'',L:[],gap:0};
+ const first=P.findIndex(L=>L.slice(0,25).some(l=>FACT.test(l.t)||KIND.test(l.t)));if(first>0)P.unshift(...P.splice(first,1));const{L,gap}=joined(P);
+ let k=L.findIndex(l=>FACT.test(l.t)||KIND.test(l.t)&&l.t.length<160);const body=med(L.map(l=>l.h)),top=L.slice(0,k<0?1:k).filter(l=>/[A-Za-z]{3}/.test(l.t)&&l.t.length<70&&!CRUMB.test(l.t)&&!/[.,;]$/.test(l.t.trim())),big=Math.max(0,...top.map(l=>l.h));
+ const T=big>body*1.25||top.length===1?top.filter(l=>l.h>big*.85):[],i=T.length?L.indexOf(T[0]):-1,name=T.slice(0,T[1]&&T[1].c-T[0].c<T[0].h*2.2?2:1).map(l=>l.p[0].map(w=>w.t).filter(w=>/[A-Za-z]{2}|^[aA&]$|^\+\d/.test(w)).join(' ')).join(' ');
+ // Facts, headings and the words that start a trait each begin a paragraph of their own.
+ const edge=Math.max(...L.map(l=>l.w.at(-1).x1)),G=L.slice(1).map((l,j)=>l.first||l.from||L[j].w.at(-1).x1<edge*.8?0:l.c-L[j].c).filter(g=>g>0&&g<body*3.2),pitch=G.length?[...G].sort((a,b)=>a-b)[Math.floor(G.length*.4)]:body*2.05;
+ const S=[];let cur=null,was=0;L.slice(i+1).forEach((l,j,A)=>{const t=l.t.trim(),hd=l.h>body*1.12&&t.length<60||/^\W*(?:comments|tags)\b/i.test(t),p=A[j-1],end=p&&/[.!?:)]["”’]?\s*$/.test(p.t),run=end&&/^\W{0,2}[A-Z][\w'’]*(?: (?:[A-Z(][\w'’)-]*|of|the|and|to|with)){0,4}\. [A-Z]/.test(t);if(!cur||hd||was||run||p&&!l.first&&!l.from&&l.c-p.c>pitch*1.24||FACT.test(t)||KIND.test(t)&&t.length<60)S.push(cur=[]);cur.push(l);was=hd||cur.length<4&&/^\W*(?:origin|general|fighting style|epic boon) feat\b/i.test(cur[0].t)&&!/\([^)]*$/.test(cur.map(l=>l.t).join(' '))});
+ return{title:titled(name.replace(/^\W+|[^\w)+!?]+$/g,'')),gap,L:S.flatMap(A=>bodyOf(A.map((l,i)=>i?l:{...l,first:1})))}}
 // A subclass from the pages of a book: its name, its features under "Level 3: Name" headings, and the spells it always prepares.
 function subText(pages){
  const L=pages.flatMap(({words,H})=>columns(words).flatMap(W=>{const l=linesOf(W,H).filter(l=>/[A-Za-z0-9]{2}|^\W*\d/.test(l.t)&&!phoneBar(l)),left=med(l.map(x=>x.x0).filter(x=>x<Math.min(...l.map(y=>y.x0))+(l[0]?.h||20)*6));const gaps=l.slice(1).map((x,i)=>x.c-l[i].c).filter(g=>g>0),pitch=med(gaps)||40;for(const x of l){x.left=left;x.pitch=pitch;x.t=x.t.replace(/\s+/g,' ').trim()}return l}));
@@ -262,4 +275,4 @@ async function shotWords(w,file){
  // Small text reads better enlarged.
  const h=med(r.words.map(o=>o.y1-o.y0));if(h&&h<17){const z=Math.min(3,28/h,Math.sqrt(12e6/area));if(z>1.2)r=await go(used=z)}
  r.again=k=>go(Math.min(used*k,Math.sqrt(12e6/area)));r.part=async(x0,y0,x1,y1,h,plain)=>{const z=Math.min(4,used*34/h);return Object.assign(await go(z,{x:x0/used,y:Math.max(0,y0)/used,w:(x1-x0)/used,h:(y1-Math.max(0,y0))/used},plain),{z:z/used})};return r}
-return{alike,itemText,subText,palText,usesIn,lines:(w,H)=>linesOf(w,H).filter(l=>!phoneBar(l)),readPage,spellPage,shotSpells,shotWords,reader,tell,stop,dice}})();
+return{alike,pageText,itemText,subText,palText,usesIn,lines:(w,H)=>linesOf(w,H).filter(l=>!phoneBar(l)),readPage,spellPage,shotSpells,shotWords,reader,tell,stop,dice}})();

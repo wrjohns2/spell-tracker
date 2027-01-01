@@ -236,4 +236,6 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 .ff{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0}.lf{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px}
 .bld h3{margin-top:8px}
 @media(max-width:390px){.abt>div{grid-template-columns:minmax(0,1fr) 108px 24px 30px 30px}.scr .steps button{font-size:14px}}
+
+.bkh{align-items:center;margin-top:10px}.bkh h3{margin:0;flex:1}.leg{border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:4px}
 [hidden]{display:none!important}
