@@ -59,6 +59,23 @@ function readSpell(raw){
  if(rows.guess)note.push('Check the upcast figures: this spell has more than one roll that grows.');
  if(!text)note.push('No description was found.');
  return{note,tail:where,draft:{n:name,l:l??1,c,t:clean(ct.replace(/\s*(or|\()?\s*ritual\)?/i,'').replace(/^1 (?=(bonus )?action|reaction)/i,''))+(F.trig&&!/,/.test(ct)?', '+F.trig:''),r:clean(F.range),d,k,con:con?1:0,rit,a,s:upper((F.school||'').toLowerCase()),rows:[...rows],x:text,up}}}
+// A whole list of spells, copied from a web page. Each row has "School \u2022 V, S, M" under the name, the level above it, and a few facts after it.
+function readList(raw){
+ const MARK=new RegExp('\\b('+SCHOOLS+')[ ]*\\n?[ ]*[\u2022\u00b7\u2219\u25cf][ ]*\\n?[ ]*([VSM](?:,[ ]*[VSM])*)(?![A-Za-z])','gi'),ORDS=/^(?:cantrip|[1-9](?:st|nd|rd|th))\b/i;
+ const L=String(raw||'').replace(/\r/g,'').replace(/[\u2019\u2018]/g,"'").replace(/[\u00a0\t]/g,m=>m==='\t'?'\n':' ').replace(MARK,(m,s,k)=>`\n\u00a7${s}|${k}\n`).split('\n').map(x=>x.trim()).filter(Boolean),O=[];
+ const flag=/^(?:concentration|ritual|legacy|learn more|this doesn't reflect.*|c|r|[+\u2212-]|image.*|view details.*)$/i,lvOf=x=>/^c/i.test(x)?0:parseInt(x);let head=null,from=0;
+ L.forEach((x,i)=>{const h=/^(?:(cantrips?)|(?:level ([1-9]))|([1-9])(?:st|nd|rd|th)[ -]level)(?: spells?)?$/i.exec(x);if(h)head=h[1]?0:+(h[2]||h[3]);
+  if(x[0]!=='\u00a7')return;const[s,k]=x.slice(1).split('|'),F={};let n='',l=null;
+  for(let j=i-1;j>=from&&j>i-10;j--){let y=L[j];if(!n){F.con||=/\bconcentration$/i.test(y);F.rit||=/\britual$/i.test(y);F.old||=/\blegacy$|^this doesn't/i.test(y);if(flag.test(y))continue;
+    for(let p;p!==y;)p=y,y=y.replace(/\s+(?:concentration|ritual|legacy)$/i,'');const a=ORDS.exec(y);if(a&&y.length>a[0].length+2){l=lvOf(a[0]);y=y.slice(a[0].length).trim()}if(!/[a-z]{2}/i.test(y)||y.length>60||ORDS.test(y))break;n=y;if(l!==null)break;continue}
+   if(ORDS.test(y)&&y.length<8){l=lvOf(y);break}if(!flag.test(y))break}
+  from=i+1;l??=head;if(!n||l===null)return;
+  const A=[];for(let j=i+1;j<L.length&&j<i+9&&L[j][0]!=='\u00a7'&&!(ORDS.test(L[j])&&L[j].length<8);j++)A.push(L[j]);
+  const T=/^(?:\d+ )?(?:(?:bonus )?action|reaction|minutes?|hours?)\b/i,t=A.findIndex(y=>T.test(y)),d=t<0?'':A[t+1]||'',r=t<0?'':A[t+2]||'',at=A.slice(t+3).find(y=>/^(?:melee|ranged)$|^(?:str|dex|con|int|wis|cha)\b/i.test(y))||'',g=/^(.*?)\s*\((\d+)\s*(ft|miles?)/.exec(r);
+  O.push({n,l,s:upper(s.toLowerCase()),k:k.match(/[VSM]/gi).join(', ').toUpperCase(),t:t<0?'':A[t].replace(/^1 (?=(?:bonus )?action|reaction)/i,''),d:F.con&&d?'Concentration, up to '+d:d,r:g?`${g[1]} (${g[2]} ${g[3]==='ft'?'ft.':g[3]} area)`:r,a:/^[mr]/i.test(at)&&!/^(?:str|dex|con|int|wis|cha)/i.test(at)?upper(at.toLowerCase())+' attack':at?at.slice(0,3).toUpperCase()+' save':'',con:F.con?1:0,rit:F.rit?1:0,...(F.old?{old:1}:{})})});
+ // A spell that stands there twice, in its old and its new version, is one spell: the new one.
+ const B=new Map();for(const o of O){const k=o.n.toLowerCase().replace(/[^a-z0-9]/g,''),w=B.get(k);if(!w||w.old&&!o.old)B.set(k,o)}
+ return[...B.values()].map(({old,...o})=>o)}
 // Every dice roll in the description, with what it is for.
 // Older texts write damage types and hit points in small letters.
 const caps=t=>t.replace(/\b(acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)(?=(?:,? (?:or|and) \w+)? damage\b)/g,x=>upper(x)).replace(/\b(temporary )?hit points\b/g,x=>upper(x));
@@ -89,4 +106,4 @@ function cantripRows(t,h){const m=/5(?:th level)?,? \(([^(),]+)\),? 11(?:th leve
  // Two rolls that grow, where only the second is there from the start.
  if(r&&both)return Object.assign([[r.lab,r.b,both.slice(1).join(', ')]],{pair:1});
  return r?[[r.lab,o?r.b+' or '+o.b:r.b,m?m.slice(1).map(x=>x.trim()).join(', '):'']]:[]}
-if(typeof module!=='undefined')module.exports={readSpell,upcastRows,unquote,footed};
+if(typeof module!=='undefined')module.exports={readSpell,readList,upcastRows,unquote,footed};
