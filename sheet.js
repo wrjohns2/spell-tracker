@@ -35,7 +35,7 @@ const robeOf=c=>armored(c)?undefined:c.sh.eq.filter(o=>o.w&&o.ac?.t==='base'&&!i
 // A class feature that gives an AC without armor (c.b.ud, set when levels are picked in the app): its name and what it adds to 10 + Dexterity.
 const bareAc=(c,ab)=>{const H=c.sh.eq.some(o=>o.w&&o.ac?.t==='shield');return(c.b?.ud||[]).filter(u=>!(u[2]&&H)).map(u=>[u[0],ab[u[1]]||0,u[1]]).filter(u=>u[1]>0).sort((a,b)=>b[1]-a[1])[0]};
 const SPELLFX={'Shield of Faith':()=>[['add',2,'ac']],Shield:()=>[['add',5,'ac']],Haste:()=>[['add',2,'ac'],['adv',0,'save:Dexterity']],Barkskin:()=>[['min',17,'ac']],'Mage Armor':c=>{const v=armored(c)?0:13-Math.max(robeOf(c)?.ac.v||10,10+(bareAc(c,abilNow(c))?.[1]||0));return v>0?[['add',v,'ac']]:[]}};
-const fxOf=c=>[...c.con,...c.tk.on].filter(x=>Object.hasOwn(SPELLFX,x.n)),fxMods=c=>fxOf(c).filter(x=>!x.off).flatMap(x=>SPELLFX[x.n](c).map(([op,v,k])=>({n:x.n,op,v,to:[k],on:1})));
+const fxOf=c=>[...c.con,...c.tk.on].filter(x=>Object.hasOwn(SPELLFX,x.n)),fxMods=c=>fxOf(c).filter(x=>!x.off).flatMap(x=>SPELLFX[x.n](c).map(([op,v,k])=>({n:typeof nmOf==='function'?nmOf(x.n):x.n,op,v,to:[k],on:1})));
 const allMods=c=>[...c.mods,...fxMods(c)];
 const itemWhy=o=>!o?'not in your gear':!o.w?'not equipped':o.ra===1&&!o.at?'not attuned':'';
 const why=(c,m)=>!m.on?'off':m.it?itemWhy(itemBy(c,m.it)):'';

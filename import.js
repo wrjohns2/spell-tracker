@@ -16,7 +16,7 @@ const RENAMED={"bigby's hand":'Arcane Hand',"mordenkainen's sword":'Arcane Sword
 const plain=t=>t.toLowerCase().replace(/[’‘]/g,"'").replace(/\s*[\[(](legacy|ritual|r|c)[\])]/g,'').trim();
 function findSpell(name,SP){const p=plain(name),k=t=>t.replace(/[^a-z]/g,'');
  const alt=p in RENAMED?RENAMED[p].toLowerCase():/^(bigby|drawmij|evard|leomund|melf|mordenkainen|nystul|otiluke|otto|rary|tasha|tenser)'s /.test(p)?p.replace(/^\w+'s /,''):p;
- return SP.find(s=>k(plain(s.n))===k(p))||SP.find(s=>alt&&k(plain(s.n))===k(alt))}
+ return SP.find(s=>k(plain(s.n))===k(p))||SP.find(s=>s.nm&&k(plain(s.nm))===k(p))||SP.find(s=>alt&&k(plain(s.n))===k(alt))}
 // How many of an item: "1,000" is a thousand, and 0 is none left.
 const qtyOf=(F,i)=>{const n=parseInt(String(F['eq qty'+i]??F['eq qty '+i]??'').replace(/,/g,''));return Number.isFinite(n)&&n>=0?n:1};
 // Hit points, limited uses ("Name • 2 / Long Rest") and things that run out.
