@@ -46,6 +46,8 @@ const noText=s=>!!s.own&&(isBlank(s)||!/[a-z0-9]/i.test(((s.x||'')+(s.up||'')).r
 const isBlank=s=>!!s.blank||/^<p>The PDF does not include/.test(s.x);
 if(!st.lib){st.lib=[];for(const c of st.chars)for(const s of c.own||[]){const i=st.lib.findIndex(o=>o.n===s.n);if(i<0)st.lib.push(s);else if(isBlank(st.lib[i])&&!isBlank(s))st.lib[i]=s}}
 for(const c of st.chars){delete c.own;if(c.imp){const o=JSON.parse(c.imp);delete o.own;c.imp=JSON.stringify(o)}}
+// Rituals that were read before the app knew their symbol.
+for(const s of st.lib||[]){const m=/^((?:bonus )?action|reaction|\d+ (?:minute|hour)s?) [A-Z]$/i.exec(s.t||'');if(m){s.t=m[1];s.rit=1}}
 for(const c of st.chars)if(c.classes.some(k=>k.id==='artificer')){upgrade(c);const k=c.classes.find(k=>k.src==='Artificer');if(k)k.ml=[...new Set([...k.ml,...st.lib.filter(s=>s.c?.includes('artificer')).map(s=>s.n)])]}
 for(const s of st.lib)if(s.c?.includes('artificer'))s.c=s.c.filter(x=>x!=='artificer');
 st.chars.forEach(tidy);if(!(st.v>=5)){if(st.chars.length<5)st.chars.push(samples()[5]);st.chars.unshift(samples()[0]);st.cur=0}

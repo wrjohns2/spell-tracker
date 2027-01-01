@@ -1,5 +1,6 @@
 // What changed in each version, newest first: [number, time, title, changes]. Written by gen_notes.py.
-const NOTES=[[68,1798764883,"Pasted pictures are read at once",["No more window to confirm when the app knows what the picture is. On tabs such as Track it still asks.","For a long spell, paste the rest while it is reading or on the form that opens."]],
+const NOTES=[[69,1798765295,"Ritual symbol in screenshots",["A ritual is recognized by its symbol. Before, the symbol became a stray letter in the casting time, such as “Action B”.","Spells already saved with that letter are corrected."]],
+[68,1798764966,"Pasted pictures are read at once",["No more window to confirm when the app knows what the picture is. On tabs such as Track it still asks.","For a long spell, paste the rest while it is reading or on the form that opens."]],
 [67,1798764641,"Update bar out of the way",["The bar for a new version is now a slim row at the top, so it no longer covers Save and other buttons.","Dismiss it with ×. “Update to the new version” on Home still has the update."]],
 [66,1798764515,"Release notes",["Every version and what changed in it, under “Check for a new version” on Home.","Versions now have simple numbers."]],
 [65,1798764067,"Less about permission",["Pasting a picture no longer mentions permission once you have allowed it."]],
