@@ -1,5 +1,6 @@
 // What changed in each version, newest first: [count, time, title, changes, version]. Written by gen_notes.py.
-const NOTES=[[165,1798899226,"Version on the release notes",["The Release notes line on Home shows the version you have instead of the number of entries."],"7.25.1"],
+const NOTES=[[166,1798900529,"Always prepared",["Prepare now says “always prepared” instead of “always ready”."],"7.25.2"],
+[165,1798899242,"Version on the release notes",["The Release notes line on Home shows the version you have instead of the number of entries."],"7.25.1"],
 [164,1798899024,"Version numbers in three parts",["Versions are now numbered major.minor.patch. The first number goes up for a big change to the interface or to how the app works inside, the second for something new, the third for fixes and cosmetic changes.","All earlier versions were renumbered the same way. What was version 163 is now 7.24.4."],"7.25.0"],
 [163,1798898780,"Heroic Inspiration at the top",["Heroic Inspiration moved from the bottom of Track to the top, beside your hit points."],"7.24.4"],
 [162,1798898324,"Rarity colors on Track",["Consumables on Track have the color of their rarity, as on Gear. A spell scroll goes by the level of its spell."],"7.24.3"],
