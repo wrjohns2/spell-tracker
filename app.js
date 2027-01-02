@@ -22,7 +22,9 @@ const mk=(classes,prep,o)=>({classes,prep,used:Array(9).fill(0),pactUsed:0,arcUs
 const dawnOr=n=>{const f=srdItem(n);return f?.ch&&!/dawn/.test(f.x)?'':'dawn'};
 // How much a counter regains: a number, a roll, or all of it.
 const regainOf=t=>/^all$/i.test(String(t||'').trim())?{lo:9999,hi:9999,all:1}:rollOfText(t);
-function byHand(c){const t=c.tk,held=n=>c.sh.eq.some(e=>likeName(e.n,n));if(t.dn===2||!ITEMS.length)return;const was=t.dn?'':'long';t.dn=2;
+function byHand(c){const t=c.tk,held=n=>c.sh.eq.some(e=>likeName(e.n,n));
+ // Up to version 135 every figurine got the 24 charges that only one of the goats has.
+ if(t.own.some(y=>y.max===24&&!y.f&&!y.sp?.length&&noCh(y.it||y.n)))t.own=t.own.filter(y=>!(y.max===24&&!y.f&&!y.sp?.length&&noCh(y.it||y.n)));if(t.dn===2||!ITEMS.length)return;const was=t.dn?'':'long';t.dn=2;
  for(const o of t.own)if(o.back===was&&(o.g||o.sp?.length||o.rc||itemsOf(c,o).length)){o.back=dawnOr(o.n);delete o.due}
  for(const g of c.gear)if(!g.will&&(held(g.k)||held(g.n))){if(g.back===was)g.back='dawn';for(const k in c.lim)if(k.startsWith('gear:'+g.k+'|')&&c.lim[k].back===was)c.lim[k].back='dawn'}}
 function tidy(c){upgrade(c);c.freeUsed??={};c.gear??=[];for(const g of c.gear){g.k??=g.n;g.slots??=0;g.uses??=1}c.mods??=[];c.defs??=[];c.exb??={};c.hid??=[];c.moved??={};c.sh={...blankSheet(),...c.sh};c.feats??=[];c.species??={id:'Other species',lin:'',ab:'Charisma'};
@@ -604,23 +606,33 @@ const wsAct={wsgo(v,d){const c=ch(),R=wsRule(c),r=wsAll().find(r=>r.n===d.n);if(
  wsend(v){mark('');undo.t=wsEnd(ch()).trim();v.wx=false},wsgear(){const o=shapeOf(ch());undo=null;if(o.g)delete o.g;else o.g=1}};
 // ---- creatures that a magic item brings, read from its text ----
 // L: their names, t: how long they stay, w: when it can be used again. Only creatures that are in the free rules or the database.
+// Creatures of the older free rules that the newer ones list under another name.
+const OLDN=[['Giant Poisonous Snake','Giant Venomous Snake'],['Poisonous Snake','Venomous Snake'],['Quipper','Piranha'],['Veteran','Warrior Veteran']];
 const brMemo=new Map();let brN=null,brR=null;
 function bringsIn(n,x){const t=plainX(String(x||'').replace(/<\/h\d>/g,'\n')),all=t.split('\n').map(l=>l.trim()).filter(Boolean),mons=dbm().mon.filter(o=>!o.s?.length&&!o.cl).map(o=>o.n),key=BEASTS.length+'|'+mons.join();
- if(brN!==key){brN=key;const N=[...new Set([...BEASTS.map(b=>b[0]),...mons])].sort((a,b)=>b.length-a.length);brR=N.length?new RegExp('\\b('+N.map(reX).join('|')+')s?\\b','gi'):null;brR&&(brR.of=new Map(N.map(x=>[x.toLowerCase().replace(/’/g,"'"),x])))}
+ if(brN!==key){brN=key;const have=[...BEASTS.map(b=>b[0]),...mons],was=OLDN.filter(([a,b])=>!have.includes(a)&&have.includes(b)),N=[...new Set([...have,...was.map(x=>x[0])])].sort((a,b)=>b.length-a.length);brR=N.length?new RegExp('\\b('+N.map(reX).join('|')+')s?\\b','gi'):null;brR&&(brR.of=new Map([...N.map(x=>[x.toLowerCase().replace(/’/g,"'"),x]),...was.map(([a,b])=>[a.toLowerCase(),b])]))}
  const R={L:[],t:'',w:''};if(!brR||/\billusor|\billusion of/i.test(t))return R;const put=s=>{for(const m of s.matchAll(brR)){const c=brR.of.get(m[1].toLowerCase());if(c&&!R.L.includes(c))R.L.push(c)}};
  // One kind out of several: only its own paragraphs or rows, such as the one that starts with "Onyx Dog".
  const W=new Set(wordKey(n).split(' ')),head=l=>wordKey(l.split(/[.:|(]/)[0]).split(' ').filter(Boolean),own=all.filter(l=>{const h=head(l);return h.length&&h.length<5&&h.length<W.size&&h.every(w=>W.has(w))&&/[.:|(]/.test(l)}),P=own.length?all.filter((l,i)=>{for(let j=i;j>=0;j--){if(own.includes(all[j]))return true;if(/^[^.|]{3,60}\((?:common|uncommon|rare|very rare|legendary|artifact)\)|\|/i.test(all[j]))return false}return false}):all,rows=P.filter(l=>l.includes('|')),text=P.filter(l=>!l.includes('|')).join('\n');
  for(const s of text.split(/(?<=[.!?])\s+|\n/)){if(/\byou(?:r body)? (?:can |magically )*(?:become|transform|polymorph|turn)\b|\b(?:as if|disguise|attacks? you|hostile to you|looks? like|eyes?|cursed?)\b/i.test(s)&&!/as if you had cast/i.test(s))continue;let m;
-  if(m=/\b(?:summon(?:s|ing)?|conjures?|becom(?:e|es|ing)|(?:transform|turn)(?:s|ing|ed)? into|releases?)\b(.*)/i.exec(s))put(m[1]);
-  if(m=/^(.*?)\b(?:is summoned|appears? in an unoccupied|takes? its place)\b/i.exec(s))put(m[1]);if(/\bstat(?: block|istics)\b/i.test(s)&&/\buses?\b/i.test(s))put(s)}
+  if(m=/\b(?:summon(?:s|ing)?|conjures?|becom(?:e|es|ing)|(?:transform|turn)(?:s|ing|ed)?(?: it| itself| from an? \w+)? into|releases?|to create (?=an? \w+ golem))\b(.*)/i.exec(s))put(m[1]);
+  if(m=/^(.*?)\b(?:is summoned|appears? in an unoccupied|takes? its place)\b/i.exec(s))put(m[1]);if(m=/\ballowing (?:the|an?) (.*?) to emerge\b/i.exec(s))put(m[1]);if(/\bstat(?: block|istics)\b/i.test(s)&&/\b(?:uses?|has|have)\b/i.test(s)&&!/\bhead\b/i.test(s))put(s)}
  if(rows.length&&(own.length||/\b(?:becomes?|transforms? into|turns? into|summons?)\b[^.]*\bcreature\b|\bcreature\b[^.]*\bappears\b/i.test(t)))for(const l of rows)put(l.split('|').slice(1).join(' | '));
  if(R.L.length){const q=text||t;R.t=/\bfor up to (\d+ (?:hours?|minutes?|days?))/i.exec(q)?.[1]||/\b(?:after|for) (\d+ (?:hours?|minutes?|days?))/i.exec(q)?.[1]||'';R.w=/can't be (?:used|summoned) again (?:until|for) ([^.,]*?(?:days?|hours?|dawn|rest))\b/i.exec(q)?.[1]||''}return R}
 function itemBrings(o){const r=itemRec(o.n),f=itemText(o.n),key=[o.n,o.x,r?.x,BEASTS.length,dbm().mon.length].join('|');if(brMemo.has(key))return brMemo.get(key);if(brMemo.size>600)brMemo.clear();let R={L:[],t:'',w:''};for(const x of[o.x,r?.x,f?.x])if(x&&!R.L.length)R=bringsIn(o.n,x);if(R.L.length>12)R={...R,L:[]};brMemo.set(key,R);return R}
-const itemBy=(n,c=ch())=>[...c.sh.eq,...c.tk.items].find(o=>idOf(o)===n||o.n===n)||{n},aN=n=>(/^[AEIOU]/i.test(n)?'an ':'a ')+n,
+const gearBy=(n,c=ch())=>[...c.sh.eq,...c.tk.items].find(o=>idOf(o)===n||o.n===n)||{n},aN=n=>(/^[AEIOU]/i.test(n)?'an ':'a ')+n,
  bringSay=(o,R=itemBrings(o))=>[R.L.length>3?`One of ${R.L.length} creatures`:R.L.join(', '),R.L.length<4&&R.t&&'up to '+R.t,R.L.length<4&&R.w&&`again after ${R.w.replace(/ have passed$/,'')}`.replace('after the next','at the next')].filter(Boolean).join(', '),
- bringBtn=(o,cls='')=>{const R=itemBrings(o);return!APP||!R.L.length?'':R.L.length<4&&!cls?R.L.map(n=>`<button data-a="bring" style="margin-bottom:6px" data-n="${esc(idOf(o))}" data-v="${esc(n)}">Put ${esc(aN(n))} on Track</button>`).join(''):`<button class="${cls}" ${cls?'':'style="margin-bottom:6px"'} data-a="bring" data-n="${esc(idOf(o))}" ${R.L.length===1?`data-v="${esc(R.L[0])}"`:''}>${cls?'Summon':'Choose what it summons'}</button>`};
+ bringOut=(c,o)=>palsOf(c).some(p=>p.it===idOf(o)),
+ // The counter on Track that stands for using the item: one use, and nothing else to spend it on.
+ oneUse=(c,o)=>c.tk.own.find(y=>!y.sp?.length&&ownMax(c,y)===1&&itemsOf(c,y).includes(o)&&!offTrack(c,y)&&!isHid('own:'+idOf(y))),
+ bringBtn=o=>{const c=ch(),R=itemBrings(o),y=oneUse(c,o),n=`data-n="${esc(idOf(o))}"`,b=(t,x='')=>`<button data-a="bring" style="margin-bottom:6px" ${n} ${x}>${t}</button>`;if(!APP||!R.L.length)return'';
+  return bringOut(c,o)?'':o.us?`<button data-a="bused" style="margin-bottom:6px" ${n}>It works again</button>`:y&&y.used?'':R.L.length<4?R.L.map(x=>b(`Use it to summon ${esc(aN(x))}`,`data-v="${esc(x)}"`)).join(''):b('Use it to summon a creature')};
+// What using an item brings. One creature goes on Track at once, several open the list to pick from. The change belongs to the use, so Undo takes back both.
+function useBrings(v,o,n){const c=ch(),L=itemBrings(o).L;if(!APP||!L.length||bringOut(c,o))return;
+ const r=(n||L.length===1)&&palPick({n:n||L[0]});if(r){palNew(c,{...r,k:r.k||'',it:idOf(o)},1);undo.t+=` ${r.n} is on Track.`;v.tab='track';v.sel=null;v.open=false;return}
+ palPass.padd(v,{sp:idOf(o)});v.pal.it=idOf(o);v.pfrom='track'}
 // On Track: the things carried that can bring a creature, while none of theirs is out.
-function vBring(c){if(!APP)return'';const L=c.sh.eq.filter(o=>!isHid('eq:'+idOf(o))&&(!o.ra||o.at)&&itemBrings(o).L.length&&!palsOf(c).some(p=>p.it===idOf(o)));return L.length?`<h3>Summons from your gear</h3>${L.map(o=>`<div class="slots"><span><b>${esc(o.n)}</b><small>${esc(bringSay(o))}</small></span>${bringBtn(o,'x')}</div>`).join('')}`:''}
+function vBring(c){if(!APP)return'';const L=c.sh.eq.filter(o=>!isHid('eq:'+idOf(o))&&(!o.ra||o.at)&&itemBrings(o).L.length&&(o.us||!bringOut(c,o))&&!oneUse(c,o));return L.length?`<h3>Summons from your gear</h3>${L.map(o=>`<div class="slots"><span><b>${esc(o.n)}</b><small>${esc(bringSay(o))}</small></span>${itemBrings(o).w||o.us?`<div>${boxes(1,o.us?1:0,`data-a="${o.us?'bused':'bring'}" data-n="${esc(idOf(o))}"`,o.n)}</div>`:`<button class="x" data-a="bring" data-n="${esc(idOf(o))}" aria-label="Use ${esc(o.n)}">Use</button>`}</div>`).join('')}`:''}
 const PICKS={'Animate Objects':1,'Find Familiar':1,'Animate Dead':1,'Create Undead':1};
 const lasts=n=>{const s=spell(n);return!!s?.d&&!/^inst|dispelled/i.test(s.d)};
 function palSummon(n,l,va){const c=ch(),o=palsOfSpell(n),r=o.b({...palCaster(n),q:Math.max(o.l,l),va}),nm=r.nm||o.n,was=palsOf(c).filter(p=>p.s===n||p.n===nm||p.k===nm),own=was.find(p=>p.k===nm)?.n;for(const p of was)palGo(c,p.id);
@@ -655,12 +667,12 @@ const palLine=p=>[p.k&&p.k!==p.n?p.k:p.m.split(',')[0],'AC '+p.ac,palBoth(p)?`${
 const vPals=(v,c=ch())=>(palsOf(c).length?head('Companions','padd','Add')+palsOf(c).map(p=>`<div class="pal"><div class="slots" ${APP?`data-h="pal" data-hn="${esc(p.n)}" data-l="${p.s?'pbye':'pdel'}" data-li="${p.id}" data-ll="${p.s?'Dismiss':'Remove'}"`:''}><button class="nmb" data-a="pal" data-i="${p.id}"><b>${esc(p.n)}</b><small>${esc(palLine(p))}</small></button></div>${palBody(v,p)}</div>`).join(''):'')+vBring(c);
 const palAdd=c=>palsOf(c).length?'':'<div class="act"><button data-a="padd">Add a companion</button></div><p><small>A pet, a familiar, a mount or something you summon.</small></p>';
 // Its own page. On a tablet the card stays in view beside it, so it is not repeated.
-function vPal(v){const p=palBy(v.pi);return`<h2>${esc(p.n)}</h2><p>${p.k&&p.k!==p.n?esc(p.k)+'. ':''}${esc(p.m)}</p>${p.s?`<p><small>Leaves when ${spell(p.s)?.con===0?'':'your concentration on '}${esc(nmOf(p.s))} ends.</small></p>`:''}${p.it?`<p><small>${esc([`From ${itemBy(p.it).n}`,...(R=>[R.t&&'up to '+R.t,R.w&&`the item works again after ${R.w.replace(/ have passed$/,'')}`.replace('after the next','at the next')])(itemBrings(itemBy(p.it)))].filter(Boolean).join(', '))}.</small></p>`:''}${wide?'':`<div class="pal">${palBody(v,p)}</div>`}${palBlock(p)}<div class="act"><button data-a="pedit" data-i="${p.id}">Edit this companion</button><button data-a="${p.s?'pbye':'pdel'}" data-i="${p.id}">${p.s?'Dismiss':'Remove'}</button></div>`}
+function vPal(v){const p=palBy(v.pi);return`<h2>${esc(p.n)}</h2><p>${p.k&&p.k!==p.n?esc(p.k)+'. ':''}${esc(p.m)}</p>${p.s?`<p><small>Leaves when ${spell(p.s)?.con===0?'':'your concentration on '}${esc(nmOf(p.s))} ends.</small></p>`:''}${p.it?`<p><small>${esc([`From ${gearBy(p.it).n}`,...(R=>[R.t&&'up to '+R.t,R.w&&`the item works again after ${R.w.replace(/ have passed$/,'')}`.replace('after the next','at the next')])(itemBrings(gearBy(p.it)))].filter(Boolean).join(', '))}.</small></p>`:''}${wide?'':`<div class="pal">${palBody(v,p)}</div>`}${palBlock(p)}<div class="act"><button data-a="pedit" data-i="${p.id}">Edit this companion</button><button data-a="${p.s?'pbye':'pdel'}" data-i="${p.id}">${p.s?'Dismiss':'Remove'}</button></div>`}
 // Adding one: from the free rules, from pictures, or typed in.
 const PKIND=[['','All'],['sp',''],['cls','From your class'],['spell','From a spell'],['Beast','Beasts'],['Undead','Undead'],['Construct','Constructs'],['Celestial','Celestials'],['Fey','Fey'],['Fiend','Fiends'],['Elemental','Elementals'],['Dragon','Dragons'],['x','Others']];
 const palFind=(s,t,sp)=>{const W=s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),ok=n=>{const N=n.toLowerCase().split(/[^a-z0-9]+/);return W.every(w=>N.some(x=>x.startsWith(w)))},ty=m=>t==='x'?!/Beast|Undead|Construct|Celestial|Fey|Fiend|Elemental|Dragon/.test(m):m.includes(t);
  
- const mine=o=>!!o.cl&&!!clsOf(o.cl),br=t==='sp'&&!spell(sp)?new Set(itemBrings(itemBy(sp)).L):null,named=br||(t==='sp'?new Set(palNamed(sp).map(b=>b[0])):null),S=br||(t==='sp'?new Set(monsOf(sp).map(o=>o.n)):null),sub=o=>o.cl?`${o.cl} companion, ${o.t}`:o.s?`${nmOf(o.s)}, level ${o.l}${o.l<9?'+':''} spell`:(r=>`${[o.t,crOf(r.x)&&'CR '+crOf(r.x),'AC '+r.ac,r.hp+' HP'].filter(Boolean).join(', ')}`)(o.b({...palCaster(''),q:1,va:o.v?.[0]}));
+ const mine=o=>!!o.cl&&!!clsOf(o.cl),br=t==='sp'&&!spell(sp)?new Set(itemBrings(gearBy(sp)).L):null,named=br||(t==='sp'?new Set(palNamed(sp).map(b=>b[0])):null),S=br||(t==='sp'?new Set(monsOf(sp).map(o=>o.n)):null),sub=o=>o.cl?`${o.cl} companion, ${o.t}`:o.s?`${nmOf(o.s)}, level ${o.l}${o.l<9?'+':''} spell`:(r=>`${[o.t,crOf(r.x)&&'CR '+crOf(r.x),'AC '+r.ac,r.hp+' HP'].filter(Boolean).join(', ')}`)(o.b({...palCaster(''),q:1,va:o.v?.[0]}));
  return[...palNow().filter(o=>ok([o.n,o.s,o.cl,...(o.ss||[])].join(' '))&&(S?S.has(o.n):t==='cls'?mine(o):!t||(t==='spell'?o.s||o.ss?.length:ty(o.t)))).sort((a,b)=>mine(b)-mine(a)).map(o=>({n:o.n,l:o,sub:sub(o)})),...(t==='spell'||t==='cls'?[]:BEASTS.filter(b=>ok(b[0])&&(named?named.has(b[0]):!t||ty(b[1].split(',')[0]))).map(b=>({n:b[0],b,sub:`${b[1].split(',')[0]}, CR ${crOf(b[7])}, AC ${b[2]}, ${b[4]} HP`})))]};
 function palPick(q){if(!q.n)return null;const o=palNow().find(o=>o.n===q.n);if(!o){const b=BEASTS.find(b=>b[0]===q.n);return b?palRow(b):null}
  const l=Math.max(o.l,Math.min(9,q.l||0)),va=o.v?.includes(q.va)?q.va:o.v?.[0],r=o.b({...palCaster(o.s,o.cl),q:l,va});return{hd:'',...r,n:r.nm||o.n,sp:r.sp,o,q:l,va}}
@@ -692,7 +704,8 @@ const palPass={
  pconds(v,d){const k=d.p+'|'+d.m;v.pc=v.pc===k?null:k;v.pp=null}};
 const palAct={
  // Puts the creature of an item on Track, or opens the list when there are several.
- bring(v,d){const c=ch(),o=itemBy(d.n),L=itemBrings(o).L;if(!d.v){palPass.padd(v,{sp:d.n});v.pal.it=d.n;v.pfrom='track';return}const r=palPick({n:d.v});if(!r)return;mark(`${r.n} is on Track.`);palNew(c,{...r,k:r.k||'',it:d.n},1);v.tab='track';v.sel=null;v.open=false},
+ bring(v,d){const c=ch(),o=gearBy(d.n),y=oneUse(c,o);mark(`${o.n} used.`);if(c.tk.items.includes(o))o.q=Math.max(0,o.q-1);else if(y)y.used=1;else if(itemBrings(o).w)o.us=1;useBrings(v,o,d.v)},
+ bused(v,d){const o=gearBy(d.n);undo=null;delete o.us},
  pput(v){const c=ch(),q=v.pal,r=palPick(q);if(!r)return;const n=(q.nm||'').trim()||r.n,k=Math.max(1,q.q||1);mark(`${n} added${k>1?`, ${k} of them`:''}.`);palNew(c,{...r,n,k:q.nm&&n!==r.n?r.n:r.k||'',s:palTie(q),...(q.it?{it:q.it}:{}),...(r.o?.mon&&!r.o.s&&sbMine(r.o.mon.x)?{by:{n:r.o.n,...(r.va?{va:r.va}:{})}}:{})},k);v.tab='track'},
  ppok(v,d){const p=palBy(v.pp.p),n=+v.pp.n,k=v.pp.k,L=d.all?p.M:[p.M[v.pp.m]],i=v.pp.m;v.pp=null;const T=k==='heal'?L:L.filter(o=>o.h>0||!d.all);mark('');for(const o of T)o.h=k==='heal'?Math.min(p.hp,o.h+n):Math.max(0,o.h-n);
   const who=d.all?`Every ${p.n}`:p.n+(palBoth(p)?` ${i+1}`:'');undo.t=k==='heal'?`${who} healed ${n}.`:`${who} took ${n}.`;const out=T.filter(o=>!o.h).length;if(k!=='heal'&&out)undo.t+=palBoth(p)?` ${out===1?'One is':out+' are'} at 0.`:' That is 0 hit points.'},
@@ -970,7 +983,7 @@ const vSettings=v=>`${vCols()}
  <div class="act">${takeNew?'<button class="go" data-a="upgo">Update to the new version</button>':'<button data-a="checkup">Check for a new version</button>'}</div>${newer?`<p role="status">${newer}</p>`:''}${vNotes(v)}
  <p style="padding-top:8px"><small>5e Sheet, version ${NOTES[0][0]} (${esc(document.body.dataset.v||'preview')}). This work includes material from the System Reference Document 5.2 (“SRD 5.2”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd" target="_blank" rel="noopener">dndbeyond.com/srd</a>. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0/legalcode</a>. Spell text has been reformatted and the upcast figures were worked out from it. Pictures are read with <a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">Tesseract</a> (Apache License 2.0).</small></p>`;
 // A backup is a file, so everything in it is checked before it is used.
-const mine5=o=>({...(o?.bl?{bl:1}:{}),...(o?.one?{one:1}:{}),...(typeof o?.sc==='string'&&o.sc?{sc:o.sc.slice(0,200)}:{}),...(Number.isInteger(o?.sl)&&o.sl>=0&&o.sl<10?{sl:o.sl}:{}),...(typeof o?.of==='string'?{of:o.of.slice(0,200)}:{}),...(o?.me?{me:1}:{}),...(o?.gt?{gt:1}:{}),...(o?.cu?{cu:1}:{}),...(typeof o?.o==='string'?{o:o.o.slice(0,200)}:{})});
+const mine5=o=>({...(o?.bl?{bl:1}:{}),...(o?.one?{one:1}:{}),...(typeof o?.sc==='string'&&o.sc?{sc:o.sc.slice(0,200)}:{}),...(Number.isInteger(o?.sl)&&o.sl>=0&&o.sl<10?{sl:o.sl}:{}),...(typeof o?.of==='string'?{of:o.of.slice(0,200)}:{}),...(o?.me?{me:1}:{}),...(o?.gt?{gt:1}:{}),...(o?.cu?{cu:1}:{}),...(o?.us?{us:1}:{}),...(typeof o?.o==='string'?{o:o.o.slice(0,200)}:{})});
 function cleanSheet(x){
  const s=blankSheet();if(!x||typeof x!=='object')return s;const T=(v,n=300)=>typeof v==='string'?v.slice(0,n):'',N=v=>Number.isFinite(+v)?Math.max(-9999,Math.min(1e7,+v)):0,L=v=>(Array.isArray(v)?v:[]).slice(0,400),nums=o=>Object.fromEntries(Object.entries(o&&typeof o==='object'?o:{}).slice(0,80).map(([k,v])=>[k,N(v)]));
  for(const k of['score','prof','val','coin'])s[k]=nums(x[k]);if(Number.isFinite(x.acg))s.acg=N(x.acg);if(Array.isArray(x.svg))s.svg=L(x.svg).filter(n=>typeof n==='string').map(n=>T(n));if(x.at&&typeof x.at==='object')s.at={abil:nums(x.at.abil),prof:nums(x.at.prof),pb:N(x.at.pb)};
@@ -1863,6 +1876,7 @@ function mergeSheet(old,N){
  const list=(a,b)=>{const m=a.map(x=>b.find(y=>y.me&&id(y)===id(x))||b.find(y=>y.me&&!a.some(z=>id(z)===id(y))&&alike(x,y))||x);return[...new Set(m),...b.filter(y=>y.me&&!m.includes(y))]};
  // The player's own wording stays. The report names what the sheet has worded differently since the last import.
  for(const x of N.sh.feat){const y=old.sh.feat.find(y=>y.me&&alike(x,y)),w=(was.sh?.feat||[]).find(w=>id(w)===id(x));if(y&&x.x&&(w?w.x!==x.x:y.x!==x.x))stale.push(y.n)}
+ for(const x of N.sh.eq)if(old.sh.eq.some(y=>y.us&&id(y)===id(x)))x.us=1;
  const now=new Set(N.sh.feat.map(o=>sameN(o.n)));
  for(const[k,g]of[['atk','atk'],['feat','feat']])N.sh[k]=list(N.sh[k].filter(hid(g)),old.sh[k]);
  // A feat that the newer sheet lists too has its choices in the sheet's numbers. The others are worked in again.
@@ -1966,7 +1980,7 @@ function putCharges(c,o,f){const q=fillOf(o.n,f),t=c.tk;let y=t.own.find(y=>y.it
 function chText(t){t=String(t||'').replace(/\s+/g,' ').replace(/[’‘]/g,"'");const m=/\b(?:has|have|holds?|with|contains?) (\d{1,2}) charges\b/i.exec(t);if(!m||+m[1]>50)return null;const g=/regains? (all|\d+d\d+(?: ?\+ ?\d+)?|\d+)(?: of its| of the)?(?: expended| spent| used)? ?charges?/i.exec(t)||/regains? (all) (?:of )?(?:its )?(?:expended |spent )?charges/i.exec(t),S=new Map(),put=(n,a,b)=>{const w=n.trim().split(' ');for(let i=Math.max(0,w.length-6);i<w.length;i++){const s=findSpell(w.slice(i).join(' '),[...st.lib,...SRDS]);if(s&&sameN(dn(s))===sameN(w.slice(i).join(' '))){if(!S.has(s.n))S.set(s.n,[s.n,+a,+(b||a)]);return}}};
  for(const k of t.matchAll(/([A-Za-z][A-Za-z'\/ -]{2,60}?) \((?:costs? )?(\d)(?:[–-](\d))? charges?/g))put(k[1],k[2],k[3]);for(const k of t.matchAll(/(?:expend|use|spend) (\d|one) (?:or more )?(?:of (?:its|the)(?: \w+'s)? )?charges? to cast (?:the )?([A-Za-z][A-Za-z'\/ -]{2,40}?)(?= (?:spell|from|on|at|as|without|\()|[,.;(])/gi))put(k[2],k[1]==='one'?1:k[1]);
  const L=[...S.values()].filter(e=>e[1]<=+m[1]&&e[2]<=+m[1]),d=/\b(?:spell )?save (?:DC|DC of) (\d\d)\b|\bsave DC of (\d\d)|\(save DC (\d\d)/i.exec(t);return{x:/dawn|dusk|midnight|daily/i.test(t)?'dawn':'',ch:{max:+m[1],rc:g?g[1].toLowerCase().replace(/ ?\+ ?/,' + '):'',...(L.length?{sp:L}:{}),...(d?{dc:+(d[1]||d[2]||d[3])}:{})}}}
-const itemCh=o=>{const f=srdItem(o.n);if(f?.ch)return f;const mine=APP&&(o.x||dbm().item.find(i=>sameN(i.n)===sameN(o.n))?.x);return mine&&chText(mine)||f};
+const noCh=n=>/^figurines? of wondrous power/i.test(n)&&!/goat/i.test(n),itemCh=o=>{const f=srdItem(o.n);if(f?.ch)return noCh(o.n)?null:f;const mine=APP&&(o.x||dbm().item.find(i=>sameN(i.n)===sameN(o.n))?.x);return mine&&chText(mine)||f};
 // An item that came into use brings its charges. Ones the player set up are left as they are.
 function trackOn(c,o){const y=c.tk.own.find(y=>itemsOf(c,y).includes(o)),f=itemCh(o);
  if(y&&(y.me||y.sp?.length||!f?.ch?.sp)){if(f?.ch)y.it??=gearId(o);return` ${y.n}: ${chargesLeft(c,y)} of ${ownMax(c,y)} on Track.`}
@@ -2192,7 +2206,7 @@ const act={...pass,...palAct,...wsAct,
   undo=u;undo.t+=tracked;const e=c.sh.eq.at(-1);if(statOf(c,'ac')!==was)undo.t+=` AC is now ${statOf(c,'ac')}.`;const n=c.sh.eq.filter(x=>x.at).length;if(w===2&&n>attMax(c))undo.t+=` That makes ${n} attuned, and you have ${attMax(c)} slots.`;if(to==='eq'){v.ft='eq'+(c.sh.eq.length-1);v.pg['sh:gear']=0}if(o.n==='Spell Scroll')openScp(v,to,L.length-1,'sheet')},
  chg(v,d){const o=ch().tk.own[d.k];spend(v,{o,e:o.sp[d.i]},+d.v)},
  // Dawn: what comes back whole does so now, also when the lowest roll would fill it. The rest waits for a roll.
- daybreak(){const c=ch(),t=c.tk,F=[],R=[],see=o=>!isHid('own:'+idOf(o))&&!offTrack(c,o);mark('');const rl=rlSay(rlClear(c,'dawn'));
+ daybreak(){const c=ch(),t=c.tk,F=[],R=[],see=o=>!isHid('own:'+idOf(o))&&!offTrack(c,o);mark('');for(const o of c.sh.eq)if(o.us&&/dawn/i.test(itemBrings(o).w)){delete o.us;F.push(o.n)}const rl=rlSay(rlClear(c,'dawn'));
   for(const o of t.own)if(o.back==='dawn'){const u=o.used=Math.min(o.used||0,ownMax(c,o)),q=regainOf(o.rc);delete o.due;if(!u)continue;if((q?q.lo:1)>=u||q&&!q.dice){o.used=Math.max(0,u-(q?q.lo:1));if(see(o))F.push(o.n+(o.used?` (+${q.lo})`:''))}else{o.due=1;if(see(o))R.push(o.n)}}
   for(const k in c.freeUsed)if(freeBack(c,k)==='dawn'){if(c.freeUsed[k])F.push(k.split('|').pop());delete c.freeUsed[k]}
   undo.t=`Dawn.${F.length?` Recharged: ${F.join(', ')}.`:R.length||rl?'':' Nothing to recharge.'}${R.length?` Roll for ${R.join(' and ')}.`:''}${rl}`},
@@ -2205,9 +2219,9 @@ const act={...pass,...palAct,...wsAct,
  keep(){ch().used[undo.keep-1]--;undo=null},
  rlset(v,d){const c=ch();mark(d.v===''?'Cleared.':`Recorded ${d.v}.`);rlEdit(c,d.k,(e,o,R)=>{e.v[+d.i]=d.v===''?null:R.d?+d.v:d.v;if(!R.one)e.s[+d.i]=0});v.rk=null},
  rluse(v,d){undo=null;rlEdit(ch(),d.k,e=>{e.s[+d.i]=e.s[+d.i]?0:1})},
- tuse(v,d){const[o,k]=slotOf(ch(),d),n=+d.m,u=Math.min(o[k]||0,n);undo=null;o[k]=+d.i<n-u?u+1:u-1},
+ tuse(v,d){const c=ch(),[o,k]=slotOf(c,d),n=+d.m,u=Math.min(o[k]||0,n),it=+d.i<n-u&&d.t==='own'&&APP&&c.sh.eq.find(x=>itemBrings(x).L.length&&!bringOut(c,x)&&oneUse(c,x)===o);undo=null;if(it)mark(`${it.n} used.`);o[k]=+d.i<n-u?u+1:u-1;if(it)useBrings(v,it)},
  tstep(v,d){const[o,k]=slotOf(ch(),d),n=+d.m;undo=null;o[k]=Math.max(0,Math.min(n,Math.min(o[k]||0,n)+ +d.d))},
- qty(v,d){const o=scList(d.t||'item')[d.i];undo=null;o.q=Math.max(0,o.q+ +d.d);if(d.t==='eq')o.me=1},
+ qty(v,d){const o=scList(d.t||'item')[d.i],br=APP&&+d.d<0&&o.q>0&&d.t!=='eq'&&itemBrings(o).L.length&&!bringOut(ch(),o);undo=null;if(br)mark(`${o.n} used.`);o.q=Math.max(0,o.q+ +d.d);if(d.t==='eq')o.me=1;if(br)useBrings(v,o)},
  // From the row on Track, a cast that would end another spell opens the scroll first, so that the player sees which.
  sccast(v,d){const o=scList(d.t)[d.i],s=o&&spell(o.sc);if(!s||!o.q)return;const l=scLv(o,s);if(d.row&&(scEnds(s,l).length||reader1(s,l).over))return pass.scopen(v,d);
   mark(`${dn(s)} cast from the scroll.`);o.q--;o.me=1;undo.t+=o.q?` ${o.q} left.`:' That was the last one.';running(s,l,v.drop)},
