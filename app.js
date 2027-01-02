@@ -394,10 +394,11 @@ function spendOn(c,t,o){const n=o.n.replace(/, (cleric|paladin)$/,''),only=/, (c
  // A sheet may list one thing twice, as "Some Form" and "Assume Some Form".
  const L=[...R].filter(([a])=>![...R.keys()].some(b=>b!==a&&a.endsWith(b))).map(([,x])=>{
   // Other features that change this effect ("Whenever you use …") go with it, and so do the dice at this level and the save DC.
+  // The DC has no item bonus: these are not spells.
   const w=x.n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/'/g,"['’]"),with1=new RegExp(`\\b(?:when|whenever|against|each time)\\b[^.\\n]{0,60}\\b${w}\\b`,'i'),seen=new Set,
    add=x.n.length<5?[]:c.sh.feat.filter(f=>{const a=ltr(f.n);return!isHid('feat:'+idOf(f))&&a!==ltr(x.n)&&a!==ltr(n)&&!R.has(a)&&f.x&&with1.test(f.x)&&!seen.has(a)&&seen.add(a)}),T=x.x+add.map(f=>f.x).join(' '),me=[];
   if(n==='Channel Divinity'){const k=c.classes.find(k=>only?k.id===only:/^(?:cleric|paladin)$/.test(k.id)),st1=/\blevels (\d+ \(\d+d\d+\)[^.]*)/.exec(x.x),g=k&&st1&&[...st1[1].matchAll(/(\d+) \((\d+d\d+)\)/g)].filter(m=>+m[1]<=k.lv).pop(),d0=/\bRoll (\d+d\d+) and add your (\w+) modifier/.exec(x.x);
-   if(d0)me.push(`${g?g[2]:d0[1]} ${sg(abMod(c,d0[2]))}`);if(k&&/sav(?:e|ing throw)\b/i.test(T))me.push('save DC '+stat(k).dc);}
+   if(d0)me.push(`${g?g[2]:d0[1]} ${sg(abMod(c,d0[2]))}`);if(k&&/sav(?:e|ing throw)\b/i.test(T))me.push('save DC '+(8+profBonus(c)+abMod(c,castAs(k).ab)));}
   return{...x,add,me:me.length?'At your level: '+me.join(', '):''}});
  // Everything else that names it changes how it works, such as what happens while a Rage lasts.
  const had=new Set([...R.keys(),...[...R.keys()].map(k=>ltr(n)+k),...L.flatMap(x=>x.add.map(f=>ltr(f.n))),ltr(n),ltr(ALIAS[n])]),names=n==='Rage'?/\bRage\b|\byour rage\b|\braging\b/:new RegExp(`\\b${q}\\b`);
