@@ -262,4 +262,6 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 .big>b{flex:none}.land .big>b.n3{font-size:31px}.land .big .tmp{font-size:14px}
 .osg{display:flex;flex:none}.scr .osg button{width:44px;min-width:44px;min-height:44px;margin:0;padding:0;font-size:15px;font-weight:700}.scr .osg button:first-child{border-radius:6px 0 0 6px}.scr .osg button:last-child{border-radius:0 6px 6px 0;border-left:0}
 .tlr{display:flex;align-items:center;border-bottom:1px solid var(--line)}.scr .tl .tlr>button[data-bi]{flex:1;min-width:0;border-bottom:0}
+/* A number the app cannot fully account for: its own sign and color, at the other corner of a tab. */
+.gpm{font-style:normal;font-weight:700;color:#3fd8cf}.gpm::before{content:'≠'}nav .gpm{position:absolute;top:1px;left:1px;border-radius:50%;background:#17141d;font-size:13px;line-height:15px;text-align:center;width:15px;height:15px}.gpl{margin:0 0 8px;line-height:1.35}
 [hidden]{display:none!important}
