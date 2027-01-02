@@ -38,8 +38,8 @@ const armored=c=>c.sh.eq.some(o=>o.w&&isArmor(o));
 const robeOf=c=>armored(c)?undefined:c.sh.eq.filter(o=>o.w&&o.ac?.t==='base'&&!itemWhy(o)&&o.ac.v>10).sort((a,b)=>b.ac.v-a.ac.v)[0];
 // A class feature that gives an AC without armor (c.b.ud, set when levels are picked in the app): its name and what it adds to 10 + Dexterity.
 const bareAc=(c,ab)=>{const H=c.sh.eq.some(o=>o.w&&o.ac?.t==='shield');return(c.b?.ud||[]).filter(u=>!(u[2]&&H)).map(u=>[u[0],ab[u[1]]||0,u[1]]).filter(u=>u[1]>0).sort((a,b)=>b[1]-a[1])[0]};
-const SPELLFX={'Shield of Faith':()=>[['add',2,'ac']],Shield:()=>[['add',5,'ac']],Haste:()=>[['add',2,'ac'],['adv',0,'save:Dexterity']],Barkskin:()=>[['min',17,'ac']],'Mage Armor':c=>{if(shapeOf(c))return[['min',13+abMod(c,'Dexterity'),'ac']];const v=armored(c)?0:13-Math.max(robeOf(c)?.ac.v||10,10+(bareAc(c,abilNow(c))?.[1]||0));return v>0?[['add',v,'ac']]:[]}};
-const fxOf=c=>[...c.con,...c.tk.on].filter(x=>Object.hasOwn(SPELLFX,x.n)),fxMods=c=>fxOf(c).filter(x=>!x.off).flatMap(x=>SPELLFX[x.n](c).map(([op,v,k])=>({n:typeof nmOf==='function'?nmOf(x.n):x.n,op,v,to:[k],on:1})));
+const SPELLFX={Bless:()=>[['add',0,'save','1d4'],['add',0,'hit','1d4'],['add',0,'satk','1d4']],'Shield of Faith':()=>[['add',2,'ac']],Shield:()=>[['add',5,'ac']],Haste:()=>[['add',2,'ac'],['adv',0,'save:Dexterity']],Barkskin:()=>[['min',17,'ac']],'Mage Armor':c=>{if(shapeOf(c))return[['min',13+abMod(c,'Dexterity'),'ac']];const v=armored(c)?0:13-Math.max(robeOf(c)?.ac.v||10,10+(bareAc(c,abilNow(c))?.[1]||0));return v>0?[['add',v,'ac']]:[]}};
+const fxOf=c=>[...c.con,...c.tk.on].filter(x=>Object.hasOwn(SPELLFX,x.n)),fxMods=c=>fxOf(c).filter(x=>!x.off).flatMap(x=>SPELLFX[x.n](c).map(([op,v,k,d])=>({...(d?{d}:{}),n:typeof nmOf==='function'?nmOf(x.n):x.n,op,v,to:[k],on:1})));
 // A druid in a beast's shape (c.ws.on): the beast's Strength, Dexterity, Constitution, AC and speed take the place of their own, and gear gives nothing unless it still works in that shape.
 const BAB={Strength:'STR',Dexterity:'DEX',Constitution:'CON'},shapeOf=c=>c.ws?.on||null,merged=c=>!!shapeOf(c)&&!shapeOf(c).g,ownSelf=c=>shapeOf(c)?{...c,ws:null}:c;
 const shapeR=(()=>{let k,v;return o=>{if(k!==o.x||!v){k=o.x;v=palRead(o.x)}return v}})(),shapeAb=(c,a)=>{const o=shapeOf(c);return o&&BAB[a]?shapeR(o).ab[BAB[a]]:undefined},n1=t=>+(/[+−–-]?\s*\d+/.exec(String(t||''))||['0'])[0].replace(/\s/g,'').replace(/[−–]/,'-');
@@ -150,6 +150,10 @@ function baseStat(c,k){
 const hits=(m,k)=>m.to.includes(k)||k.startsWith('save:')&&m.to.includes('save')||/^(skill|pass):/.test(k)&&(m.to.includes('skill')||m.to.includes(profKey(k)))||k==='conc'&&(m.to.includes('save')||m.to.includes('save:Constitution'));
 // 1 for advantage, -1 for disadvantage. One of each cancels out, however many there are.
 const rollOf=(c,k)=>{const on=allMods(c).filter(m=>live(c,m)&&hits(m,k));return on.some(m=>m.op==='adv')-on.some(m=>m.op==='dis')};
+// Bonuses that are rolled, such as 1d8 to initiative. They are shown beside the number, never added up.
+const dieRe=/^([+\-−–]?)\s*(\d{0,2})\s*d\s*(4|6|8|10|12|20)$/i,readDie=t=>{const m=dieRe.exec(String(t||'').trim());return m&&(m[2]===''||+m[2]>0)?(/[-−–]/.test(m[1])?'-':'')+(+m[2]||1)+'d'+m[3]:''};
+const canDie=k=>k!=='conc'&&(k==='dmg'||rollKeys().includes(k)),dieSay=d=>d.startsWith('-')?'−'+d.slice(1):'+'+d;
+const diceOf=(c,k)=>canDie(k)?allMods(c).filter(m=>m.d&&m.op==='add'&&live(c,m)&&hits(m,k)).map(m=>dieSay(m.d)):[];
 // A bonus marked as already in the sheet's number is taken out of that number, so it is counted once and can be switched off.
 function stat5(c,k,base=baseStat(c,k)){
  for(const m of c.mods)if(m.inc&&k!=='att'&&!(shapeOf(c)&&/^(ac|speed)$/.test(k))&&m.op==='add'&&hits(m,k))base-=m.v;
@@ -162,6 +166,7 @@ function attackNow(c,a){
  const h=stat5(c,'hit',0).v,d=stat5(c,'dmg',0).v,x=/^\s*([+\-−])\s*(\d+)\s*$/.exec(a.hit||'');
  let hit=a.hit||'',dmg=a.dmg||'';if(x)hit=plus((x[1]==='+'?1:-1)*x[2]+h);
  if(d&&/\d/.test(dmg))dmg=dmg.replace(/^(\s*\d+d\d+)?\s*([+\-−]\s*\d+|\d+)?/,(all,dice,n)=>{const t=(n?parseInt(n.replace(/\s/g,'').replace('−','-')):0)+d;return dice?dice+(t?(t<0?'−':'+')+Math.abs(t):''):String(t)});
+ if(/\d/.test(dmg)){const D=diceOf(c,'dmg').join('');if(D)dmg=dmg.replace(/^\s*\d+(?:d\d+)?(?:\s*[+\-−]\s*\d+)?/,x=>x+D)}
  return{hit,dmg}}
 /* reading the exported PDF */
 const headings=t=>{const out=[];let cur=null;for(const L of String(t||'').split(/\r?\n/)){const h=/^\s*===\s*(.+?)\s*===\s*$/.exec(L);if(h)out.push(cur={h:h[1],l:[]});else if(cur)cur.l.push(L);else if(L.trim())out.push(cur={h:'',l:[L]})}return out};
@@ -206,4 +211,4 @@ function readSheetStats(fields,F,ch){
  for(const[k,v]of fields){const m=/^spellcastingclass(\d+)$/.exec(k);if(!m)continue;v.split('/').forEach((name,i)=>{const c=ch.classes.find(c=>name.toLowerCase().includes((c.src||c.id).toLowerCase()));if(!c||!castAs(c).ab)return;const col=k=>{const x=String(F[k+m[1]]??'').split('/');return x[i]??x[0]};
   const at=profBonus(ch)+(ch.abil[castAs(c).ab]||0),dc=signed(col('spellsavedc')),hit=signed(col('spellatkbonus'));
   if(dc&&Math.abs(dc-8-at)<=5&&dc!==8+at)s.val['sdc:'+c.id]=dc-8-at;if(hit!==undefined&&Math.abs(hit-at)<=5&&hit!==at)s.val['satk:'+c.id]=hit-at})}}
-if(typeof module!=='undefined')module.exports={acText,detectRoll,itemText,srdItem,findItems,pickedItem,setItems:x=>{ITEMS=x},rollOfText,readCharges,chargeText,abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
+if(typeof module!=='undefined')module.exports={readDie,diceOf,acText,detectRoll,itemText,srdItem,findItems,pickedItem,setItems:x=>{ITEMS=x},rollOfText,readCharges,chargeText,abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
