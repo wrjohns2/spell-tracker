@@ -26,7 +26,7 @@ function needsAttune(o){const n=o.n.toLowerCase().replace(/[’‘]/g,"'").repla
  if(/requires? attunement/i.test(x))return 1;if(ATTUNE.some(a=>n===a||a.length>9&&n.includes(a)))return 1;
  return NOATTUNE.includes(n)||/^(armor|shield|((half )?plate|splint|chain|scale|ring|studded leather|leather|padded|hide|breastplate)( mail| shirt| armor)*)$/.test(n)?0:undefined}
 // The bonus to AC an item's text gives its bearer all the time. One with a condition, or for others, is left to the player.
-const acText=x=>{let v=0;for(const s of String(x||'').replace(/<\/(?:p|h4|tr|li)>|<br>/g,'\n').replace(/<[^>]+>/g,' ').split(/(?<=[.!?])\s+|\n/)){
+const acText=x=>{let v=0;for(const s of String(x||'').replace(/<\/(?:p|h4|tr|li)>|<br>/g,'\n').replace(/<[^>]+>/g,' ').replace(/([^\n])\n(?!\n|[-•|])/g,'$1 ').split(/(?<=[.!?])\s+|\n/)){
  const m=/\b(?:gains?|have|has|grants?|gives?)\b[^.]{0,40}?\+([1-5]) bonus to (?:your )?(?:AC|Armor Class)\b/.exec(s)||v&&/\b(?:AC|Armor Class) increases to \+([1-5])/.exec(s);
  if(m&&!/\b(?:until|against|instead|reaction|creatures?|allies|riders?|sphere|if|unless|as long as|when|every|each|next|turns?|choose|chosen|charges?|offhand|boat|minutes?|hours?|for example)\b|\|/i.test(s))v=Math.max(v,+m[1])}return v};
 const isArmor=o=>/^(light|medium|heavy)$/.test(o.ac?.t);
