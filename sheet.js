@@ -86,7 +86,7 @@ function textGives(x){const R=[],put=o=>{if(!R.some(r=>JSON.stringify(r)===JSON.
   for(const c of s.matchAll(/\badvantage on (?:all )?saving throws (?:you make |made )?(?:against |to (?:avoid|resist)(?: or end)? )/gi)){let t=s.slice(c.index+c[0].length);if(/^(?:spells?|magic)\b/i.test(t)){if(!/^spells? (?:or effects )?that/i.test(t))put({d:'adv',to:['Spells'+(/^spells? and (?:other )?magical effects/i.test(t)?' and magical effects':'')]});continue}const[L,r]=fxList(t);if(L.length&&!/^ (?:caused|from|by|while)/i.test(r))put({d:'adv',to:L})}}
  return R}
 // The same as bonuses of the character, one list per item. One the player wrote for the item takes their place. fx is filled by learnFx.
-const fxMine=(c,id,k)=>c.mods.some(m=>(m.it===id||gearId({n:m.n})===id)&&(hits(m,k)||m.to.includes(k)||/^(?:save|skill)$/.test(k)&&m.to.some(t=>t.startsWith(k)))),itemMods=c=>c.sh.eq.flatMap(o=>(o.fx||[]).filter(f=>f.op&&!/^(?:sdc|satk|pb)$/.test(f.k)&&!fxMine(c,gearId(o),f.k)).map(f=>({n:o.n,op:f.op,v:fxV(c,f),to:[f.k],on:1,it:gearId(o)})));
+const fxMine=(c,id,k)=>c.mods.some(m=>(m.it===id||gearId({n:m.n})===id)&&(hits(m,k)||m.to.includes(k)||/^(?:save|skill)$/.test(k)&&m.to.some(t=>t.startsWith(k)))),itemMods=c=>c.sh.eq.flatMap(o=>(o.fx||[]).filter(f=>f.op&&!/^(?:sdc|satk|pb)$/.test(f.k)&&!fxMine(c,gearId(o),f.k)).map(f=>({n:o.n,op:f.op,v:fxV(c,f),to:[f.k],on:1,it:gearId(o),au:1})));
 // An increase stops at its maximum, and one for each level follows the level.
 const fxV=(c,f)=>f.lv?f.v*totalLevel(c):f.cap?Math.max(0,Math.min(f.v,f.cap-(baseScore(c,f.k.slice(5))-fxIn(c,f.k)))):f.v;
 // Items that raise the Proficiency Bonus, and those that raise the DC or attack of a class's spells: [name, amount, why not].
