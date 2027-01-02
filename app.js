@@ -2495,14 +2495,16 @@ if(APP){
  document.addEventListener('visibilitychange',()=>{if(st.awake&&document.visibilityState==='visible')awake()});if(st.awake)awake();
  navigator.storage?.persist?.().catch(()=>{});
  // Works offline. A new version waits until it is tapped, so it never changes in the middle of a game.
- // A new version is looked for on opening, on coming back to the app, every half hour, and from the menu.
+ // A new version is looked for on opening, on coming back to the app, every two minutes while it is open, and from the menu.
  if(document.body.dataset.v)navigator.serviceWorker?.register('sw.js').then(r=>{let last=0,tries=0,skipped=null;
   const ask=()=>{if(r.waiting&&navigator.serviceWorker.controller){
    // The bar is a row of its own above the page, so it covers nothing. Put away, it stays away until the app is opened again or a newer version comes; Home still offers the update.
    const first=!takeNew;takeNew=()=>{if(V.m.draft&&/^(edit|add)$/.test(V.m.tab))return say('Save or cancel first','<p>Something is still being edited. Save or cancel it, then update.</p>');let done;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!done){done=1;location.reload()}});r.waiting?.postMessage('go')};
    $('update').onclick=()=>takeNew();$('later').onclick=()=>{skipped=r.waiting;$('upbar').hidden=true};$('upbar').hidden=skipped===r.waiting;if(first&&/^(menu|set)$/.test(V.m.tab))draw('m')}},
    watch=()=>{const w=r.installing;w?.addEventListener('statechange',()=>{ask();if(w.state==='redundant'&&!r.waiting&&tries++<8)setTimeout(()=>r.update().catch(()=>{}),15e3)})},look=()=>{if(document.visibilityState==='visible'&&Date.now()-last>5000){last=Date.now();r.update().then(ask,()=>{})}};
-  ask();watch();r.addEventListener('updatefound',watch);for(const e of['visibilitychange','pageshow','focus','online'])(e==='visibilitychange'?document:window).addEventListener(e,look);setInterval(look,18e5);
+  ask();watch();r.addEventListener('updatefound',watch);for(const e of['visibilitychange','pageshow','focus','online'])(e==='visibilitychange'?document:window).addEventListener(e,look);setInterval(look,12e4);
+  // Some browsers do not tell a page that stays open that a version has finished loading, so it is also looked at directly.
+  setInterval(()=>{if(r.waiting&&document.visibilityState==='visible')ask()},4e3);
   checkNew=async()=>{try{await r.update();const w=r.installing;if(w)await new Promise(f=>{const t=setTimeout(f,3e4);w.addEventListener('statechange',()=>{if(w.state!=='installing'){clearTimeout(t);f()}})});ask();
    return r.waiting?'A new version is ready.':w?'The new version did not finish loading. Try again on a better connection.':'You have the newest version.'}catch{return'Could not check. Try again when you are online.'}}}).catch(()=>{});
 }
