@@ -94,6 +94,8 @@ const hasFeat=(ch,id)=>(ch.feats||[]).some(f=>!f.own&&f.id===id&&FEATS[id].need(
 // An item whose spells share its charges. A counter on Track holds them: sp lists [spell, least charges, most, fixed level], g the spell source.
 const charged=(ch,c,s)=>{const o=(ch.tk?.own||[]).find(o=>o.g&&o.sp&&'gear:'+o.g===c.id),e=o&&o.sp.find(e=>e[0]===s.n);return e?{o,e}:null};
 const chargesOf=(ch,o)=>Math.max(o.bl?1:0,(o.f?usesOf(o.f,ch):null)??o.max),chargesLeft=(ch,o)=>Math.max(0,chargesOf(ch,o)-(o.used||0));
+// A counter with ea has things that each work once: ea lists the ones used, and counts only while used is above 0.
+const eaUsed=(o,n)=>!!o.ea&&o.used>0&&o.ea.includes(n);
 const chargeLv=(e,s,k)=>e[3]||Math.min(9,s.l+k-e[1]);
 // The player's own number of uses, set on Track, wins.
 function freeCasts(ch,c,s){
@@ -111,7 +113,7 @@ function castOptions(ch,c,s){
  if(!s.l)return[];
  if(c.id==='warlock'&&s.l>5)return[{src:'arc',lv:s.l,left:ch.arcUsed[s.l]?0:1,max:1}];
  const o=[],p=pact(ch),sl=spellSlots(ch),fr=freeCasts(ch,c,s),q=charged(ch,c,s);
- if(q)for(let k=q.e[1];k<=q.e[2];k++)o.push({src:'chg',lv:chargeLv(q.e,s,k),cost:k,left:k?Math.floor(chargesLeft(ch,q.o)/k):1,max:1});
+ if(q)for(let k=q.e[1];k<=q.e[2];k++)o.push({src:'chg',lv:chargeLv(q.e,s,k),cost:k,left:q.o.ea?+!eaUsed(q.o,s.n):k?Math.floor(chargesLeft(ch,q.o)/k):1,max:1,...(q.o.ea?{ea:1}:{})});
  if(c.will&&!fr)o.push({src:'free',lv:s.l,left:1,max:1,will:1});
  if(fr)o.push({src:'free',lv:s.l,left:Math.max(0,fr-(ch.freeUsed?.[freeKey(c,s)]||0)),max:fr});
  if(c.gear)return o;
