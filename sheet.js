@@ -85,6 +85,31 @@ function textGives(x){const R=[],put=o=>{if(!R.some(r=>JSON.stringify(r)===JSON.
    const[L,t]=fxList(s.slice(c.index+c[0].length));if(!L.length||/\binside\b/i.test(pre)||/^ (?:dealt|caused|dealt|from (?!nonmagical)|of your choice)/i.test(t))continue;const nm=/^ (?:from|dealt by) nonmagical/i.test(t);put({d:/^r/i.test(c[1])?'res':/^i/i.test(c[1])?'imm':'vul',to:L.map(w=>w+(nm?' (nonmagical)':''))})}
   for(const c of s.matchAll(/\badvantage on (?:all )?saving throws (?:you make |made )?(?:against |to (?:avoid|resist)(?: or end)? )/gi)){let t=s.slice(c.index+c[0].length);if(/^(?:spells?|magic)\b/i.test(t)){if(!/^spells? (?:or effects )?that/i.test(t))put({d:'adv',to:['Spells'+(/^spells? and (?:other )?magical effects/i.test(t)?' and magical effects':'')]});continue}const[L,r]=fxList(t);if(L.length&&!/^ (?:caused|from|by|while)/i.test(r))put({d:'adv',to:L})}}
  return R}
+// The same for a feature of a class, subclass or species, which its owner has all the time. What only counts in a form, while raging or for some minutes is left out; what depends on armor says so (wr).
+// Each entry: op, k, v (or am, the ability or 'pb' it follows, at least mn), or d and to for a defense, and wr.
+const ACTON=/\b(?:for|lasts?|lasting) (?:the next )?(?:1|10|one|ten|\d+) (?:minutes?|hours?|rounds?|days?)\b|\bfor the duration\b|\bwhile (?:in (?:this|your|the|a) |you(?:'re| are) in |using your |under the effects? |you are using |you maintain |transformed|raging|you(?:'re| are) raging|(?:the|your)\b[^.,]*\b(?:is|are) (?:present|active|awakened|summoned)|active)|\byou can (?:adopt|assume|transform)\b|\bwhen you (?:activate|enter) your\b|\bhas the following features\b|\b(?:are|is) based on\b|\bassociated with that\b|\bthe bearer\b|\bchosen from the following\b|\bone of the (?:following )?(?:options|benefits|features|feature options|enhancements)\b|\buntil (?:the (?:end|start)|you )/i,
+ WORN=[['nh',/,? ?while you (?:aren't|are not|aren't) wearing heavy armor/i],['ns',/,? ?while you (?:aren't|are not) wearing (?:any )?armor or (?:wielding|carrying|using) a shield/i],['na',/,? ?(?:while|when) you (?:aren't|are not) wearing (?:any )?armor/i],['h',/(?:while|when) (?:you(?:'re| are) )?wearing heavy armor,? ?/i],['a',/(?:while|when) you(?:'re| are) wearing (?:light, medium, or heavy |any )?armor,? ?/i]],
+ CHK=(a,t)=>t?t.split(/,| and | or /).map(x=>x.trim()).filter(Boolean).map(x=>'skill:'+x):Object.keys(SKILL).filter(n=>SKILL[n]===a).map(n=>'skill:'+n);
+const clsMemo=new Map();function classFx(x){x=String(x||'');if(clsMemo.has(x))return clsMemo.get(x);if(clsMemo.size>600)clsMemo.clear();
+ const R=[],put=o=>{if(!R.some(r=>JSON.stringify(r)===JSON.stringify(o)))R.push(o)},A=`(${FXAB})`,mod=new RegExp(`\\b(?:gains?|have|give yourself|gives you)\\b[^.]*?\\ba bonus (?:to (.*?) )?equal to your (?:${A} modifier|(proficiency bonus))(?: \\((?:with a )?minimum(?: bonus)? of \\+?(\\d)[^)]*\\))?`,'i'),add=new RegExp(`\\b(?:you can )?add your ${A} modifier to your (${A} saving throws|saving throws|initiative(?: rolls?)?)`,'i');
+ for(const p of x.replace(/<\/(?:p|li|h4|tr)>|<br>/g,'\n').replace(/<[^>]+>/g,'').replace(/[*_]/g,'').replace(/[’‘]/g,"'").split(/\n+/)){if(/\|/.test(p))continue;const own=/^(?:[-•]\s*)?(?:[A-Z][\w'’-]*(?: (?:of|the|and|in|to|[A-Z][\w'’-]*))*)\. /.test(p)||/^[-•]/.test(p);let stop=0;
+  for(let s of p.split(/(?<=[.!?;])\s+/)){s=s.replace(/,? ?while (?:in|within) your Aura of Protection/i,'').replace(/^(.*?)\byou and your allies (?:in the aura )?/i,'$1you ').replace(/\byou all gain/i,'you gain').replace(/^while (?:the|your) \w+ is on your person, /i,'').replace(/,? unless you (?:have the Incapacitated condition|are incapacitated)/i,'');if(ACTON.test(s)){stop=own?1:2;break}
+   if(/^if you already\b|\breactions?\b|\b(?:bonus|magic) action\b|\bexpend\b|\bagainst that\b|\b(?:while|when|if) (?:you(?:'re| are) )?(?:holding|wielding)\b|\bbloodied\b|\bchecks? (?:you make|made) to\b/i.test(s))continue;
+   let wr='';for(const[k,q]of WORN)if(q.test(s)){wr=k;s=s.replace(q,'');break}const W=wr?{wr}:{};let m;
+   if(m=mod.exec(s)){const am=m[2]?fxWord(m[2]):'pb',to=m[1]||'',v={op:'add',v:0,am,...(m[4]?{mn:+m[4]}:{}),...W},c=new RegExp(`\\bmake an? ${A}(?: \\(([^)]*)\\))? check`,'i').exec(s),t=new RegExp(`^${A} saving throws`,'i').exec(to),q=new RegExp(`${A}(?: \\(([^)]*)\\))? checks`,'i').exec(to);
+    const K=/^saving throws/i.test(to)?['save']:t?['save:'+fxWord(t[1])]:/initiative/i.test(to)||/\broll initiative/i.test(s)&&/^(?:the roll|it)?$/i.test(to)?['init']:q?CHK(fxWord(q[1]),q[2]):c&&/^(?:the|that) (?:check|roll)$/i.test(to)?CHK(fxWord(c[1]),c[2]):[];if(K.length)put({...v,k:K})}
+   else if(m=add.exec(s))put({op:'add',v:0,am:fxWord(m[1]),k:[/^initiative/i.test(m[2])?'init':m[3]?'save:'+fxWord(m[3]):'save'],...W});
+   else if(m=/\b(?:gain|have) a \+(\d) bonus to (?:your )?(?:AC|armor class)\b/i.exec(s))put({op:'add',v:+m[1],k:['ac'],...W});
+   else if(m=/\battune to (?:up to )?(four|five|six) magic items/i.exec(s))put({op:'add',v:{four:1,five:2,six:3}[m[1].toLowerCase()],k:['att']});
+   else if(m=/\bhit point maximum increases by (?:an amount equal to )?twice your (character )?level/i.exec(s))put({hp:2});
+   else if(/\byour hit point maximum increases by 1,? and it increases by 1 (?:again )?(?:every time|whenever) you gain a level/i.test(s))put({hp:1});
+   else if(m=new RegExp(`\\byour base (?:armor class|AC) equals 10 plus your Dexterity and ${A} modifiers`,'i').exec(s))put({ud:fxWord(m[1])});
+   else if(/\bproficien/i.test(s)&&/\b(?:gain|grant|have)\b/i.test(s)&&(m=/\bproficiency in (all|[\w, ]*?) saving throws/i.exec(s)))for(const a of/all/i.test(m[1])?ABIL:ABIL.filter(a=>new RegExp('\\b'+a+'\\b','i').test(m[1])))put({sv:a});
+   else for(const f of textFx(s)){if(f.d)put({d:f.d,to:f.to,...W});else if(f.op!=='min'&&!/^(?:abil:|sdc|satk|pb|hp)/.test(f.k))put({op:f.op,v:f.v,k:[f.k],...W})}}
+  if(stop===2)break}
+ clsMemo.set(x,R);return R}
+// Whether the armor worn fits what a feature asks for: '' when it does.
+const wornWhy=(c,w)=>{if(!w)return'';const A=c.sh.eq.some(o=>o.w&&isArmor(o)),H=c.sh.eq.some(o=>o.w&&isArmor(o)&&o.ac.t==='heavy'),S=c.sh.eq.some(o=>o.w&&o.ac?.t==='shield');return w==='nh'?H?'not in heavy armor':'':w==='h'?H?'':'only in heavy armor':w==='a'?A?'':'only in armor':A?'not in armor':w==='ns'&&S?'not with a shield':''};
 // The same as bonuses of the character, one list per item. One the player wrote for the item takes their place. fx is filled by learnFx.
 const fxMine=(c,id,k)=>c.mods.some(m=>(m.it===id||gearId({n:m.n})===id)&&(hits(m,k)||m.to.includes(k)||/^(?:save|skill)$/.test(k)&&m.to.some(t=>t.startsWith(k)))),itemMods=c=>c.sh.eq.flatMap(o=>(o.fx||[]).filter(f=>f.op&&!/^(?:sdc|satk|pb)$/.test(f.k)&&!fxMine(c,gearId(o),f.k)).map(f=>({n:o.n,op:f.op,v:fxV(c,f),to:[f.k],on:1,it:gearId(o),au:1})));
 // An increase stops at its maximum, and one for each level follows the level.
@@ -100,7 +125,7 @@ const loudArmor=(o,x='',m='')=>isArmor(o)&&!/mithral/i.test(o.n)&&!/stealth[^.]*
 const fxIn=(c,k)=>c.sh.val[k]===undefined&&!/^(?:abil:|hp$)/.test(k)?0:Object.entries(c.sh.fi||{}).reduce((t,[id,o])=>t+(o[k]&&!fxMine(c,id,k)?o[k]:0),0);
 const allMods=(c,k='')=>k.startsWith('abil:')?[...c.mods,...itemMods(c)]:[...c.mods,...itemMods(c),...fxMods(c),...shapeMods(c)];
 const itemWhy=o=>!o?'not in your gear':!o.w?'not equipped':o.ra===1&&!o.at?'not attuned':'';
-const why=(c,m)=>!m.on?'off':m.it?itemWhy(itemBy(c,m.it))||(merged(c)?'not in this shape':''):'';
+const why=(c,m)=>!m.on?'off':m.wr&&wornWhy(c,m.wr)?wornWhy(c,m.wr):m.it?itemWhy(itemBy(c,m.it))||(merged(c)?'not in this shape':''):'';
 const live=(c,m)=>!why(c,m);
 // AC from what is worn, line by line. Without armor it is 10 + Dexterity.
 function gearAc(c,ab=abilNow(c)){const W=c.sh.eq.filter(o=>o.w&&o.ac),top=L=>L.sort((a,b)=>b.ac.v-a.ac.v)[0],dex=ab.Dexterity||0,A=top(W.filter(isArmor)),H=top(W.filter(o=>o.ac.t==='shield')),L=[];

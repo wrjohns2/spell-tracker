@@ -76,6 +76,9 @@ const FEATS={
  'Blessed Warrior':{req:'Paladin 2',need:has('paladin',2),ab:'Charisma',groups:[{lv:[0],n:2,ok:inList('cleric')}]},
  'Druidic Warrior':{req:'Ranger 2',need:has('ranger',2),ab:'Wisdom',groups:[{lv:[0],n:2,ok:inList('druid')}]},
  'Pact of the Tome':{req:'Warlock',need:has('warlock',1),ab:'Charisma',groups:[{lv:[0],n:3,ok:()=>true},{lv:[1],n:2,ok:s=>!!s.rit}]},
+ 'Magical Discoveries':{req:'College of Lore 6',need:ch=>ch.classes.some(c=>c.id==='bard'&&c.lv>=6),ab:'Charisma',groups:[{lv:[0,1,2,3,4,5,6,7,8,9],n:2,ok:s=>['cleric','druid','wizard'].some(l=>inList(l)(s)),top:'bard'}]},
+ 'Spell Mastery':{req:'Wizard 18',need:has('wizard',18),ab:'Intelligence',will:1,groups:[{lv:[1],n:1,ok:s=>inList('wizard')(s)&&/^Action/i.test(s.t)},{lv:[2],n:1,ok:s=>inList('wizard')(s)&&/^Action/i.test(s.t)}],note:'Cast at will at their lowest level.'},
+ 'Signature Spells':{req:'Wizard 20',need:has('wizard',20),ab:'Intelligence',back:'short',groups:[{lv:[3],n:2,ok:inList('wizard'),free:1}],note:'Each once without a slot, back on a short or long rest.'},
  'Other feat or trait':{need:()=>true,groups:[{lv:[0,1,2,3,4,5,6,7,8,9],n:9,ok:()=>true,free:1}],note:'For anything not listed. Each leveled spell gets one use a day without a slot.'}};
 // A feat or species the player added carries what its text gives: own, fx [[spell, character level, uses a day]], any when there are spells to choose.
 const featDef=(f,t=20)=>f.own?{need:()=>true,own:1,fixed:Object.fromEntries((f.fx||[]).filter(e=>t>=e[1]).map(e=>[e[0],e[2]])),...(f.any?FEATS_ANY:{}),note:f.any?'Pick its spells on Prepare. Each leveled spell gets one use a day without a slot.':''}:FEATS[f.id];
@@ -85,7 +88,7 @@ function extraSources(ch){
  if(S&&(S.all||S.lins)){const fixed={};
   for(const T of[S.all||{},S.lins?.[sp.lin]||{}])for(const l in T)if(t>=l)for(const n of T[l])fixed[n]=n==='Speak with Animals'?pb:1;
   out.push({id:'species',ex:1,name:S.lins?sp.lin.includes(sp.id)?sp.lin:sp.lin+(sp.id==='Elf'?'':' '+sp.id):sp.id,ab:S.ab||sp.ab,fixed,groups:sp.lin==='High Elf'?[{lv:[0],n:1,ok:inList('wizard')}]:[]})}
- for(const f of ch.feats||[]){const F=featDef(f,t);if(F&&!F.none&&F.need(ch))out.push({id:'feat:'+f.id,ex:1,...(f.own&&f.will?{will:1}:{}),name:f.id,ab:F.ab||f.ab,fixed:F.fixed||{},groups:(F.groups||[]).map(g=>({...g,n:g.n==='pb'?pb:g.n}))})}
+ for(const f of ch.feats||[]){const F=featDef(f,t);if(F&&!F.none&&F.need(ch))out.push({id:'feat:'+f.id,ex:1,...(f.own&&f.will||F.will?{will:1}:{}),name:f.id,ab:F.ab||f.ab,fixed:F.fixed||{},groups:(F.groups||[]).map(g=>({...g,n:g.n==='pb'?pb:g.n}))})}
  // Magic items that hold spells: the player keeps the ones the item really has, and each is cast from the item once a day.
  for(const g of ch.gear||[])out.push({id:'gear:'+g.k,ex:1,gear:g.slots?0:1,own:1,...(g.will?{will:1}:{}),name:g.n,ab:g.ab,...(g.dc?{dc:g.dc}:{}),fixed:{},groups:[{lv:[0,1,2,3,4,5,6,7,8,9],n:g.spells.length,ok:s=>g.spells.includes(s.n),free:g.will?0:g.uses}]});
  return out}
@@ -104,10 +107,11 @@ function freeCasts(ch,c,s){
  const l=c.lv;
  if(c.id==='paladin')return(s.n==='Divine Smite'&&l>=2)||(s.n==='Find Steed'&&l>=5)?1:0;
  if(c.id==='ranger'&&s.n==="Hunter's Mark")return l>=17?6:l>=13?5:l>=9?4:l>=5?3:2;
+ if(c.id==='sorcerer'&&s.n==='Summon Dragon'&&l>=18&&/^Draconic/.test(c.sub||c.subn||''))return 1;
  return c.id==='warlock'&&s.n==='Contact Other Plane'&&l>=9?1:0}
 const freeKey=(c,s)=>c.id+'|'+s.n;
 // When a spell's own uses come back: set for that spell, or for the item it is from, or on a long rest.
-const freeBack=(ch,key)=>ch.lim?.[key]?.back??(ch.gear||[]).find(g=>key.startsWith('gear:'+g.k+'|'))?.back??'long';
+const freeBack=(ch,key)=>ch.lim?.[key]?.back??(ch.gear||[]).find(g=>key.startsWith('gear:'+g.k+'|'))?.back??(key.startsWith('feat:')&&FEATS[key.slice(5).split('|')[0]]?.back)??'long';
 // Ways to cast: every slot of the spell's level or higher. An arcanum only casts at its own level.
 function castOptions(ch,c,s){
  if(!s.l)return[];
@@ -140,16 +144,16 @@ const hitDice=ch=>ch.classes.map(c=>({id:c.id,die:dieOf(c),n:c.lv}));
 const guessHp=(ch,con=2)=>ch.classes.reduce((t,c,i)=>{const d=dieOf(c);return t+c.lv*(d/2+1+con)+(i?0:d/2-1)},0);
 const at=(l,o)=>{let v=0;for(const k in o)if(l>=k)v=o[k];return v};
 const USES={
- barbarian:l=>[['Rage',at(l,{1:2,3:3,6:4,12:5,17:6}),1],['Persistent Rage',at(l,{15:1}),0]],
+ barbarian:(l,m,s)=>[['Rage',at(l,{1:2,3:3,6:4,12:5,17:6}),1],['Persistent Rage',at(l,{15:1}),0],['Intimidating Presence',s==='Path of the Berserker'&&l>=14?1:0,0]],
  bard:(l,m)=>[['Bardic Inspiration',Math.max(1,m.Charisma),l>=5?'all':0]],
  cleric:l=>[['Channel Divinity',at(l,{2:2,6:3,18:4}),1],['Divine Intervention',at(l,{10:1}),0]],
- druid:l=>[['Wild Shape',at(l,{2:2,6:3,17:4}),1]],
+ druid:(l,m,s)=>[['Wild Shape',at(l,{2:2,6:3,17:4}),1],['Wild Resurgence',at(l,{5:1}),0],['Natural Recovery, free spell',/^Land/.test(s)&&l>=6?1:0,0],['Natural Recovery, spell slots',/^Land/.test(s)&&l>=6?1:0,0],['Nature Magician',at(l,{20:1}),0]],
  fighter:l=>[['Second Wind',at(l,{1:2,4:3,10:4}),1],['Action Surge',at(l,{2:1,17:2}),'all'],['Indomitable',at(l,{9:1,13:2,17:3}),0]],
- monk:l=>[['Focus Points',l>1?l:0,'all'],['Uncanny Metabolism',at(l,{2:1}),0]],
+ monk:(l,m,s)=>[['Focus Points',l>1?l:0,'all'],['Uncanny Metabolism',at(l,{2:1}),0],['Wholeness of Body',s==='Warrior of the Open Hand'&&l>=6?Math.max(1,m.Wisdom):0,0]],
  paladin:(l,m,s)=>[['Lay On Hands',5*l,0],['Channel Divinity',at(l,{3:2,11:3}),1],['Holy Nimbus',s==='Oath of Devotion'&&l>=20?1:0,0]],
  ranger:(l,m)=>[['Tireless',l>=10?Math.max(1,m.Wisdom):0,0],["Nature's Veil",l>=14?Math.max(1,m.Wisdom):0,0]],
  rogue:l=>[['Stroke of Luck',at(l,{20:1}),'all']],
- sorcerer:l=>[['Sorcery Points',l>1?l:0,0],['Innate Sorcery',2,0],['Sorcerous Restoration',at(l,{5:1}),0]],
+ sorcerer:(l,m,s)=>[['Sorcery Points',l>1?l:0,0],['Innate Sorcery',2,0],['Sorcerous Restoration',at(l,{5:1}),0],['Dragon Wings',/^Draconic/.test(s)&&l>=14?1:0,0]],
  warlock:(l,m,s)=>[['Magical Cunning',at(l,{2:1}),0],["Dark One's Own Luck",s==='Fiend'&&l>=6?Math.max(1,m.Charisma):0,0],['Hurl Through Hell',s==='Fiend'&&l>=14?1:0,0]],
  wizard:l=>[['Arcane Recovery',1,0]]};
 const TRAITS={Dragonborn:[['Breath Weapon','pb',0]],Dwarf:[['Stonecunning','pb',0]],Goliath:[['Giant Ancestry','pb',0]],Orc:[['Adrenaline Rush','pb','all'],['Relentless Endurance',1,0]],Aasimar:[['Healing Hands',1,0]]};
@@ -157,7 +161,7 @@ function features(ch){
  const out=[],add=(n,max,back)=>{if(!max)return;const o=out.find(x=>x.n===n);if(o)o.max=Math.max(o.max,max);else out.push({n,max,back})};
  // "This class's Channel Divinity": a cleric and paladin keeps two separate pools.
  const two=['cleric','paladin'].every(id=>ch.classes.some(c=>c.id===id));
- for(const c of ch.classes)for(const[n,m,b]of USES[c.id]?.(c.lv,typeof abilNow==='function'&&ch.sh?abilNow(ch):ch.abil,c.sub)||[])add(two&&n==='Channel Divinity'?`${n}, ${c.id}`:n,m,b);
+ for(const c of ch.classes)for(const[n,m,b]of USES[c.id]?.(c.lv,typeof abilNow==='function'&&ch.sh?abilNow(ch):ch.abil,c.sub||c.subn||'')||[])add(two&&n==='Channel Divinity'?`${n}, ${c.id}`:n,m,b);
  for(const[n,m,b]of TRAITS[ch.species?.id]||[])add(n,m==='pb'?profBonus(ch):m,b);
  return out}
 // Damage comes off temporary hit points first. Returns the save needed to keep concentrating.
