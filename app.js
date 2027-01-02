@@ -384,21 +384,25 @@ function descOf(c,t,o){const n=o.n.replace(/, (cleric|paladin)$/,''),a=ltr(n),b=
  const hit=long(F.filter(x=>x.n===a||b&&x.n===b))||a.length>5&&long(F.filter(x=>x.n.startsWith(a)))||t==='own'&&a.length>7&&F.filter(x=>ltr(x.f.x).includes(a)).sort((x,y)=>x.f.x.length-y.f.x.length)[0];
  return hit?{n:hit.f.n,x:hit.f.x,i:hit.i}:null}
 // What a resource can be spent on: the effects its own free-rules text describes, and every feature of the sheet that is named after it ("Channel Divinity: …") or says you spend it.
-function spendOn(c,t,o){const n=o.n.replace(/, (cleric|paladin)$/,''),only=/, (cleric|paladin)$/.exec(o.n)?.[1];if(n.length<4)return[];
+function spendOn(c,t,o){const n=o.n.replace(/, (cleric|paladin)$/,''),only=/, (cleric|paladin)$/.exec(o.n)?.[1];if(n.length<4)return Object.assign([],{more:[]});
  const R=new Map,put=(k,x,i)=>{k=k.trim();const a=ltr(k),y=R.get(a);if(!a||a===ltr(n))return;if(!y||x.length>y.x.length&&i!==undefined)R.set(a,{n:k,x,i})},
-  q=n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/s$/,'s?'),says=new RegExp(`(?<!\\b(?:when|whenever|after|once|if) you )\\b(?:(?:expend|spend)(?:ing)?\\b[^.\\n]{0,45}\\b${q}\\b|(?:use|using) (?:your|this class's|(?:a|one) use of your) ${q} to\\b)`,'i');
+  q=n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/s$/,'s?').replace(/\bDice$/,'(?:Dice|Die)').replace(/^Focus (?=Points)/,'(?:Focus|[Kk]i) ').replace(/^(\(\?:Focus\|\[Kk\]i\) )Points/,'$1[Pp]oints'),says=new RegExp(`(?<!\\b(?:when|whenever|after|once) you |without )\\b(?:(?:expend|spend)(?:ing)?\\b[^.\\n]{0,45}\\b${q}\\b|(?:use|using) (?:your|this class's|(?:a|one) use of your) ${q} to\\b)`,'i');
  if(t==='use')for(const k of c.classes)if(!only||k.id===only)for(const f of CL[k.id]?.f||[])if(f[0]<=k.lv&&(f[1]===n||f[1]===ALIAS[n])){let cur=null;const P=[];
   for(const p of f[2].split('\n\n')){const m=/^([A-Z][A-Za-z'’ -]{2,40})\. (?=\S)/.exec(p);if(m)P.push(cur=[m[1],p.slice(m[0].length)]);else if(cur)cur[1]+='\n\n'+p}
   for(const[a,x]of P)if(n==='Channel Divinity'||says.test(x))put(a,x)}
  c.sh.feat.forEach((f,i)=>{if(isHid('feat:'+idOf(f)))return;if(only&&new RegExp(only==='cleric'?'paladin':'cleric','i').test(f.g||''))return;const x=String(f.x||'').replace(/’/g,"'"),m=f.n.toLowerCase().startsWith(n.toLowerCase()+':')?f.n.slice(n.length+1):'';if(m)put(m,f.x||'',i);else if(ltr(f.n)!==ltr(n)&&ltr(f.n)!==ltr(ALIAS[n])&&says.test(x))put(f.n,f.x,i)});
  // A sheet may list one thing twice, as "Some Form" and "Assume Some Form".
- return[...R].filter(([a])=>![...R.keys()].some(b=>b!==a&&a.endsWith(b))).map(([,x])=>{
+ const L=[...R].filter(([a])=>![...R.keys()].some(b=>b!==a&&a.endsWith(b))).map(([,x])=>{
   // Other features that change this effect ("Whenever you use …") go with it, and so do the dice at this level and the save DC.
   const w=x.n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/'/g,"['’]"),with1=new RegExp(`\\b(?:when|whenever|against|each time)\\b[^.\\n]{0,60}\\b${w}\\b`,'i'),seen=new Set,
    add=x.n.length<5?[]:c.sh.feat.filter(f=>{const a=ltr(f.n);return!isHid('feat:'+idOf(f))&&a!==ltr(x.n)&&a!==ltr(n)&&!R.has(a)&&f.x&&with1.test(f.x)&&!seen.has(a)&&seen.add(a)}),T=x.x+add.map(f=>f.x).join(' '),me=[];
   if(n==='Channel Divinity'){const k=c.classes.find(k=>only?k.id===only:/^(?:cleric|paladin)$/.test(k.id)),st1=/\blevels (\d+ \(\d+d\d+\)[^.]*)/.exec(x.x),g=k&&st1&&[...st1[1].matchAll(/(\d+) \((\d+d\d+)\)/g)].filter(m=>+m[1]<=k.lv).pop(),d0=/\bRoll (\d+d\d+) and add your (\w+) modifier/.exec(x.x);
    if(d0)me.push(`${g?g[2]:d0[1]} ${sg(abMod(c,d0[2]))}`);if(k&&/sav(?:e|ing throw)\b/i.test(T))me.push('save DC '+stat(k).dc);}
-  return{...x,add,me:me.length?'At your level: '+me.join(', '):''}})}
+  return{...x,add,me:me.length?'At your level: '+me.join(', '):''}});
+ // Everything else that names it changes how it works, such as what happens while a Rage lasts.
+ const had=new Set([...R.keys(),...[...R.keys()].map(k=>ltr(n)+k),...L.flatMap(x=>x.add.map(f=>ltr(f.n))),ltr(n),ltr(ALIAS[n])]),names=n==='Rage'?/\bRage\b|\byour rage\b|\braging\b/:new RegExp(`\\b${q}\\b`);
+ L.more=c.sh.feat.filter(f=>{const a=ltr(f.n);return f.x&&!isHid('feat:'+idOf(f))&&!had.has(a)&&!(only&&new RegExp(only==='cleric'?'paladin':'cleric','i').test(f.g||''))&&names.test(f.x)&&had.add(a)});
+ return L}
 // Recorded results. Settings the player made win over what the feature's text says. v: the results, s: which of them are spent.
 const rlKey=(t,o)=>t==='own'?'own:'+idOf(o):'use:'+o.key,usedOf=(c,t,o)=>(t==='own'?o.used:c.tk.use[o.key])||0,maxOf=(c,t,o)=>t==='own'?ownMax(c,o):o.max;
 function rlOf(c,t,o){const e=c.tk.rl[rlKey(t,o)];if(e?.off)return null;const R=e&&(e.d||e.c)?e:detectRoll(descOf(c,t,o)?.x);
@@ -437,7 +441,7 @@ function vRes(v){const c=ch(),{t,k}=v.rs,o=resOf(c,v.rs),at=`data-t="${t}" data-
  return`<h2>${esc(o.n)}</h2>${useRow(v,c,t,o,backOf(o),k).replace(`<b>${esc(o.n)}</b>`,'<b>Uses</b>')}${t==='own'&&!rlOf(c,t,o)?vDawn(c,o,k):''}
  ${R&&!R.one?R.v.slice(0,maxOf(c,t,o)).map((x,i)=>x==null?'':`<div class="act"><button data-a="rlask" data-k="${esc(K)}" data-i="${i}">Change the ${esc(x)}</button></div>`).join(''):''}
  ${D?`${ltr(D.n)===ltr(o.n)?'':`<h3>${esc(D.n)}</h3>`}${textOf(D.x,R)}`:free||'<p style="padding-top:8px">Your sheet has no text for this.</p>'}
- ${(L=>L.length?`<h3>What it can be spent on</h3>${L.map(x=>fold(x.n,x.x,x.me).replace(/<\/details>$/,()=>x.add.map(f=>`<h4>${esc(f.n)}</h4>${preT(f.x)}`).join('')+'</details>')).join('')}`:'')(spendOn(c,t,o))}
+ ${(L=>(L.length?`<h3>What it can be spent on</h3>${L.map(x=>fold(x.n,x.x,x.me).replace(/<\/details>$/,()=>x.add.map(f=>`<h4>${esc(f.n)}</h4>${preT(f.x)}`).join('')+'</details>')).join('')}`:'')+(L.more.length?`<h3>What else affects it</h3>${L.more.map(f=>fold(f.n,f.x)).join('')}`:''))(spendOn(c,t,o))}
  ${ed('Edit this resource')}${D?`<div class="act"><button data-a="fedit" data-i="${D.i}">Edit the description</button></div>`:free?'':`<div class="act"><button data-a="fnew" data-n="${esc(o.n)}">Write a description</button></div>`}`}
 const rlSegs=d=>'<div class="cap">Records what you roll</div>'+segs('rl',[['','No'],['d','A number'],['c','A choice']],d)+(d.rl==='d'?'<div class="cap">Die</div>'+segs('rd',[4,6,8,10,12,20].map(x=>[x,'d'+x]),d):'')+(d.rl==='c'?field(d,'rn','Choices, with commas between them','placeholder="Weal, Woe"'):'')+(d.rl?'<div class="cap">Results</div>'+segs('ro',[['0','One for each use'],['1','One for all uses']],d)+'<p><small>They show as ?? until you record them, and are cleared when the uses come back.</small></p>':'');
 const rlDraft=(c,t,o)=>{const R=o&&rlOf(c,t,o);return{rl:R?R.c?'c':'d':'',rd:R?.d||20,rn:(R?.c||[]).join(', '),ro:R?.one?'1':'0'}};
