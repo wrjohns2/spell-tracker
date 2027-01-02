@@ -1,5 +1,6 @@
 // What changed in each version, newest first: [number, time, title, changes]. Written by gen_notes.py.
-const NOTES=[[161,1798897989,"SRD as the source",["Lists that name the source book now say SRD for entries from the free rules."]],
+const NOTES=[[162,1798898232,"Rarity colors on Track",["Consumables on Track have the color of their rarity, as on Gear. A spell scroll goes by the level of its spell."]],
+[161,1798898064,"SRD as the source",["Lists that name the source book now say SRD for entries from the free rules."]],
 [160,1798897930,"No more double items",["An item that is in your imported books and in the free rules under a slightly different name, such as Potion of Greater Healing and Potion of Healing (Greater), is listed once. The one from your book is the one that stays."]],
 [159,1798897476,"One result for each rarity",["Items that come in several rarities are split into one result each, in the color of the rarity: Longsword, +1, +2 and +3, the healing potions, the belts of giant strength and so on.","The +1, +2 and +3 versions stand right after the plain weapon or armor, and “+1” alone lists everything that comes as +1."]],
 [158,1798896877,"Gear by name",["Gear is listed by name within Equipped and each container. Attuned items still come first."]],
