@@ -257,4 +257,7 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 /* Choices left: one star, its own color, on a dark spot where it stands on a tab, so it shows on every button color. */
 .tdo{font-style:normal;font-weight:700;color:#ff6fb5}.tdo::before{content:'✱'}.app .scr nav button{position:relative}nav .tdo,[aria-pressed=true] .tdo{border-radius:50%;background:#17141d;font-size:11px;line-height:15px;text-align:center;width:15px;height:15px;display:inline-block}nav .tdo{position:absolute;top:1px;right:1px}
 .ft.td small{display:block;font-weight:400}
+.big>span{min-width:0}.hin{margin-left:auto;flex:none;display:flex;align-items:center;gap:7px;text-align:right}.hin small{font-size:13px;line-height:1.15;font-weight:700}.scr .hin button{width:44px;min-height:44px;padding:0;flex:none}
+.land .hin{flex-direction:column-reverse;gap:2px;text-align:center}.land .hin small{font-size:12px;line-height:1.1}.land .hpt .tg{white-space:normal;text-align:left}
+.big>b{flex:none}.land .big>b.n3{font-size:31px}.land .big .tmp{font-size:14px}
 [hidden]{display:none!important}
