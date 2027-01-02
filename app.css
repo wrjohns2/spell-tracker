@@ -260,4 +260,5 @@ label{display:block;font-size:14px;margin-bottom:7px;break-inside:avoid}
 .big>span{min-width:0}.hin{margin-left:auto;flex:none;display:flex;align-items:center;gap:7px;text-align:right}.hin small{font-size:13px;line-height:1.15;font-weight:700}.scr .hin button{width:44px;min-height:44px;padding:0;flex:none}
 .land .hin{flex-direction:column-reverse;gap:2px;text-align:center}.land .hin small{font-size:12px;line-height:1.1}.land .hpt .tg{white-space:normal;text-align:left}
 .big>b{flex:none}.land .big>b.n3{font-size:31px}.land .big .tmp{font-size:14px}
+.osg{display:flex;flex:none}.scr .osg button{width:44px;min-width:44px;min-height:44px;margin:0;padding:0;font-size:15px;font-weight:700}.scr .osg button:first-child{border-radius:6px 0 0 6px}.scr .osg button:last-child{border-radius:0 6px 6px 0;border-left:0}
 [hidden]{display:none!important}
