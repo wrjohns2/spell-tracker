@@ -245,7 +245,7 @@ function readSheetStats(fields,F,ch){
  for(const a of ABIL){const k=a.slice(0,3).toLowerCase(),two=[F[k],F[k+'mod']],mod=two.find(x=>/^[+\-−–]/.test(x||'')),sc=two.find(x=>/^\d+$/.test(x||''));
   if(sc)s.score[a]=+sc;ch.abil[a]=mod!==undefined?signed(mod):sc?Math.floor((sc-10)/2):0;
   const v=signed(F['st '+a.toLowerCase()]);if(v!==undefined)s.val['save:'+a]=v;const p=mark(F[k+'prof']);if(p)s.prof['save:'+a]=p}
- for(const n in SKILL){const k=ks[n]||n.toLowerCase(),v=signed(F[k]);if(v!==undefined)s.val['skill:'+n]=v;const p=mark(F[k+'prof']);if(p)s.prof['skill:'+n]=p}
+ for(const n in SKILL){const k=ks[n]||n.toLowerCase(),v=signed(F[k]);if(v!==undefined)s.val['skill:'+n]=v;const p=mark(F[k+'prof']??F[n.toLowerCase().replace(/ /g,'')+'prof']);if(p)s.prof['skill:'+n]=p}
  [['ac','ac'],['init','init'],['speed','speed'],['profbonus','pb'],['passive1','pass:Perception'],['passive2','pass:Insight'],['passive3','pass:Investigation']].forEach(([f,k])=>{const v=signed(F[f]);if(v!==undefined)s.val[k]=v});
  s.at={abil:{...ch.abil},prof:{...s.prof},pb:profBonus(ch)};
  for(const[k,v]of fields){const m=/^wpn name ?(\d*)$/.exec(k);if(m){const i=m[1]||'1';s.atk.push({n:v.slice(0,80),hit:F[`wpn${i} atkbonus`]||'',dmg:F[`wpn${i} damage`]||'',x:F[`wpn notes ${i}`]||''})}
