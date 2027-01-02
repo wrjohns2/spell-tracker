@@ -27,8 +27,10 @@ function needsAttune(o){const n=o.n.toLowerCase().replace(/[’‘]/g,"'").repla
  return NOATTUNE.includes(n)||/^(armor|shield|((half )?plate|splint|chain|scale|ring|studded leather|leather|padded|hide|breastplate)( mail| shirt| armor)*)$/.test(n)?0:undefined}
 // The bonus to AC an item's text gives its bearer all the time. One with a condition, or for others, is left to the player.
 const acText=x=>{let v=0;for(const s of String(x||'').replace(/<\/(?:p|h4|tr|li)>|<br>/g,'\n').replace(/<[^>]+>/g,' ').replace(/([^\n])\n(?!\n|[-•|])/g,'$1 ').split(/(?<=[.!?])\s+|\n/)){
- const m=/\b(?:gains?|have|has|grants?|gives?)\b[^.]{0,40}?\+([1-5]) bonus to (?:your )?(?:AC|Armor Class)\b/.exec(s)||v&&/\b(?:AC|Armor Class) increases to \+([1-5])/.exec(s);
+ const m=/\b(?:gains?|have|has|grants?|gives?)\b[^.]{0,40}?\+([1-5]) bonus to (?:your )?(?:AC|Armor Class)\b/.exec(s)||/\b(?:AC|Armor Class)(?: bonus[^.]{0,30})? increases to \+([1-5])/.exec(s);
  if(m&&!/\b(?:until|against|instead|reaction|creatures?|allies|riders?|sphere|if|unless|as long as|when|every|each|next|turns?|choose|chosen|charges?|offhand|boat|minutes?|hours?|for example)\b|\|/i.test(s))v=Math.max(v,+m[1])}return v};
+// A bonus that counts only without armor or without a shield, as Bracers of Defense have: what may not be worn with it.
+const acBare=x=>{for(const s of String(x||'').replace(/<[^>]+>/g,' ').replace(/[’‘]/g,"'").split(/(?<=[.!?])\s+|\n/)){const m=/\+([1-5]) bonus to (?:your )?(?:AC|Armor Class)\b([^.]*)/.exec(s);if(!m)continue;const A=/\bif\b[^.]*\b(?:no armor|not wear(?:ing)? armor|aren't wearing armor)/i.test(m[2]),H=/\bif\b[^.]*\b(?:no shield|(?:aren't|not) using a shield|or use a shield)/i.test(m[2]);if(A||H)return{t:'plus',v:+m[1],no:A&&H?'AS':A?'A':'S'}}return null};
 const isArmor=o=>/^(light|medium|heavy)$/.test(o.ac?.t);
 // Things that are used up, by name. Not a ring of regeneration (which has "ration" in it), a wand of bolts or a charm against poison.
 const isUsedUp=n=>/potion|scroll|elixir|philter|\boil\b|ammunition|\barrows?\b(?!-)|\bbolts?\b|\bbullets?\b|\bneedles?\b|\bdarts?\b|javelin(?! of)|\bacid\b|alchemist['’]s fire|holy water|antitoxin|(?<!against )\bpoison\b|\brations?\b/i.test(n||'')&&!/case|quiver|kit|supplies|^(?:wand|ring|rod|staff)\b/i.test(n);
@@ -51,19 +53,52 @@ function shapeNum(c,k){const o=shapeOf(c);if(!o)return;if(k==='init')return o.in
 const shapeMods=c=>shapeOf(c)?.cs?[{n:shapeOf(c).cn||'Circle Forms',op:'add',v:c.abil[shapeOf(c).cs]||0,to:['save:Constitution'],on:1}]:[];
 // What an item's text gives its bearer all the time: bonuses and advantage on skills, saves and initiative. With a condition ("made to climb", "against spells") or for a while, it is left to the player.
 const fxMemo=new Map(),FXAB=ABIL.join('|'),FXT=new RegExp(`^(?:all |any )?(?:your )?(?:(?:(?:an? )?(?:${FXAB}) )?\\(((?:${Object.keys(SKILL).join('|')}|,| and | or )+)\\)(?: checks?| rolls?)?|((?:${FXAB})(?:(?:, and |, | and )(?:${FXAB}))*) (?:saving throws?|saves)|(ability checks)|(saving throws)|(initiative(?: rolls?| checks?)?|rolls for initiative)|(?:AC|armor class|spell attack rolls?|attack (?:and damage )?rolls?|damage rolls?))`,'i');
-function textFx(x){x=String(x||'');if(!/bonus|advantage/i.test(x))return[];if(fxMemo.has(x))return fxMemo.get(x);if(fxMemo.size>400)fxMemo.clear();const R=[];
- for(let s of x.replace(/<\/(?:p|h4|tr|li)>|<br>/g,'\n').replace(/<[^>]+>/g,'').replace(/([^\n])\n(?!\n|[-•|])/g,'$1 ').split(/(?<=[.!?])\s+|\n/)){s=s.replace(/,? (?:as long as|if) (?:you|the (?:bearer|wearer)) (?:aren't|isn't|aren’t|isn’t) incapacitated/i,'');
-  if(/\b(?:you can (?:use|take|expend|speak|cast)|for (?:the (?:next|duration)|\d+)|charges?|as an? (?:bonus |magic )?action|\bif\b|\bwhen(?:ever)?\b|until|allies|within|in an appropriate|its checks|at rank|already proficient|as long as|while present|creatures?|bright light|unconscious|extra)\b/i.test(s))continue;
+const fxCond=/\b(?:you can (?:use|take|expend|speak|cast)|for (?:the (?:next|duration)|\d+)|charges?|as an? (?:bonus |magic )?action|\bif\b|\bwhen(?:ever)?\b|until|while underwater|for (?:\d+|one|the next) (?:minutes?|hours?|rounds?|days?)|rage|raging|transformed|is active|chosen by|following|random|allies|within|in an appropriate|its checks|at rank|already proficient|as long as|while present|creatures?|bright light|unconscious|extra)\b/i,fxSents=x=>x.replace(/<\/(?:p|h4|tr|li)>|<br>/g,'\n').replace(/<\/t[dh]>/g,' | ').replace(/<[^>]+>/g,'').replace(/[’‘]/g,"'").replace(/([^\n])\n(?!\n|[-•|])/g,'$1 ').split(/(?<=[.!?])\s+|\n/).map(s=>s.replace(/,? (?:as long as|if) (?:you|the (?:bearer|wearer)) (?:aren't|isn't) incapacitated/i,'').replace(/\byou can use (?:it|this \w+|the \w+) as a spellcasting focus[^,]*,? ?/i,'')).filter(s=>{const b=/^\s*[-•]/.test(s);if(/:$/.test(s))fxOff=/\b(?:if you|for (?:the duration|\d+ |one )|until|action|transform|expend|charges?\b|when(?:ever)? you|creature|target)/i.test(s);else if(!b&&s.trim())fxOff=false;return!(b&&fxOff)});let fxOff=false;
+function textFx(x){x=String(x||'');if(fxMemo.has(x))return fxMemo.get(x);if(fxMemo.size>400)fxMemo.clear();const R=[];
+ for(const s of fxSents(x)){if(fxCond.test(s))continue;
   for(const m of s.matchAll(/\+(\d+) bonus to |\b(?:have|has|gain|gains|grants?(?: you)?|gives?(?: you)?) (dis)?advantage on /gi)){const pre=s.slice(0,m.index);if(m[1]&&!/\b(?:gains?|have|has|grants?|gives?|improves?|granting|giving)\b/i.test(pre))continue;let t=s.slice(m.index+m[0].length),T=[],q;
    while(q=FXT.exec(t)){t=t.slice(q[0].length);const K=q[1]?q[1].split(/,| and | or /).map(w=>w.trim()).filter(Boolean).map(w=>'skill:'+w):q[2]?q[2].split(/, and |, | and /).map(a=>'save:'+a.trim()):q[3]?['skill','init']:q[4]?['save']:q[5]?['init']:[];T.push(K);const j=/^(?:,? and (?:to |on )?|, )(?!you|have|gain)/i.exec(t);if(!j)break;const rest=t.slice(j[0].length);if(!FXT.test(rest))break;t=rest}
    if(/^ (?:made |you make |that |to |against |directed |on |with |about |versus )/i.test(t))T=[];if(m[2])continue;
    for(const k of T.flat())if(!R.some(r=>r.k===k&&!r.v===!m[1]))R.push({op:m[1]?'add':'adv',v:+m[1]||0,k})}}
- fxMemo.set(x,R);return R}
+ R.push(...textGives(x));fxMemo.set(x,R);return R}
+// What else an item's text gives all the time: ability scores, speed, maximum HP, Proficiency Bonus, spell save DC and spell attacks (cl: only for these classes), and defenses (d, to).
+const FXH=HARM.join('|'),FXS=STATE.filter(t=>t!=='Magical sleep').join('|'),FXC='artificer|bard|cleric|druid|monk|paladin|ranger|sorcerer|warlock|wizard',
+ FXL=new RegExp(`^(?:being (?:put )?|the |magical |any )*(all damage|all other damage|${FXH}|${FXS}|disease|sleep)\\b`,'i'),
+ fxWord=w=>/^all/i.test(w)?'All damage':/^sleep/i.test(w)?'Magical sleep':w[0].toUpperCase()+w.slice(1).toLowerCase(),
+ fxList=t=>{const L=[];let q;while(q=FXL.exec(t)){L.push(fxWord(q[1]));t=t.slice(q[0].length);const j=/^(?: damage| conditions?)?(?:, and |, or |, | and | or )(?=(?:being |the )?(?:damage\b)?)/i.exec(t);if(!j||!FXL.test(t.slice(j[0].length)))break;t=t.slice(j[0].length)}return[L,t.replace(/^ (?:damage|conditions?)\b/i,'')]};
+function textGives(x){const R=[],put=o=>{if(!R.some(r=>JSON.stringify(r)===JSON.stringify(o)))R.push(o)};
+ if(/\bdraw(?:s|ing|n)? (?:a |one |any |the )?(?:number of )?cards?\b/i.test(x)&&!/while holding this deck/i.test(x))return R;for(let s of fxSents(x)){s=s.replace(/,?;? (?:if|unless) (?:it|your \w+|that score) (?:isn't|is not|is|was|wasn't)(?: already)?(?: equal to or)?(?: higher| greater| \d+ or higher| lower)?[^.;]*/i,'');if(/\|/.test(s)||fxCond.test(s.replace(/\bextra movement|\bthe following damage types:/i,'')))continue;let m;
+  if(m=/\byou (?:can't|cannot) be ((?:\w+(?:, or |, | or ))*\w+)/i.exec(s)){const[L]=fxList(m[1]);if(L.length)put({d:'imm',to:L})}
+  if(m=new RegExp(`\\byour (${FXAB})(?: score)? (?:is|becomes|changes to|increases to) (\\d+)\\b`,'i').exec(s))put({op:'min',v:+m[2],k:'abil:'+fxWord(m[1])});
+  if(m=new RegExp(`\\byour ((?:${FXAB})(?:(?:,| and|, and) (?:${FXAB}))*)(?: scores?)?(?: each)? increases? by (\\d+)(?:,? to a maximum of (\\d+))?`,'i').exec(/bestowed|decreas/i.test(s)?'':s))for(const a of m[1].match(new RegExp(FXAB,'gi')))put({op:'add',v:+m[2],k:'abil:'+fxWord(a),...(m[3]?{cap:+m[3]}:{})});
+  if(m=/\b(?:your (?:walking )?|all your )speeds? (?:is |are )?increases?d? by (\d+) feet/i.exec(s))put({op:'add',v:+m[1],k:'speed'});else if(m=/\+(\d+)-foot bonus to your (?:walking )?speed|\bgains? a (\d+)-foot bonus to (?:your )?(?:walking )?speed|\bbonus to (?:your )?(?:walking )?speed of (\d+) feet/i.exec(s))put({op:'add',v:+(m[1]||m[2]||m[3]),k:'speed'});
+  else if(m=/\byour (?:walking )?speed (?:becomes|is) (\d+) feet/i.exec(s))put({op:'min',v:+m[1],k:'speed'});
+  if(/\bhit point maximum increases by 1 for (?:each|every) level/i.test(s))put({op:'add',v:1,lv:1,k:'hp'});else if(m=/\byour hit point maximum increases by (\d+)\b(?! ?for)/i.exec(s))put({op:'add',v:+m[1],k:'hp'});
+  if(m=/\byour proficiency bonus increases by (\d)/i.exec(s))put({op:'add',v:+m[1],k:'pb'});
+  const dc=/\b(?:saving throw|save) DCs?\b/i,at=/\bspell attacks?(?: rolls?)?\b/i;
+  if(m=/\byour spell save DC and spell attack bonus each increase by (\d)/i.exec(s)){put({op:'add',v:+m[1],k:'satk'});put({op:'add',v:+m[1],k:'sdc'})}
+  if(!/\bki\b|focus points|monk features/i.test(s)||at.test(s))for(const c of s.matchAll(/\+(\d) bonus to ([^.;]*?)(?=\.|;|$|, and (?:your|you) |\+\d)/gi)){const C=(/\bof (?:your )?((?:\w+(?:, and |, | and ))*\w+) spells/i.exec(c[2])||/\bspells? (?:attack rolls? )?(?:for|of) (?:your )?(\w+)/i.exec(c[2])||[])[1]?.toLowerCase().match(new RegExp(`\\b(?:${FXC})\\b`,'g')),o={op:'add',v:+c[1],...(C?{cl:C}:{})};if(at.test(c[2]))put({...o,k:'satk'});if(dc.test(c[2])&&/spell/i.test(s))put({...o,k:'sdc'})}
+  if(m=/\bspell sav(?:e|ing throw) DC increases by (\d)/i.exec(s))put({op:'add',v:+m[1],k:'sdc'});
+  if(/\b(?:ignor|overcom|bypass|considered)/i.test(s))continue;
+  if(m=/\byou take a [-−–](\d) penalty to ability checks and saving throws/i.exec(s))for(const k of['skill','init','save'])put({op:'add',v:-m[1],k});
+  for(const c of s.replace(/immune to contracting any/i,'immune to').matchAll(/\b(resistan(?:ce|t)|immun(?:ity|e)|vulnerab(?:ility|le)) (?:to|against) (?:the following damage types: )?/gi)){const pre=s.slice(0,c.index);if(!/\b(?:you(?:'re| are)?|attuned to [^.]{0,40}(?:gains?|has)|grants?|granting|giving|gives?)\b/i.test(pre)||/\b(?:it|they|armor|orb|stone|object|spirits?) (?:has|have|is|are)\b/i.test(pre))continue;
+   const[L,t]=fxList(s.slice(c.index+c[0].length));if(!L.length||/\binside\b/i.test(pre)||/^ (?:dealt|caused|dealt|from (?!nonmagical)|of your choice)/i.test(t))continue;const nm=/^ (?:from|dealt by) nonmagical/i.test(t);put({d:/^r/i.test(c[1])?'res':/^i/i.test(c[1])?'imm':'vul',to:L.map(w=>w+(nm?' (nonmagical)':''))})}
+  for(const c of s.matchAll(/\badvantage on (?:all )?saving throws (?:you make |made )?(?:against |to (?:avoid|resist)(?: or end)? )/gi)){let t=s.slice(c.index+c[0].length);if(/^(?:spells?|magic)\b/i.test(t)){if(!/^spells? (?:or effects )?that/i.test(t))put({d:'adv',to:['Spells'+(/^spells? and (?:other )?magical effects/i.test(t)?' and magical effects':'')]});continue}const[L,r]=fxList(t);if(L.length&&!/^ (?:caused|from|by|while)/i.test(r))put({d:'adv',to:L})}}
+ return R}
 // The same as bonuses of the character, one list per item. One the player wrote for the item takes their place. fx is filled by learnFx.
-const fxMine=(c,id,k)=>c.mods.some(m=>(m.it===id||gearId({n:m.n})===id)&&(hits(m,k)||m.to.includes(k)||/^(?:save|skill)$/.test(k)&&m.to.some(t=>t.startsWith(k)))),itemMods=c=>c.sh.eq.flatMap(o=>(o.fx||[]).filter(f=>!fxMine(c,gearId(o),f.k)).map(f=>({n:o.n,op:f.op,v:f.v,to:[f.k],on:1,it:gearId(o)})));
+const fxMine=(c,id,k)=>c.mods.some(m=>(m.it===id||gearId({n:m.n})===id)&&(hits(m,k)||m.to.includes(k)||/^(?:save|skill)$/.test(k)&&m.to.some(t=>t.startsWith(k)))),itemMods=c=>c.sh.eq.flatMap(o=>(o.fx||[]).filter(f=>f.op&&!/^(?:sdc|satk|pb)$/.test(f.k)&&!fxMine(c,gearId(o),f.k)).map(f=>({n:o.n,op:f.op,v:fxV(c,f),to:[f.k],on:1,it:gearId(o)})));
+// An increase stops at its maximum, and one for each level follows the level.
+const fxV=(c,f)=>f.lv?f.v*totalLevel(c):f.cap?Math.max(0,Math.min(f.v,f.cap-(baseScore(c,f.k.slice(5))-fxIn(c,f.k)))):f.v;
+// Items that raise the Proficiency Bonus, and those that raise the DC or attack of a class's spells: [name, amount, why not].
+const itemPb=c=>merged(c)?0:(c.sh?.eq||[]).reduce((t,o)=>t+(itemWhy(o)?0:(o.fx||[]).filter(f=>f.k==='pb').reduce((a,f)=>a+f.v,0)),0);
+const itemDc=(c,k,w)=>c.sh.eq.flatMap(o=>(o.fx||[]).filter(f=>f.k===k&&(!f.cl||f.cl.includes(w))&&!fxMine(c,gearId(o),k)).map(f=>[o.n,f.v,itemWhy(o)||(merged(c)?'not in this shape':'')]));
+// Defenses an item's text gives, in the form of the player's own. One the player wrote, or the sheet lists, takes their place.
+const itemDefs=c=>{const T=String(c.sh.text?.Defenses||'').toLowerCase();return c.sh.eq.flatMap(o=>(o.fx||[]).filter(f=>f.d).map(f=>({k:f.d,to:f.to.filter(t=>!(T&&f.d!=='adv'&&T.includes(t.toLowerCase().replace(/ \(.*/,'')))&&!c.defs.some(m=>m.k===f.d&&m.to.includes(t)&&(m.it===gearId(o)||!m.it)))})).filter(f=>f.to.length).map(f=>({...f,n:o.n,on:1,it:gearId(o)})))};
+// Armor that is too loud to sneak in, and a Strength score too low for it.
+const loudArmor=(o,x='',m='')=>isArmor(o)&&!/mithral/i.test(o.n)&&!/stealth[^.]*(?:doesn't|no longer)|(?:doesn't|does not|no) (?:impose )?disadvantage on [^.]*stealth/i.test(x)&&(o.ac.t==='heavy'||/\bscale ?mail|half[ -]?plate|\bpadded\b/i.test(o.n+' '+m));
 // What the sheet's own number already counts of them (fi), so it is not added twice.
-const fxIn=(c,k)=>c.sh.val[k]===undefined?0:Object.entries(c.sh.fi||{}).reduce((t,[id,o])=>t+(o[k]&&!fxMine(c,id,k)?o[k]:0),0);
-const allMods=c=>[...c.mods,...itemMods(c),...fxMods(c),...shapeMods(c)];
+const fxIn=(c,k)=>c.sh.val[k]===undefined&&!/^(?:abil:|hp$)/.test(k)?0:Object.entries(c.sh.fi||{}).reduce((t,[id,o])=>t+(o[k]&&!fxMine(c,id,k)?o[k]:0),0);
+const allMods=(c,k='')=>k.startsWith('abil:')?[...c.mods,...itemMods(c)]:[...c.mods,...itemMods(c),...fxMods(c),...shapeMods(c)];
 const itemWhy=o=>!o?'not in your gear':!o.w?'not equipped':o.ra===1&&!o.at?'not attuned':'';
 const why=(c,m)=>!m.on?'off':m.it?itemWhy(itemBy(c,m.it))||(merged(c)?'not in this shape':''):'';
 const live=(c,m)=>!why(c,m);
@@ -73,7 +108,7 @@ function gearAc(c,ab=abilNow(c)){const W=c.sh.eq.filter(o=>o.w&&o.ac),top=L=>L.s
  else{const R=robeOf(c),U=bareAc(c,ab);if(U&&10+U[1]>(R?.ac.v||10))L.push(['No armor',10],[`${U[0]} (${U[2]})`,U[1]]);else L.push(R?[R.n,R.ac.v]:['No armor',10]);if(dex)L.push(['Dexterity',dex])}
  for(const o of W)if(o.ac.t==='base'&&o!==(A?0:robeOf(c)))L.push([`${o.n}, ${itemWhy(o)||(A?'not with armor':'another item is better')}`,0]);
  if(H){const off=itemWhy(H);L.push([H.n+(off?`, ${off}`:''),off?Math.min(2,H.ac.v):H.ac.v])}
- for(const o of W)if(o.ac.t==='plus'){const off=itemWhy(o);L.push([o.n+(off?`, ${off}`:''),off?0:o.ac.v])}
+ for(const o of W)if(o.ac.t==='plus'){const n=o.ac.no||'',off=itemWhy(o)||(A&&n.includes('A')?'not with armor':H&&!itemWhy(H)&&n.includes('S')?'not with a shield':'');L.push([o.n+(off?`, ${off}`:''),off?0:o.ac.v])}
  return{v:L.reduce((t,x)=>t+x[1],0),L}}
 // Items in the free rules that raise every save. The sheet's own numbers count the ones it lists as attuned (svg).
 const saveItem=n=>{const s=n.toLowerCase();return/^(potion|spell scroll|scroll)\b/.test(s)?0:/\b(ring|cloak) of protection\b|\bstone of good luck\b|\bluckstone\b|\brobe of stars\b/.test(s)?1:/\bstaff of power\b/.test(s)?2:0};
@@ -152,7 +187,7 @@ const abilOf=k=>k.startsWith('save:')?k.slice(5):k.startsWith('skill:')||k.start
 const profKey=k=>k.startsWith('pass:')?'skill:'+k.slice(5):k;
 // Ability scores with the player's bonuses on top. c.abil and sh.score keep the plain ones.
 const baseScore=(c,a)=>c.sh.score[a]??10+2*(c.abil[a]||0),fromScore=n=>Math.floor((n-10)/2),scoreOf=(c,a)=>shapeAb(c,a)?.[0]??Math.max(1,stat5(c,'abil:'+a,baseScore(c,a)).v);
-const abilNow=c=>{const o={...c.abil};for(const a of ABIL)if((c.mods||[]).some(m=>m.to.includes('abil:'+a)))o[a]=(o[a]||0)+fromScore(scoreOf(c,a))-fromScore(baseScore(c,a));if(shapeOf(c))for(const a in BAB){const s=shapeAb(c,a);if(s)o[a]=s[1]}return o};
+const abilNow=c=>{const o={...c.abil};for(const a of ABIL)if([...(c.mods||[]),...(c.sh?.eq?itemMods(c):[])].some(m=>m.to.includes('abil:'+a))||fxIn(c,'abil:'+a))o[a]=(o[a]||0)+fromScore(scoreOf(c,a))-fromScore(baseScore(c,a));if(shapeOf(c))for(const a in BAB){const s=shapeAb(c,a);if(s)o[a]=s[1]}return o};
 const abMod=(c,a)=>abilNow(c)[a]||0;
 // Worked out from abilities, proficiency and level, as the rules do for someone with no armour or items.
 function plainStat(c,k,abil=abilNow(c),prof=c.sh.prof,pb=profBonus(c)){
@@ -173,7 +208,7 @@ const diceOf=(c,k)=>canDie(k)?allMods(c).filter(m=>m.d&&m.op==='add'&&live(c,m)&
 // A bonus marked as already in the sheet's number is taken out of that number, so it is counted once and can be switched off.
 function stat5(c,k,base=baseStat(c,k)){if(k!=='att')base-=fxIn(c,k);
  for(const m of c.mods)if(m.inc&&k!=='att'&&!(shapeOf(c)&&/^(ac|speed)$/.test(k))&&m.op==='add'&&hits(m,k))base-=m.v;
- const on=allMods(c).filter(m=>live(c,m)&&hits(m,k)),set=on.filter(m=>m.op==='set').at(-1),add=on.filter(m=>m.op==='add'),v=(set?set.v:base)+add.reduce((t,m)=>t+m.v,0);
+ const on=allMods(c,k).filter(m=>live(c,m)&&hits(m,k)),set=on.filter(m=>m.op==='set').at(-1),add=on.filter(m=>m.op==='add'),v=(set?set.v:base)+add.reduce((t,m)=>t+m.v,0);
  return{base,mods:on.filter(m=>/set|add|min/.test(m.op)),v:Math.max(v,shapeNum(c,k)??v,...on.filter(m=>m.op==='min').map(m=>m.v))}}
 const statOf=(c,k)=>stat5(c,k).v;
 const plus=n=>(n<0?'−':'+')+Math.abs(n);
@@ -227,4 +262,4 @@ function readSheetStats(fields,F,ch){
  for(const[k,v]of fields){const m=/^spellcastingclass(\d+)$/.exec(k);if(!m)continue;v.split('/').forEach((name,i)=>{const c=ch.classes.find(c=>name.toLowerCase().includes((c.src||c.id).toLowerCase()));if(!c||!castAs(c).ab)return;const col=k=>{const x=String(F[k+m[1]]??'').split('/');return x[i]??x[0]};
   const at=profBonus(ch)+(ch.abil[castAs(c).ab]||0),dc=signed(col('spellsavedc')),hit=signed(col('spellatkbonus'));
   if(dc&&Math.abs(dc-8-at)<=5&&dc!==8+at)s.val['sdc:'+c.id]=dc-8-at;if(hit!==undefined&&Math.abs(hit-at)<=5&&hit!==at)s.val['satk:'+c.id]=hit-at})}}
-if(typeof module!=='undefined')module.exports={isUsedUp,readDie,diceOf,acText,detectRoll,itemText,srdItem,findItems,pickedItem,setItems:x=>{ITEMS=x},rollOfText,readCharges,chargeText,abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
+if(typeof module!=='undefined')module.exports={acBare,isUsedUp,readDie,diceOf,acText,detectRoll,itemText,srdItem,findItems,pickedItem,setItems:x=>{ITEMS=x},rollOfText,readCharges,chargeText,abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};

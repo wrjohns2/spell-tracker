@@ -30,7 +30,7 @@ const castAs=c=>ownCasts(c)?{type:c.ty,ab:c.ca||'Intelligence',cant:()=>c.cn||0,
 const SLOTS=['2','3','42','43','432','433','4331','4332','43331','43332','433321','433321','4333211','4333211','43332111','43332111','433321111','433331111','433332111','433332211'];
 const half=n=>Math.ceil(n/2);
 const totalLevel=ch=>ch.classes.reduce((t,c)=>t+c.lv,0);
-const profBonus=ch=>2+Math.floor((totalLevel(ch)-1)/4);
+const profBonus=ch=>2+Math.floor((totalLevel(ch)-1)/4)+(typeof itemPb==='function'&&ch.sh?.eq?itemPb(ch):0);
 // Slots for spell levels 1 to 9. A lone half caster comes out the same as its own class table.
 function spellSlots(ch){
  let f=0,h=0,o=0;for(const c of ch.classes){const t=castAs(c).type;if(t==='full')f+=c.lv;if(t==='half'){if(isOwn(c))f+=half(c.lv);else h+=c.lv}if(t==='third')o+=c.lv}
