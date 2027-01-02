@@ -49,7 +49,21 @@ const shapeR=(()=>{let k,v;return o=>{if(k!==o.x||!v){k=o.x;v=palRead(o.x)}retur
 function shapeNum(c,k){const o=shapeOf(c);if(!o)return;if(k==='init')return o.ini?n1(o.ini):undefined;if(k.startsWith('save:'))return shapeR(o).ab[{...BAB,Intelligence:'INT',Wisdom:'WIS',Charisma:'CHA'}[k.slice(5)]]?.[2];
  if(/^(skill|pass):/.test(k)){const n=k.replace(/^\w+:/,''),t=shapeR(o).rows.find(r=>/^skills$/i.test(r[0]))?.[1]||'',m=new RegExp(n+'\\s*([+−–-]\\s*\\d+)','i').exec(t);return m?n1(m[1])+(k.startsWith('pass:')?10:0):undefined}}
 const shapeMods=c=>shapeOf(c)?.cs?[{n:shapeOf(c).cn||'Circle Forms',op:'add',v:c.abil[shapeOf(c).cs]||0,to:['save:Constitution'],on:1}]:[];
-const allMods=c=>[...c.mods,...fxMods(c),...shapeMods(c)];
+// What an item's text gives its bearer all the time: bonuses and advantage on skills, saves and initiative. With a condition ("made to climb", "against spells") or for a while, it is left to the player.
+const fxMemo=new Map(),FXAB=ABIL.join('|'),FXT=new RegExp(`^(?:all |any )?(?:your )?(?:(?:(?:an? )?(?:${FXAB}) )?\\(((?:${Object.keys(SKILL).join('|')}|,| and | or )+)\\)(?: checks?| rolls?)?|((?:${FXAB})(?:(?:, and |, | and )(?:${FXAB}))*) (?:saving throws?|saves)|(ability checks)|(saving throws)|(initiative(?: rolls?| checks?)?|rolls for initiative)|(?:AC|armor class|spell attack rolls?|attack (?:and damage )?rolls?|damage rolls?))`,'i');
+function textFx(x){x=String(x||'');if(!/bonus|advantage/i.test(x))return[];if(fxMemo.has(x))return fxMemo.get(x);if(fxMemo.size>400)fxMemo.clear();const R=[];
+ for(let s of x.replace(/<\/(?:p|h4|tr|li)>|<br>/g,'\n').replace(/<[^>]+>/g,'').replace(/([^\n])\n(?!\n|[-•|])/g,'$1 ').split(/(?<=[.!?])\s+|\n/)){s=s.replace(/,? (?:as long as|if) (?:you|the (?:bearer|wearer)) (?:aren't|isn't|aren’t|isn’t) incapacitated/i,'');
+  if(/\b(?:you can (?:use|take|expend|speak|cast)|for (?:the (?:next|duration)|\d+)|charges?|as an? (?:bonus |magic )?action|\bif\b|\bwhen(?:ever)?\b|until|allies|within|in an appropriate|its checks|at rank|already proficient|as long as|while present|creatures?|bright light|unconscious|extra)\b/i.test(s))continue;
+  for(const m of s.matchAll(/\+(\d+) bonus to |\b(?:have|has|gain|gains|grants?(?: you)?|gives?(?: you)?) (dis)?advantage on /gi)){const pre=s.slice(0,m.index);if(m[1]&&!/\b(?:gains?|have|has|grants?|gives?|improves?|granting|giving)\b/i.test(pre))continue;let t=s.slice(m.index+m[0].length),T=[],q;
+   while(q=FXT.exec(t)){t=t.slice(q[0].length);const K=q[1]?q[1].split(/,| and | or /).map(w=>w.trim()).filter(Boolean).map(w=>'skill:'+w):q[2]?q[2].split(/, and |, | and /).map(a=>'save:'+a.trim()):q[3]?['skill','init']:q[4]?['save']:q[5]?['init']:[];T.push(K);const j=/^(?:,? and (?:to |on )?|, )(?!you|have|gain)/i.exec(t);if(!j)break;const rest=t.slice(j[0].length);if(!FXT.test(rest))break;t=rest}
+   if(/^ (?:made |you make |that |to |against |directed |on |with |about |versus )/i.test(t))T=[];if(m[2])continue;
+   for(const k of T.flat())if(!R.some(r=>r.k===k&&!r.v===!m[1]))R.push({op:m[1]?'add':'adv',v:+m[1]||0,k})}}
+ fxMemo.set(x,R);return R}
+// The same as bonuses of the character, one list per item. One the player wrote for the item takes their place. fx is filled by learnFx.
+const fxMine=(c,id,k)=>c.mods.some(m=>(m.it===id||gearId({n:m.n})===id)&&(hits(m,k)||m.to.includes(k)||/^(?:save|skill)$/.test(k)&&m.to.some(t=>t.startsWith(k)))),itemMods=c=>c.sh.eq.flatMap(o=>(o.fx||[]).filter(f=>!fxMine(c,gearId(o),f.k)).map(f=>({n:o.n,op:f.op,v:f.v,to:[f.k],on:1,it:gearId(o)})));
+// What the sheet's own number already counts of them (fi), so it is not added twice.
+const fxIn=(c,k)=>c.sh.val[k]===undefined?0:Object.entries(c.sh.fi||{}).reduce((t,[id,o])=>t+(o[k]&&!fxMine(c,id,k)?o[k]:0),0);
+const allMods=c=>[...c.mods,...itemMods(c),...fxMods(c),...shapeMods(c)];
 const itemWhy=o=>!o?'not in your gear':!o.w?'not equipped':o.ra===1&&!o.at?'not attuned':'';
 const why=(c,m)=>!m.on?'off':m.it?itemWhy(itemBy(c,m.it))||(merged(c)?'not in this shape':''):'';
 const live=(c,m)=>!why(c,m);
@@ -157,7 +171,7 @@ const dieRe=/^([+\-−–]?)\s*(\d{0,2})\s*d\s*(4|6|8|10|12|20)$/i,readDie=t=>{c
 const canDie=k=>k!=='conc'&&(k==='dmg'||rollKeys().includes(k)),dieSay=d=>d.startsWith('-')?'−'+d.slice(1):'+'+d;
 const diceOf=(c,k)=>canDie(k)?allMods(c).filter(m=>m.d&&m.op==='add'&&live(c,m)&&hits(m,k)).map(m=>dieSay(m.d)):[];
 // A bonus marked as already in the sheet's number is taken out of that number, so it is counted once and can be switched off.
-function stat5(c,k,base=baseStat(c,k)){
+function stat5(c,k,base=baseStat(c,k)){if(k!=='att')base-=fxIn(c,k);
  for(const m of c.mods)if(m.inc&&k!=='att'&&!(shapeOf(c)&&/^(ac|speed)$/.test(k))&&m.op==='add'&&hits(m,k))base-=m.v;
  const on=allMods(c).filter(m=>live(c,m)&&hits(m,k)),set=on.filter(m=>m.op==='set').at(-1),add=on.filter(m=>m.op==='add'),v=(set?set.v:base)+add.reduce((t,m)=>t+m.v,0);
  return{base,mods:on.filter(m=>/set|add|min/.test(m.op)),v:Math.max(v,shapeNum(c,k)??v,...on.filter(m=>m.op==='min').map(m=>m.v))}}
