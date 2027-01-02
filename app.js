@@ -1799,6 +1799,12 @@ function draw(id){if(APP)queueMicrotask(fltDraw);REG=[];const v=V[id],el=documen
  el.className='scr scrolls bld'+(P.right?' w2':'');
  el.innerHTML=`<div class="top">${P.back?btn('‹ Back',pop,'bkb'):''}<b>${esc(P.t)}</b><span>${P.x||''}</span></div>${unsaved?UNSAVED:''}${undo?`<div class="msg" role="status"><span>${esc(undo.t)}</span><button data-a="undo">Undo</button></div>`:''}${P.top?`<div class="btop" ${P.still?'inert':''}>${P.top}</div>`:''}<div class="main"><div class="pane" ${P.still?'inert':''}><div class="flow" data-sy="${esc(ky)}">${P.h}</div></div>${P.right?`<div class="pane"><div class="flow" data-sy="${esc(rk)}">${P.right}</div>${P.rfoot?`<div class="foot">${P.rfoot}</div>`:''}</div>`:''}</div>${P.foot?`<div class="foot">${P.foot}</div>`:''}`;
  refold();const[f,g]=el.querySelectorAll('[data-sy]'),T=v.top||F&&v.ftop;f.scrollTop=(sameL?0:T)?0:keepY[ky]||0;if(g)g.scrollTop=T?0:keepY[rk]||0;v.top=v.ftop=0;if(mine&&pk===key)back()}
+// A browser tells of a pick in a menu before it closes the menu's list, and drawing the page right then takes the menu away under its list, which can leave the list standing open. The list closes first, then the pick is handled.
+for(const k of['input','change'])addEventListener(k,e=>{let t=e.target;if(t?.tagName!=='SELECT'||!e.isTrusted)return;e.stopImmediatePropagation();if(k==='input')return;
+ const x=t.value,id=s=>JSON.stringify(s.dataset)+(s.closest('label')?.firstChild?.textContent||'');const go=()=>{
+  // The page can have been drawn again in between: then the same menu on the new page takes the pick.
+  if(!t.isConnected){const n=[...document.querySelectorAll('select')].find(s=>id(s)===id(t));if(!n)return;t=n;t.value=x}
+  for(const k of['input','change'])t.dispatchEvent(new Event(k,{bubbles:true}))};setTimeout(go,60)},true);
 const run=(i,x)=>{const f=REG[i];if(!f)return;undo=null;f(x);all()};
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-bi]');if(b&&!b.disabled&&!yes){e.stopImmediatePropagation();run(+b.dataset.bi)}});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(t.tagName==='SELECT'&&d.bi)run(+d.bi,t.value);
