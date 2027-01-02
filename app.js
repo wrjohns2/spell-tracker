@@ -469,9 +469,10 @@ function omens(x,C){
 // Both choices show. The recorded one stands out.
 const textOf=(x,R)=>{const P=R?.c?omens(x,R.c):[];return P.some(p=>p[0])?P.map(([k,t])=>{if(!k)return`${preT(t,' style="padding-top:8px"')}`;const on=R.v?.[0]===k,[h,...b]=t.split('\n');return`<div class="om" data-om="${esc(k)}" ${on?'data-on="1"':R.v?.[0]!=null&&R.one?'data-off="1"':''}><b>${esc(b.length?h:k)}${on?'<i>Recorded</i>':''}</b>${preT(b.length?b.join('\n'):h)}</div>`}).join(''):`${preT(x,' style="padding-top:8px"')}`};
 const featRoll=(c,f)=>{const R=detectRoll(f.x);if(!R?.c)return null;const o=c.tk.own.find(o=>descOf(c,'own',o)?.x===f.x);return o&&rlOf(c,'own',o)||R};
-const resOf=(c,q)=>q?.t==='own'?c.tk.own[q.k]:q?.t==='use'?feats5(c).find(f=>f.key===q.k):q?.t==='item'?c.tk.items[q.k]:q?.t==='free'?readyAll().find(r=>freeKey(r.c,r.s)===q.k):null;
+const resOf=(c,q)=>q?.t==='own'?c.tk.own[q.k]:q?.t==='use'?feats5(c).find(f=>f.key===q.k):q?.t==='item'?c.tk.items[q.k]:q?.t==='free'?readyAll().find(r=>freeKey(r.c,r.s)===q.k):q?.t==='grp'?extras().find(e=>e.id===q.k):null;
 // The page behind a name on Track: what it does, then its settings.
 function vRes(v){const c=ch(),{t,k}=v.rs,o=resOf(c,v.rs),at=`data-t="${t}" data-k="${esc(k)}"`,ed=l=>`<div class="act"><button data-a="redit" ${at}>${l}</button></div>`;
+ if(t==='grp'){const L=ready().filter(r=>r.c.id===k).map(({c:k,s})=>({k,s,n:freeCasts(c,k,s)})).filter(x=>x.n),it=srcItem(o),f=!it&&c.sh.feat.find(f=>likeName(f.n,o.name)),x=it?it.x?preT(it.x):freeText(it.n):f?.x?preT(f.x):'';return`<h2>${esc(nameOf(o))}</h2>${L.length?vGrp(c,o,L,1):'<p>None of its spells are on Track.</p>'}${x||'<p style="padding-top:8px">There is no text for this yet.</p>'}<div class="act"><button data-a="gedit" data-i="${c.gear.findIndex(g=>'gear:'+g.k===k)}">Edit its spells and uses</button></div>`}
  if(t==='free'){const s=o.s,key=freeKey(o.c,s);return`<h2>${esc(dn(s))}</h2>${use('Uses',`${nameOf(o.c)}, ${back(freeBack(c,key))}`,freeCasts(c,o.c,s),c.freeUsed[key],'free',key,0)}<div class="srd" style="padding-top:8px">${rich(s.x)}${rich(s.up||'')}</div><div class="act"><button class="go" data-a="see" data-n="${esc(s.n)}" data-c="${esc(o.c.id)}">Open the spell to cast it</button></div>${ed('Edit its uses')}${o.c.id.startsWith('gear:')?`<div class="act"><button data-a="scp" data-t="free" data-i="${esc(key)}">Change to another spell</button></div>`:''}`}
  if(t==='item')return`<h2>${esc(o.n)}</h2><p>You have ${o.q}.</p>${o.x?`${preT(o.x)}`:freeText(o.n)||'<p>There is no text for this yet. Add it with Edit.</p>'}${APP?bringBtn(o):''}${ed('Edit this item')}`;
  const D=descOf(c,t,o),it=t==='own'&&(o.it?itemBy(c,o.it):c.sh.eq.find(e=>likeName(e.n,o.n))),R=rlOf(c,t,o),K=rlKey(t,o),free=!D&&(it?.x?`${preT(it.x)}`:freeText(it?it.n:o.n));
@@ -484,11 +485,16 @@ const rlSegs=d=>'<div class="cap">Records what you roll</div>'+segs('rl',[['','N
 const rlDraft=(c,t,o)=>{const R=o&&rlOf(c,t,o);return{rl:R?R.c?'c':'d':'',rd:R?.d||20,rn:(R?.c||[]).join(', '),ro:R?.one?'1':'0'}};
 function rlSave(c,t,o,d){const k=rlKey(t,o),e=c.tk.rl[k],R=rlOf(c,t,o);if(!d.rl){if(R)c.tk.rl[k]={off:1};return}
  const C=d.rl==='c'?[...new Set(String(d.rn||'').split(',').map(x=>x.trim().slice(0,30)).filter(Boolean))].slice(0,20):null,n={...(C?{c:C}:{d:+d.rd}),...(d.ro==='1'?{one:1}:{})},same=R&&JSON.stringify([R.d,R.c,!!R.one])===JSON.stringify([n.d,n.c,!!n.one]);if(same&&!(e&&(e.d||e.c)))return;c.tk.rl[k]={...n,...(same?{v:e.v||[],s:e.s||[]}:{})}}
+// Spells with uses of their own from one item or boon stand together under its name, like the ones of an item that casts each once.
+const grpOf=(L,k)=>k.id.startsWith('gear:')?L.filter(x=>x.k.id===k.id):[];
+const freeRow=(c,{k,s,n},from,same)=>use(dn(s),same?'':from+back(freeBack(c,freeKey(k,s))),n,c.freeUsed[freeKey(k,s)],'free',freeKey(k,s),1,spKey(k,s),!alwaysPrepared(k).includes(s.n));
+function vGrp(c,k,L,page){const B=[...new Set(L.map(r=>freeBack(c,freeKey(k,r.s))))],all=L.reduce((t,r)=>t+r.n,0),left=L.reduce((t,r)=>t+Math.max(0,r.n-(c.freeUsed[freeKey(k,r.s)]||0)),0),sub=B.length>1?'':L.every(r=>r.n===1)?backOf({ea:1,back:B[0]}):back(B[0]),in1=`<b>${esc(page?'Uses':nameOf(k))}</b>${sub?`<small>${esc(sub)}</small>`:''}`;
+ return`<div class="slots">${page?`<span>${in1}</span>`:`<button class="nmb" data-a="res" data-t="grp" data-k="${esc(k.id)}" aria-label="About ${esc(nameOf(k))}">${in1}</button>`}<div class="cnt"><b>${left}<small>of ${all}</small></b></div></div><div class="ean">${L.map(r=>freeRow(c,r,'',B.length<2).replaceAll('data-a="tuse"','data-a="fuse"')).join('')}</div>`}
 function vUses(v){
  const c=ch(),t=c.tk;let h='';
  const fr=ready().map(({c:k,s})=>({k,s,n:freeCasts(c,k,s)})).filter(x=>x.n),F=feats5(c).filter(f=>!isHid('use:'+f.key));
  const own=t.own.map((o,i)=>isHid('own:'+idOf(o))||offTrack(c,o)?'':useRow(v,c,'own',o,backOf(o),i)+vCharges(c,o,i)).join('');
- const lim=fr.map(({k,s,n})=>use(dn(s),`${nameOf(k)}, ${back(freeBack(c,freeKey(k,s)))}`,n,c.freeUsed[freeKey(k,s)],'free',freeKey(k,s),1,spKey(k,s),!alwaysPrepared(k).includes(s.n))).join('')+(hasFeat(c,'Ritual Caster')?use('Quick ritual','Ritual Caster, long rest',1,c.freeUsed.quick,'free','quick'):'');
+ const lim=fr.map((r,i)=>{const L=grpOf(fr,r.k);if(L.length<2)return freeRow(c,r,`${nameOf(r.k)}, `);return fr.findIndex(x=>x.k.id===r.k.id)===i?vGrp(c,r.k,L):''}).join('')+(hasFeat(c,'Ritual Caster')?use('Quick ritual','Ritual Caster, long rest',1,c.freeUsed.quick,'free','quick'):'');
  h+=head('Resources','cnew','Add')+(F.map(f=>useRow(v,c,'use',f,back(f.back))+(f.key===SPT?vPoints(c):f.key===wsKey?wsRow(v,c):'')).join('')+own+lim||'<p>None yet.</p>')+hidBtn('use','own','lim');
  h+='<h3>Hit dice</h3>'+hitDice(c).map(d=>use(`d${d.die}`,cname(c.classes.find(k=>k.id===d.id)),d.n,t.hd[d.id],'hd',d.id)).join('');
  return h}
@@ -2256,6 +2262,7 @@ const act={...pass,...palAct,...wsAct,
   if(had){had.q++;had.me=1;u.t=`${to==='item'?'':'That was already in your gear. '}${had.n}: you now have ${had.q}.`;v.tab='sheet';undo=u;return}
   else{v.draft={kind:to,to,n:r.n,q:'1',at:w===2?'1':'0',w:w?'1':'0',ra:String(r.ra),act:r.ac?.t||'',acv:r.ac?String(r.ac.v):'',inc:'0',x:r.x||'',nt:P.tc==='0'};act.esave(v)}
   undo=u;undo.t+=tracked;const e=c.sh.eq.at(-1);if(statOf(c,'ac')!==was)undo.t+=` AC is now ${statOf(c,'ac')}.`;const n=c.sh.eq.filter(x=>x.at).length;if(w===2&&n>attMax(c))undo.t+=` That makes ${n} attuned, and you have ${attMax(c)} slots.`;if(to==='eq'){v.ft='eq'+(c.sh.eq.length-1);v.pg['sh:gear']=0}if(o.n==='Spell Scroll')openScp(v,to,L.length-1,'sheet')},
+ fuse(v,d){const c=ch(),r=readyAll().find(r=>freeKey(r.c,r.s)===d.k),n=+d.m,u=Math.min(n,c.freeUsed[d.k]||0);if(!r)return;if(+d.i<n-u){mark(`${dn(r.s)} cast at level ${r.s.l} from ${nameOf(r.c)}.`);c.freeUsed[d.k]=u+1;running(r.s,r.s.l,v.drop)}else{mark(`${dn(r.s)} is ready again.`);c.freeUsed[d.k]=u-1}},
  each(v,d){const o=ch().tk.own[d.k];each(v,o,o.sp[d.i])},
  chg(v,d){const o=ch().tk.own[d.k];spend(v,{o,e:o.sp[d.i]},+d.v)},
  // Dawn: what comes back whole does so now, also when the lowest roll would fill it. The rest waits for a roll.
