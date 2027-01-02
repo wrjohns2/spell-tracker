@@ -38,7 +38,9 @@ const samples=()=>[
 let takeNew=null;let SP=[],SRDS=[],undo=null,checkNew=null,newer='';
 const fresh=()=>({cur:0,chars:APP?[]:samples(),lib:APP?[]:[{...HADAR}],size:'a',look:'lcd',v:5});
 let st=fresh();
-try{const s=JSON.parse(localStorage.getItem(KEY));if(APP?Array.isArray(s?.chars):s?.chars?.length)st=s}catch{}
+let ext='',extS=null,next=null,busy=0,gone=0;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(APP&&s?.ext!==undefined){const k=window.KEPT;delete s.ext;s.lib=[];if(k){const b=JSON.parse(k.s);ext=k.id;extS=k.s;s.lib=b.lib||[];if(b.db)s.db=b.db}else gone=1}
+ if(APP?Array.isArray(s?.chars):s?.chars?.length)st=s}catch{}
 const hot=window.claude?.hot;if(hot?.data?.chars)st=hot.data;
 // Added spells used to belong to one character. Now every character shares one library.
 // A spell the player still has to describe: not in the SRD, and only what the PDF prints is known.
@@ -52,7 +54,18 @@ for(const s of st.lib)if(s.c?.includes('artificer'))s.c=s.c.filter(x=>x!=='artif
 st.chars.forEach(tidy);if(!(st.v>=5)){if(st.chars.length<5)st.chars.push(samples()[5]);st.chars.unshift(samples()[0]);st.cur=0}
 hot?.snapshot?.(()=>st);
 let unsaved=false;
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));unsaved=false}catch{unsaved=true}};
+// Everything goes into the simple storage while it is small. A large library goes to store.js, written again only when it changed.
+const BIG=6e5;
+const keepAll=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));ext='';extS=null;return true}catch{return false}};
+const keepRest=()=>{const{lib,db,...r}=st;try{localStorage.setItem(KEY,JSON.stringify({ext,...r}));return true}catch{return false}};
+const save=()=>{if(!window.KEEP){unsaved=!keepAll();return}
+ const b=JSON.stringify({lib:st.lib,db:st.db||null});
+ if(b.length<BIG&&!busy&&keepAll()){unsaved=false;return}
+ if(ext&&b===extS&&!busy){unsaved=!keepRest();return}
+ next=b;if(ext)keepRest();else if(!busy)keepAll();if(!busy)stash()};
+async function stash(){const was=unsaved;busy=1;while(next!==null){const s=next,id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);next=null;
+  try{await window.KEEP.put({id,s});ext=id;extS=s;unsaved=!keepRest()}catch{unsaved=!!ext||!keepAll();if(ext)keepRest()}}
+ busy=0;navigator.storage?.persist?.().catch(()=>{});if(was!==unsaved&&!typing())all()}
 // Mocked screens: width and height at 96 px per inch, two panes or one, scrolling (LCD) or pages (e-ink), space taken by the frame.
 const DEV=APP?{m:{w:0,scroll:1,size:'app'}}:{i:{w:428,h:845,scroll:1,frame:24,size:'i'},p:{w:428,h:717,scroll:1,frame:42,size:'a'},w:{w:717,h:428,two:1,scroll:1,frame:80,size:'a'},s:{w:404,h:538,frame:40,size:'s'},l:{w:680,h:906,two:1,frame:40,size:'l'}};
 /* The tablet layout. Used by app.js when the screen is wide enough, so the phone never sees it.
@@ -1001,8 +1014,6 @@ function srcPlan(o){const P={add:[],fill:[],have:[],free:0,rep:0},seen=new Set()
 function srcAdd(v){const o=v.sf2,cs=o.cs&&addedN()>0,P=asClean(cs,()=>srcPlan(o)),K=new Set([...otherNames(),...P.add.filter(e=>e.k==='class').map(e=>e.n.toLowerCase())]),D=blankDb(),L={add:0,fill:0,book:0,took:0,src:1,diff:[]},let0=x=>String(x||'').replace(/<[^>]*>/g,'').toLowerCase().replace(/\bgm\b/g,'dm').replace(/[^a-z0-9]/g,'');
  const S=P.add.filter(e=>e.k==='spell').map(e=>srcSpell(e,K)).filter(Boolean),F=P.fill.filter(([e])=>e.k==='spell').map(([e,s])=>[s,srcSpell(e,K)]),W=P.have.filter(([e])=>e.k==='spell').map(([e,s])=>[s,srcSpell(e,K)]);
  for(const e of[...P.add,...P.fill.map(x=>x[0]),...P.have.map(x=>x[0])])if(e.k!=='spell')D[e.k].push({...e.d,n:e.n,bk:srcBk(e)});
- // A device gives a web app only so much room, so look before anything is changed.
- const need=JSON.stringify([S,F.map(x=>x[1]),D]).length;try{localStorage.setItem(KEY+'-room','x'.repeat(need))}catch{return say('That does not fit','<p>This device does not give the app enough room for that many entries. Untick some books, and try again. Nothing was changed.</p>')}finally{localStorage.removeItem(KEY+'-room')}
  if((cs?0:st.lib.length)+S.length>2000||Object.keys(D).some(k=>(cs?0:dbm()[k].length)+D[k].length>DBMAX))return say('That is too many',`<p>The app holds up to 2000 spells and ${DBMAX} of every other kind. Untick some books.</p>`);
  mark('Entries imported.');const back=cs?wipe():null;st.lib.push(...S);L.add=S.length;const who=(s,q)=>({...q,n:s.n,...(s.nm?{nm:s.nm}:{}),c:[...new Set([...s.c,...q.c])],...(s.oc||q.oc?{oc:[...new Set([...(s.oc||[]),...(q.oc||[])])]}:{}),...(s.sb?{sb:s.sb}:{})});
  for(const[s,q]of F){st.lib[st.lib.indexOf(s)]=who(s,q);L.fill++}
@@ -2260,7 +2271,8 @@ if(APP){const turn=()=>{if(PG[V.m.tab]){relayout();if(SP.length&&!typing())draw(
  // The safe edges and the new size can settle a moment after the phone is turned.
  addEventListener('orientationchange',()=>{for(const t of[60,350,900])setTimeout(turn,t)})}
 // Two tabs of the app share one storage. A change in one is taken over by the other, so that neither writes back old numbers.
-if(APP)addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue||!SP.length)return;try{const n=JSON.parse(e.newValue);if(!Array.isArray(n.chars))return;for(const k in st)delete st[k];Object.assign(st,n);undo=null;for(const v of Object.values(V)){v.pad=v.pp=v.pc=null;if(v.tab==='edit'&&v.draft){v.tab='track';v.draft=null}}draw('m')}catch{}});
+if(APP)addEventListener('storage',async e=>{if(e.key!==KEY||!e.newValue||!SP.length)return;try{const n=JSON.parse(e.newValue);if(!Array.isArray(n.chars))return;
+ if(n.ext!==undefined){let k={id:ext,s:extS};if(n.ext!==ext){k=await window.KEEP.get();if(!k||localStorage.getItem(KEY)!==e.newValue)return}const b=JSON.parse(k.s);ext=k.id;extS=k.s;delete n.ext;n.lib=b.lib||[];if(b.db)n.db=b.db}else{ext='';extS=null}for(const k in st)delete st[k];Object.assign(st,n);undo=null;for(const v of Object.values(V)){v.pad=v.pp=v.pc=null;if(v.tab==='edit'&&v.draft){v.tab='track';v.draft=null}}draw('m')}catch{}});
 // A picture that is pasted or dropped is read at once when the open page says what it is. Pasting more on the form that came out of it
 // adds to it, for a long spell. Only when it is not clear what it is, or when a form would lose what is in it, the pictures wait in a tray.
 let pics=[],clipN=0;
@@ -2314,6 +2326,6 @@ fetch('beasts.json').then(r=>r.json()).then(j=>{BEASTS=j;if(SP.length)all()}).ca
 fetch('items.json').then(r=>r.json()).then(j=>{ITEMS=j;if(SP.length)all()}).catch(()=>{});
 fetch('spells.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(async j=>{SRDS=j;if(!(st.fig>=2)){st.fig=2;(st.lib||[]).forEach(refig)}all();
   // A new version may read more out of the entries a character was made from, so each one is worked out again once.
-  if(APP&&st.apv!==NOTES[0][0]){st.chars.forEach((c,i)=>{if(!c.b)return;const was=JSON.stringify(c);try{apply(c)}catch{st.chars[i]=JSON.parse(was)}});st.apv=NOTES[0][0];save();all()}await document.fonts?.ready;all()})
+  if(APP&&st.apv!==NOTES[0][0]){st.chars.forEach((c,i)=>{if(!c.b)return;const was=JSON.stringify(c);try{apply(c)}catch{st.chars[i]=JSON.parse(was)}});st.apv=NOTES[0][0];save();all()}if(gone)say('Added entries are missing','<p>The browser removed the spells and database entries you added. Your characters are here. Restore your latest backup, or import the files again.</p>');await document.fonts?.ready;all()})
  .catch(()=>document.querySelectorAll('.scr').forEach(e=>e.innerHTML='<p style="padding:20px">The spell list did not load. Reload the page to try again.</p>'));
 }
