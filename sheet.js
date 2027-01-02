@@ -25,6 +25,10 @@ function armorOf(n){const s=n.toLowerCase(),b=+(/\+\s?([123])\b/.exec(s)||[])[1]
 function needsAttune(o){const n=o.n.toLowerCase().replace(/[’‘]/g,"'").replace(/^\+\s?\d\s+/,'').replace(/plate ?mail/,'plate armor').replace(/\s*\(.*?\)|,?\s*\+\s?\d.*/g,'').trim(),x=(o.x||'').slice(0,600);
  if(/requires? attunement/i.test(x))return 1;if(ATTUNE.some(a=>n===a||a.length>9&&n.includes(a)))return 1;
  return NOATTUNE.includes(n)||/^(armor|shield|((half )?plate|splint|chain|scale|ring|studded leather|leather|padded|hide|breastplate)( mail| shirt| armor)*)$/.test(n)?0:undefined}
+// The bonus to AC an item's text gives its bearer all the time. One with a condition, or for others, is left to the player.
+const acText=x=>{let v=0;for(const s of String(x||'').replace(/<\/(?:p|h4|tr|li)>|<br>/g,'\n').replace(/<[^>]+>/g,' ').split(/(?<=[.!?])\s+|\n/)){
+ const m=/\b(?:gains?|have|has|grants?|gives?)\b[^.]{0,40}?\+([1-5]) bonus to (?:your )?(?:AC|Armor Class)\b/.exec(s)||v&&/\b(?:AC|Armor Class) increases to \+([1-5])/.exec(s);
+ if(m&&!/\b(?:until|against|instead|reaction|creatures?|allies|riders?|sphere|if|unless|as long as|when|every|each|next|turns?|choose|chosen|charges?|offhand|boat|minutes?|hours?|for example)\b|\|/i.test(s))v=Math.max(v,+m[1])}return v};
 const isArmor=o=>/^(light|medium|heavy)$/.test(o.ac?.t);
 const gearId=o=>o.o||o.n,itemBy=(c,id)=>c.sh.eq.find(o=>gearId(o)===id);
 // An item gives its benefits only while it is equipped, and attuned if it has to be.
@@ -202,4 +206,4 @@ function readSheetStats(fields,F,ch){
  for(const[k,v]of fields){const m=/^spellcastingclass(\d+)$/.exec(k);if(!m)continue;v.split('/').forEach((name,i)=>{const c=ch.classes.find(c=>name.toLowerCase().includes((c.src||c.id).toLowerCase()));if(!c||!castAs(c).ab)return;const col=k=>{const x=String(F[k+m[1]]??'').split('/');return x[i]??x[0]};
   const at=profBonus(ch)+(ch.abil[castAs(c).ab]||0),dc=signed(col('spellsavedc')),hit=signed(col('spellatkbonus'));
   if(dc&&Math.abs(dc-8-at)<=5&&dc!==8+at)s.val['sdc:'+c.id]=dc-8-at;if(hit!==undefined&&Math.abs(hit-at)<=5&&hit!==at)s.val['satk:'+c.id]=hit-at})}}
-if(typeof module!=='undefined')module.exports={detectRoll,itemText,srdItem,findItems,pickedItem,setItems:x=>{ITEMS=x},rollOfText,readCharges,chargeText,abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
+if(typeof module!=='undefined')module.exports={acText,detectRoll,itemText,srdItem,findItems,pickedItem,setItems:x=>{ITEMS=x},rollOfText,readCharges,chargeText,abilNow,scoreOf,partsOf,setGear,gearAc,armorOf,needsAttune,wear,ABIL,SKILL,blankSheet,baseStat,plainStat,statOf,stat5,rollOf,attackNow,readFeatures,readActions,readSheetStats};
