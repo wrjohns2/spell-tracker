@@ -34,7 +34,7 @@ function readTracker(fields,F,ch,check){
   if(u){const own=/^\s*[*|]?\s*([^•|*\d\s][^•|*]{1,59}?)\s*•/.exec(L);add(own?own[1].replace(RESTTAIL,''):name,+u[1],b)}
   else if(/^\s*\*/.test(L)&&head)name=head[1]}
  for(const[k,v]of fields){const m=/^eq name ?(\d+)$/.exec(k);if(!m)continue;const q=qtyOf(F,m[1]);
-  if(/potion|scroll|elixir|philter|\boil\b|ammunition|arrow|bolts?\b|bullet|needle|\bdarts?\b|javelin|\bacid\b|alchemist's fire|holy water|antitoxin|poison|ration/i.test(v)&&!/case|quiver|kit|supplies/i.test(v)){const o=t.items.find(x=>x.n===v);if(o)o.q+=q;else t.items.push({n:v.slice(0,40),q})}}
+  if(isUsedUp(v)){const o=t.items.find(x=>x.n===v);if(o)o.q+=q;else t.items.push({n:v.slice(0,40),q})}}
  if(t.own.length)check.push(`Resources read from the sheet: ${t.own.map(o=>`${o.n} (${o.max})`).join(', ')}. Hide any you do not need on the Track tab.`);
  return`${t.max?`${t.max} HP, `:''}${t.items.length} consumables.`}
 // "1BA", "1m" and so on. A ritual's own ten minutes are left off: "11m" is a minute.
